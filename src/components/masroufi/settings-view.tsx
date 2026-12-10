@@ -11,7 +11,6 @@ import { useJoinRequestDetail, useMasroufiMutations, useSnapshot } from "@/lib/m
 import { BankSmsSettings } from "./bank-sms-settings";
 import { UndoDeletions } from "./undo-deletions";
 import { AppInfo } from "./app-info";
-import { BankBridgeSettings } from "./bank-bridge-settings";
 import { cn } from "@/lib/utils";
 import { useTheme, type MasroofiTheme } from "./theme";
 
@@ -310,7 +309,6 @@ function HouseholdSettings({
       <h1 className="text-xl font-semibold">إعدادات التطبيق</h1>
 
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
-      <BankBridgeSettings />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
 
       <UndoDeletions />
