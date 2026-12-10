@@ -4,3 +4,6 @@ android/keystore.properties
 *.keystore
 keystore.properties
 .vercel
+
+# Firebase client config - never commit
+android/app/google-services.json
