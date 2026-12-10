@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Category } from "@/lib/masroufi/types";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
@@ -11,11 +12,14 @@ export function CategoryBar({
   category,
   onEdit,
   onDelete,
+  overlay,
   nested = false,
 }: {
   category: Category;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Stretched link that makes the whole card open its own page. */
+  overlay?: ReactNode;
   /** Drawn inside its main category, so it drops the outer card shadow. */
   nested?: boolean;
 }) {
@@ -23,7 +27,13 @@ export function CategoryBar({
   const pct = usagePct(category.spent, category.monthlyLimit);
   const Icon = resolveCategoryIcon(category);
   return (
-    <article className={cn(nested ? "rounded-lg border border-border p-3" : "paper-card rounded-lg p-4")}>
+    <article
+      className={cn(
+        "relative",
+        nested ? "rounded-lg border border-border p-3" : "paper-card rounded-lg p-4",
+      )}
+    >
+      {overlay}
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 font-semibold text-fg">
@@ -53,7 +63,7 @@ export function CategoryBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 whitespace-nowrap">
+      <div className="relative z-10 mt-2 flex items-center justify-between gap-2 whitespace-nowrap">
         <span className="text-xs text-subtle">استهلاك {pct}%</span>
         <span className="flex shrink-0 items-center gap-1">
           {onEdit ? (

@@ -13,6 +13,7 @@ import {
   getJoinRequestDetail,
   listDeletions,
   restoreDeletion,
+  getCategoryDetail,
   leaveHousehold,
   moveExpense,
   lookupJoinCode,
@@ -273,6 +274,15 @@ export function useMasroufiMutations() {
     restore,
     invalidate,
   };
+}
+
+export function useCategoryDetail(id: string) {
+  const { year, month } = useMonth();
+  return useQuery({
+    queryKey: ["category-detail", id, year, month],
+    queryFn: () => getCategoryDetail({ data: { id, year, month } }),
+    refetchOnWindowFocus: true,
+  });
 }
 
 export function useDeletions(enabled = true) {

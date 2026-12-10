@@ -1348,3 +1348,66 @@ export const restoreDeletion = createServerFn({ method: "POST" })
 
     return { restored };
   });
+
+export type CategoryDetail = {
+  category: { id: string; name: string; icon: string | null; groupName: string; monthlyLimit: number };
+  spent: number;
+  expenses: { id: string; description: string; amount: number; occurredAt: string }[];
+};
+
+const categoryDetailInput = z.object({
+  id: z.string().uuid(),
+  year: z.number().int().min(2020).max(2100),
+  month: z.number().int().min(1).max(12),
+});
+
+export const getCategoryDetail = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => categoryDetailInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    const rows = await sql<{ id: string; name: string; icon: string | null; monthly_limit: string | number; group_name: string }>`
+      select c.id, c.name, c.icon, c.monthly_limit, g.name as group_name
+      from categories c
+      join category_groups g on g.id = c.group_id
+      where c.id = ${data.id} and c.household_id = ${mine.household_id} and c.archived = false
+      limit 1
+    `;
+    const category = rows[0];
+    if (!category) throw new Error("الفئة غير موجودة");
+
+    const [totalRows, expenseRows] = await Promise.all([
+      sql<{ spent: string | number }>`
+        select coalesce(sum(amount), 0) as spent from expenses
+        where household_id = ${mine.household_id} and category_id = ${data.id} and deleted_at is null
+          and accounting_year = ${data.year} and accounting_month = ${data.month}
+      `,
+      sql<{ id: string; description: string; amount: string | number; occurred_at: unknown }>`
+        select id, description, amount, occurred_at from expenses
+        where household_id = ${mine.household_id} and category_id = ${data.id} and deleted_at is null
+          and accounting_year = ${data.year} and accounting_month = ${data.month}
+        order by occurred_at desc
+        limit 200
+      `,
+    ]);
+
+    return {
+      category: {
+        id: category.id,
+        name: category.name,
+        icon: category.icon,
+        groupName: category.group_name,
+        monthlyLimit: num(category.monthly_limit),
+      },
+      spent: num(totalRows[0]?.spent),
+      expenses: expenseRows.map((row) => ({
+        id: row.id,
+        description: row.description,
+        amount: num(row.amount),
+        occurredAt: asIso(row.occurred_at),
+      })),
+    } satisfies CategoryDetail;
+  });

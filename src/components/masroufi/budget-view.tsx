@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { getCategoryUsage } from "@/lib/masroufi/queries";
 import { useRef, useState } from "react";
 import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
@@ -203,6 +204,14 @@ export function BudgetView() {
                         key={c.id}
                         nested
                         category={c}
+                        overlay={
+                          <Link
+                            to="/category/$categoryId"
+                            params={{ categoryId: c.id }}
+                            aria-label={`مصروفات ${c.name}`}
+                            className="absolute inset-0 rounded-lg"
+                          />
+                        }
                         onEdit={() => setEditing(c)}
                         onDelete={() => void beginDelete(c)}
                       />
