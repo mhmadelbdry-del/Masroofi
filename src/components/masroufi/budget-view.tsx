@@ -400,6 +400,7 @@ function QuickLimit({
 }) {
   const [id, setId] = useState("");
   const [limit, setLimit] = useState("");
+  const [open, setOpen] = useState(false);
   const selected = categories.find((c) => c.id === id);
   return (
     <form
@@ -415,23 +416,48 @@ function QuickLimit({
     >
       <div className="space-y-1.5">
         <Label htmlFor="ql-cat">اختر الفئة</Label>
-        <select
+        <button
           id="ql-cat"
-          value={id}
-          onChange={(e) => {
-            setId(e.target.value);
-            const c = categories.find((x) => x.id === e.target.value);
-            setLimit(c ? String(c.monthlyLimit) : "");
-          }}
-          className="flex h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
+          type="button"
+          aria-expanded={open}
+          aria-controls="ql-cat-list"
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm"
         >
-          <option value="">اختر…</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          <span className={cn("truncate text-right", !selected && "text-subtle")}>
+            {selected ? selected.name : "اختر…"}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn("size-4 shrink-0 text-subtle transition-transform", open && "rotate-180")}
+          />
+        </button>
+        {open ? (
+          <ul
+            id="ql-cat-list"
+            className="max-h-56 overflow-y-auto rounded-md border border-border bg-surface py-1"
+          >
+            {categories.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setId(c.id);
+                    setLimit(String(c.monthlyLimit));
+                    setOpen(false);
+                  }}
+                  className={cn(
+                    "flex min-h-10 w-full items-center justify-between gap-2 px-3 text-right text-sm hover:bg-surface-2",
+                    c.id === id && "bg-surface-2 font-medium",
+                  )}
+                >
+                  <span className="truncate">{c.name}</span>
+                  <span className="shrink-0 text-xs text-subtle">{formatMoney(c.monthlyLimit)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="ql-limit">الحد الشهري الجديد</Label>
