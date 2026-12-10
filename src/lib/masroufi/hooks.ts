@@ -13,6 +13,7 @@ import {
   getJoinRequestDetail,
   listDeletions,
   restoreDeletion,
+  redeleteDeletion,
   getCategoryDetail,
   leaveHousehold,
   moveExpense,
@@ -243,6 +244,17 @@ export function useMasroufiMutations() {
     onError: (e) => fail(e, "تعذر الاسترجاع. جرّب تاني."),
   });
 
+  const redelete = useMutation({
+    mutationFn: (items: { kind: "expense" | "category" | "group" | "request"; id: string }[]) =>
+      redeleteDeletion({ data: { items } }),
+    onSuccess: (result) => {
+      toast.success(result.removed === 1 ? "تم الحذف تاني" : `تم حذف ${result.removed} عناصر`);
+      qc.invalidateQueries({ queryKey: ["deletions"] });
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر الحذف. جرّب تاني."),
+  });
+
   const joinResolve = useMutation({
     mutationFn: (data: { id: string; decision: "erase" | "keep" | "reject" }) => resolveJoinRequest({ data }),
     onSuccess: (result) => {
@@ -272,6 +284,7 @@ export function useMasroufiMutations() {
     leave,
     joinResolve,
     restore,
+    redelete,
     invalidate,
   };
 }

@@ -1052,7 +1052,7 @@ export const archiveCategoryGroup = createServerFn({ method: "POST" })
     }
 
     await sql`
-      update category_groups set archived = true, archived_at = now()
+      update category_groups set archived = true, archived_at = now(), archived_by = 'user'
       where id = ${data.id} and household_id = ${mine.household_id}
     `;
     return { ok: true, moved: heldCount };
@@ -1237,6 +1237,7 @@ export const listDeletions = createServerFn({ method: "POST" })
         from categories c
         join category_groups g on g.id = c.group_id
         where c.household_id = ${hid} and c.archived = true and c.archived_at is not null
+          and coalesce(c.archived_by, 'user') = 'user'
         order by c.archived_at desc
         limit 40
       `,
@@ -1244,6 +1245,7 @@ export const listDeletions = createServerFn({ method: "POST" })
         select id, name, archived_at
         from category_groups
         where household_id = ${hid} and archived = true and archived_at is not null
+          and coalesce(archived_by, 'user') = 'user'
         order by archived_at desc
         limit 40
       `,
@@ -1410,4 +1412,56 @@ export const getCategoryDetail = createServerFn({ method: "POST" })
         occurredAt: asIso(row.occurred_at),
       })),
     } satisfies CategoryDetail;
+  });
+
+const redeleteDeletionInput = z.object({
+  items: z
+    .array(z.object({ kind: z.enum(["expense", "category", "group", "request"]), id: z.string().uuid() }))
+    .min(1)
+    .max(60),
+});
+
+export const redeleteDeletion = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => redeleteDeletionInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+    const hid = mine.household_id;
+    let removed = 0;
+
+    for (const item of data.items) {
+      if (item.kind === "expense") {
+        const rows = await sql<{ id: string }>`
+          update expenses set deleted_at = now(), deleted_by_member_id = ${mine.member_id}
+          where id = ${item.id} and household_id = ${hid} and deleted_at is null
+          returning id
+        `;
+        removed += rows.length;
+      } else if (item.kind === "category") {
+        const rows = await sql<{ id: string }>`
+          update categories set archived = true, archived_at = now(), archived_by = 'user'
+          where id = ${item.id} and household_id = ${hid} and archived = false
+          returning id
+        `;
+        removed += rows.length;
+      } else if (item.kind === "group") {
+        const rows = await sql<{ id: string }>`
+          update category_groups set archived = true, archived_at = now(), archived_by = 'user'
+          where id = ${item.id} and household_id = ${hid} and archived = false
+          returning id
+        `;
+        removed += rows.length;
+      } else {
+        const rows = await sql<{ id: string }>`
+          update home_requests set deleted_at = now()
+          where id = ${item.id} and household_id = ${hid} and deleted_at is null
+          returning id
+        `;
+        removed += rows.length;
+      }
+    }
+
+    return { removed };
   });

@@ -90,3 +90,27 @@ test("restoring a category also brings back an expense that was deleted by hand"
   assert.equal(row.rows[0].deleted_at, null);
   assert.equal(row.rows[0].category_id, "c1");
 });
+
+test("0015 keeps migration-archived categories out of the undo history", async () => {
+  const db = new PGlite();
+  await apply(db, all.filter((n) => !/^0015_/.test(n)));
+  await seed(db);
+  // archived by a migration, not by the user
+  await db.exec("update categories set archived = true, archived_at = now() where id = 'c3'");
+  await apply(db, ["0015_undo_scope.sql"]);
+  const marked = await db.query("select archived_by from categories where id = 'c3'");
+  assert.equal(marked.rows[0].archived_by, "migration");
+
+  // a real delete after the migration is marked as the user's
+  await db.exec("select archive_expense_category('house','c1','c2')");
+  const user = await db.query("select archived_by from categories where id = 'c1'");
+  assert.equal(user.rows[0].archived_by, "user");
+
+  // and a second run of 0015 changes nothing
+  await apply(db, ["0015_undo_scope.sql"]);
+  const again = await db.query("select id, archived_by from categories where id in ('c1','c3') order by id");
+  assert.deepEqual(again.rows.map((r) => [r.id, r.archived_by]), [
+    ["c1", "user"],
+    ["c3", "migration"],
+  ]);
+});
