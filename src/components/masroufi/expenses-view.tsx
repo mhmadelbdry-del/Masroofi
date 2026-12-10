@@ -22,7 +22,10 @@ export function ExpensesView() {
     return data.expenses.filter((e) => e.categoryId === filter);
   }, [data, filter]);
 
-  const filteredTotal = useMemo(() => list.reduce((sum, expense) => sum + expense.amount, 0), [list]);
+  const monthTotal = useMemo(
+    () => (data?.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0),
+    [data],
+  );
 
   if (!data?.household || !data.me) return null;
 
@@ -47,19 +50,13 @@ export function ExpensesView() {
       </section>
 
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold">سجل العمليات</h2>
-          <div className="text-left">
-            <p className="text-xs text-muted">إجمالي الفئة المختارة</p>
-            <p className="num text-sm font-semibold text-primary">{formatMoney(filteredTotal)}</p>
-          </div>
-        </div>
+        <h2 className="font-semibold">سجل العمليات</h2>
         <InlineSelect
           value={filter}
           onChange={setFilter}
           ariaLabel="تصفية حسب الفئة"
           options={[
-            { value: "all", label: "كل الفئات" },
+            { value: "all", label: "كل الفئات", hint: formatMoney(monthTotal) },
             ...data.categories.map((c) => ({
               value: c.id,
               label: c.name,

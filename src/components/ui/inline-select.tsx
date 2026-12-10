@@ -30,6 +30,7 @@ export function InlineSelect({
   const autoId = useId();
   const listId = `${id ?? autoId}-list`;
   const [open, setOpen] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
 
@@ -58,7 +59,11 @@ export function InlineSelect({
         aria-expanded={open}
         aria-controls={listId}
         disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          const rect = wrap.current?.getBoundingClientRect();
+          setDropUp(rect ? window.innerHeight - rect.bottom < 300 : false);
+          setOpen((current) => !current);
+        }}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm disabled:opacity-60"
       >
         <span className={cn("truncate text-right", !selected && "text-subtle")}>
@@ -73,7 +78,8 @@ export function InlineSelect({
         <ul
           id={listId}
           className={cn(
-            "mt-1 max-h-56 overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-sm",
+            "absolute z-30 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-nav",
+            dropUp ? "bottom-full mb-1" : "top-full mt-1",
             listClassName,
           )}
         >
