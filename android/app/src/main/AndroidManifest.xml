@@ -33,14 +33,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
-        <receiver android:name=".BankSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
-        </receiver>
     </application>
 
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- No READ_SMS, SEND_SMS, historical inbox access, or default-SMS role. -->
+    <!-- No SMS permissions at all: the SMS bridge was removed from the app. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>
