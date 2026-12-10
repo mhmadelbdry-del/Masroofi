@@ -22,6 +22,8 @@ export type Category = {
   sortOrder: number;
   spent: number;
   usageCount?: number;
+  /** Key from CATEGORY_ICONS; stored per row so a rename keeps the icon. */
+  icon?: string | null;
 };
 
 export type JoinRequest = {

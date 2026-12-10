@@ -116,6 +116,7 @@ async function loadSnapshot(
       sort_order: number;
       spent: string | number;
       usage_count: string | number;
+      icon: string | null;
     }>`
       select
         c.id,
@@ -123,6 +124,7 @@ async function loadSnapshot(
         c.kind,
         c.monthly_limit,
         c.sort_order,
+        c.icon,
         coalesce(usage.usage_count, 0) as usage_count,
         coalesce(usage.spent, 0) as spent
       from categories c
@@ -273,6 +275,7 @@ async function loadSnapshot(
     sortOrder: num(c.sort_order),
     spent: num(c.spent),
     usageCount: num(c.usage_count),
+    icon: c.icon ?? null,
   }));
 
   const expenses: Expense[] = expRows.map((e) => ({
@@ -396,8 +399,8 @@ export const createHousehold = createServerFn({ method: "POST" })
     for (let i = 0; i < DEFAULT_CATEGORIES.length; i += 1) {
       const c = DEFAULT_CATEGORIES[i];
       await sql`
-        insert into categories (id, household_id, name, kind, monthly_limit, sort_order)
-        values (${crypto.randomUUID()}, ${householdId}, ${c.name}, ${c.kind}, ${c.monthlyLimit}, ${i})
+        insert into categories (id, household_id, name, kind, monthly_limit, sort_order, icon)
+        values (${crypto.randomUUID()}, ${householdId}, ${c.name}, ${c.kind}, ${c.monthlyLimit}, ${i}, ${c.icon})
       `;
     }
 
@@ -886,6 +889,7 @@ const upsertCategoryInput = z.object({
   name: z.string().trim().min(1).max(40),
   kind: z.enum(["necessity", "extra", "unexpected"]),
   monthlyLimit: z.number().min(0).max(10_000_000),
+  icon: z.string().trim().max(40).nullable().optional(),
 });
 
 export const upsertCategory = createServerFn({ method: "POST" })
@@ -899,7 +903,8 @@ export const upsertCategory = createServerFn({ method: "POST" })
     if (data.id) {
       await sql`
         update categories
-        set name = ${data.name}, kind = ${data.kind}, monthly_limit = ${data.monthlyLimit}
+        set name = ${data.name}, kind = ${data.kind}, monthly_limit = ${data.monthlyLimit},
+          icon = coalesce(${data.icon ?? null}, icon)
         where id = ${data.id} and household_id = ${mine.household_id}
       `;
       return { id: data.id };
@@ -911,8 +916,8 @@ export const upsertCategory = createServerFn({ method: "POST" })
     const next = num(maxRows[0]?.m) + 1;
     const id = crypto.randomUUID();
     await sql`
-      insert into categories (id, household_id, name, kind, monthly_limit, sort_order)
-      values (${id}, ${mine.household_id}, ${data.name}, ${data.kind}, ${data.monthlyLimit}, ${next})
+      insert into categories (id, household_id, name, kind, monthly_limit, sort_order, icon)
+      values (${id}, ${mine.household_id}, ${data.name}, ${data.kind}, ${data.monthlyLimit}, ${next}, ${data.icon ?? null})
     `;
     return { id };
   });

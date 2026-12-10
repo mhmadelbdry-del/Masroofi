@@ -1,20 +1,19 @@
-import { REFERENCE_CATEGORIES } from "./reference-categories";
+import { CATEGORY_CATALOG } from "./reference-categories";
 import type { CategoryKind } from "./types";
 
+/**
+ * What a brand-new household starts with. The list itself lives in
+ * `reference-categories.ts`; this is the shape the household-creation insert
+ * consumes. Existing households are cleaned up by migration 0011 instead.
+ */
 export const DEFAULT_CATEGORIES: {
   name: string;
   kind: CategoryKind;
+  icon: string;
   monthlyLimit: number;
-}[] = [
-  { name: "مواصلات ووقود", kind: "necessity", monthlyLimit: 900 },
-  { name: "بقالة", kind: "necessity", monthlyLimit: 2800 },
-  { name: "لحوم ودواجن", kind: "necessity", monthlyLimit: 1200 },
-  { name: "علاج", kind: "necessity", monthlyLimit: 800 },
-  { name: "فواتير", kind: "necessity", monthlyLimit: 2000 },
-  { name: "صيانات", kind: "unexpected", monthlyLimit: 1000 },
-  { name: "جمعيات", kind: "necessity", monthlyLimit: 0 },
-  { name: "عناية شخصية", kind: "extra", monthlyLimit: 700 },
-  ...REFERENCE_CATEGORIES.filter(
-    (c) => !["بقالة", "فواتير", "صيانة", "صحة", "مواصلات", "شخصي"].includes(c.name),
-  ),
-];
+}[] = CATEGORY_CATALOG.map((category) => ({
+  name: category.name,
+  kind: category.kind,
+  icon: category.icon,
+  monthlyLimit: category.monthlyLimit,
+}));

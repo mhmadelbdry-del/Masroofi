@@ -8,6 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { KIND_LABEL, type Category, type CategoryKind } from "@/lib/masroufi/types";
+import { CATEGORY_ICONS, guessCategoryIconKey, isCategoryIconKey, resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { CategoryBar } from "./category-bar";
 import { cn } from "@/lib/utils";
 
@@ -207,7 +208,7 @@ function QuickLimit({
 }: {
   categories: Category[];
   pending: boolean;
-  onSave: (data: { id: string; name: string; kind: CategoryKind; monthlyLimit: number }) => void;
+  onSave: (data: { id: string; name: string; kind: CategoryKind; monthlyLimit: number; icon?: string | null }) => void;
 }) {
   const [id, setId] = useState("");
   const [limit, setLimit] = useState("");
@@ -220,7 +221,7 @@ function QuickLimit({
         if (!selected) return;
         const monthlyLimit = Number(limit);
         if (!Number.isFinite(monthlyLimit) || monthlyLimit < 0) return;
-        onSave({ id: selected.id, name: selected.name, kind: selected.kind, monthlyLimit });
+        onSave({ id: selected.id, name: selected.name, kind: selected.kind, monthlyLimit, icon: selected.icon ?? null });
         setLimit("");
       }}
     >
@@ -263,12 +264,16 @@ function CategoryForm({
 }: {
   initial?: Category;
   pending: boolean;
-  onSubmit: (data: { id?: string; name: string; kind: CategoryKind; monthlyLimit: number }) => void;
+  onSubmit: (data: { id?: string; name: string; kind: CategoryKind; monthlyLimit: number; icon?: string | null }) => void;
   onArchive?: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<CategoryKind>(initial?.kind ?? "necessity");
   const [limit, setLimit] = useState(initial ? String(initial.monthlyLimit) : "");
+  const [icon, setIcon] = useState<string>(() =>
+    initial ? (isCategoryIconKey(initial.icon) ? (initial.icon as string) : guessCategoryIconKey(initial.name)) : "basket",
+  );
+  const SelectedIcon = CATEGORY_ICONS.find((entry) => entry.key === icon)?.Icon ?? resolveCategoryIcon({ name, icon });
   return (
     <form
       className="space-y-3"
@@ -276,12 +281,37 @@ function CategoryForm({
         e.preventDefault();
         const monthlyLimit = Number(limit);
         if (!name.trim() || !Number.isFinite(monthlyLimit) || monthlyLimit < 0) return;
-        onSubmit({ id: initial?.id, name: name.trim(), kind, monthlyLimit });
+        onSubmit({ id: initial?.id, name: name.trim(), kind, monthlyLimit, icon });
       }}
     >
       <div className="space-y-1.5">
         <Label htmlFor="cat-name">اسم الفئة</Label>
         <Input id="cat-name" value={name} onChange={(e) => setName(e.target.value)} required />
+      </div>
+      <div className="space-y-1.5">
+        <Label>الأيقونة</Label>
+        <div role="group" aria-label="أيقونة الفئة" className="grid grid-cols-8 gap-1">
+          {CATEGORY_ICONS.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              title={entry.label}
+              aria-label={entry.label}
+              aria-pressed={entry.key === icon}
+              onClick={() => setIcon(entry.key)}
+              className={cn(
+                "grid min-h-9 place-items-center rounded-md border",
+                entry.key === icon ? "border-primary bg-primary-soft text-primary" : "border-border bg-bg-warm text-muted",
+              )}
+            >
+              <entry.Icon aria-hidden="true" className="size-4" />
+            </button>
+          ))}
+        </div>
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <SelectedIcon aria-hidden="true" className="size-4 text-primary" />
+          {CATEGORY_ICONS.find((entry) => entry.key === icon)?.label ?? "أيقونة"}
+        </p>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cat-kind">النوع</Label>

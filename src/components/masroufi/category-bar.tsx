@@ -1,4 +1,5 @@
 import { KIND_LABEL, type Category } from "@/lib/masroufi/types";
+import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -16,11 +17,15 @@ export function CategoryBar({
 }) {
   const tone = usageTone(category.spent, category.monthlyLimit);
   const pct = usagePct(category.spent, category.monthlyLimit);
+  const Icon = resolveCategoryIcon(category);
   return (
     <article className="paper-card rounded-lg p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-fg">{category.name}</h3>
+          <h3 className="flex items-center gap-2 font-semibold text-fg">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
+            {category.name}
+          </h3>
           <p className="mt-0.5 text-xs text-subtle">{KIND_LABEL[category.kind]}</p>
         </div>
         <Badge tone={tone}>{TONE_LABEL[tone]}</Badge>

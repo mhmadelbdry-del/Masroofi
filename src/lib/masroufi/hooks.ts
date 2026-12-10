@@ -102,6 +102,7 @@ export function useMasroufiMutations() {
       name: string;
       kind: "necessity" | "extra" | "unexpected";
       monthlyLimit: number;
+      icon?: string | null;
     }) => upsertCategory({ data }),
     onSuccess: () => {
       toast.success("تم حفظ الفئة");
