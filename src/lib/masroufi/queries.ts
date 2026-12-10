@@ -3,8 +3,8 @@ import { z } from "zod";
 import { getSql, type Sql } from "@/lib/db";
 import { sendHouseholdPush } from "./push.server";
 import { authMiddleware } from "@/lib/auth/middleware";
-import { DEFAULT_CATEGORIES } from "./defaults";
-import type { Category, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot } from "./types";
+import { DEFAULT_CATEGORIES, DEFAULT_GROUPS } from "./defaults";
+import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot } from "./types";
 
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : Number(v);
@@ -95,6 +95,7 @@ async function loadSnapshot(
       isOwner: false,
       joinRequests: [],
       pendingJoinRequest: null,
+      groups: [],
       categories: [],
       expenses: [],
       homeRequests: [],
@@ -106,12 +107,13 @@ async function loadSnapshot(
 
   const hid = mine.household_id;
 
-  const [members, catRows, expRows, requestRows, refRows, joinRequestRows, pendingJoinRows] = await Promise.all([
+  const [members, catRows, expRows, requestRows, refRows, joinRequestRows, pendingJoinRows, groupRows] = await Promise.all([
     loadMembers(sql, hid),
     sql<{
       id: string;
       name: string;
-      kind: CategoryKind;
+      group_id: string;
+      group_name: string;
       monthly_limit: string | number;
       sort_order: number;
       spent: string | number;
@@ -121,13 +123,15 @@ async function loadSnapshot(
       select
         c.id,
         c.name,
-        c.kind,
+        c.group_id,
+        g.name as group_name,
         c.monthly_limit,
         c.sort_order,
         c.icon,
         coalesce(usage.usage_count, 0) as usage_count,
         coalesce(usage.spent, 0) as spent
       from categories c
+      join category_groups g on g.id = c.group_id
       left join (
         select category_id, count(*) as usage_count,
           sum(amount) filter (where accounting_year = ${year} and accounting_month = ${month}) as spent
@@ -141,7 +145,7 @@ async function loadSnapshot(
       id: string;
       category_id: string;
       category_name: string;
-      category_kind: CategoryKind;
+      category_group_name: string;
       description: string;
       amount: string | number;
       occurred_at: unknown;
@@ -156,7 +160,7 @@ async function loadSnapshot(
         e.id,
         e.category_id,
         c.name as category_name,
-        c.kind as category_kind,
+        g.name as category_group_name,
         e.description,
         e.amount,
         e.occurred_at,
@@ -168,6 +172,7 @@ async function loadSnapshot(
         um.name as updated_by_name
       from expenses e
       join categories c on c.id = e.category_id
+      left join category_groups g on g.id = c.group_id
       join household_members cm on cm.id = e.created_by_member_id
       join household_members um on um.id = e.updated_by_member_id
       join household_users hu on hu.household_id = e.household_id
@@ -265,12 +270,25 @@ async function loadSnapshot(
       order by jr.created_at desc
       limit 1
     `,
+    sql<{ id: string; name: string; sort_order: number }>`
+      select id, name, sort_order
+      from category_groups
+      where household_id = ${hid} and archived = false
+      order by sort_order asc, name asc
+    `,
   ]);
+
+  const groups: CategoryGroup[] = groupRows.map((g) => ({
+    id: g.id,
+    name: g.name,
+    sortOrder: num(g.sort_order),
+  }));
 
   const categories: Category[] = catRows.map((c) => ({
     id: c.id,
     name: c.name,
-    kind: c.kind,
+    groupId: c.group_id,
+    groupName: c.group_name,
     monthlyLimit: num(c.monthly_limit),
     sortOrder: num(c.sort_order),
     spent: num(c.spent),
@@ -282,7 +300,7 @@ async function loadSnapshot(
     id: e.id,
     categoryId: e.category_id,
     categoryName: e.category_name,
-    categoryKind: e.category_kind,
+    categoryGroupName: e.category_group_name,
     description: e.description,
     amount: num(e.amount),
     occurredAt: iso(e.occurred_at),
@@ -334,6 +352,7 @@ async function loadSnapshot(
     isOwner: mine.owner_user_id === userId,
   joinRequests,
   pendingJoinRequest,
+    groups,
     categories,
     expenses,
     homeRequests,
@@ -396,11 +415,22 @@ export const createHousehold = createServerFn({ method: "POST" })
       values (${context.userId}, ${householdId}, ${selfId})
     `;
 
+    const groupIds: Partial<Record<CategoryKind, string>> = {};
+    for (let i = 0; i < DEFAULT_GROUPS.length; i += 1) {
+      const group = DEFAULT_GROUPS[i];
+      const groupId = crypto.randomUUID();
+      groupIds[group.kind] = groupId;
+      await sql`
+        insert into category_groups (id, household_id, name, sort_order)
+        values (${groupId}, ${householdId}, ${group.name}, ${i})
+      `;
+    }
+
     for (let i = 0; i < DEFAULT_CATEGORIES.length; i += 1) {
       const c = DEFAULT_CATEGORIES[i];
       await sql`
-        insert into categories (id, household_id, name, kind, monthly_limit, sort_order, icon)
-        values (${crypto.randomUUID()}, ${householdId}, ${c.name}, ${c.kind}, ${c.monthlyLimit}, ${i}, ${c.icon})
+        insert into categories (id, household_id, name, kind, monthly_limit, sort_order, icon, group_id)
+        values (${crypto.randomUUID()}, ${householdId}, ${c.name}, ${c.kind}, ${c.monthlyLimit}, ${i}, ${c.icon}, ${groupIds[c.kind] ?? null})
       `;
     }
 
@@ -887,7 +917,7 @@ export const deleteExpense = createServerFn({ method: "POST" })
 const upsertCategoryInput = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(1).max(40),
-  kind: z.enum(["necessity", "extra", "unexpected"]),
+  groupId: z.string().uuid(),
   monthlyLimit: z.number().min(0).max(10_000_000),
   icon: z.string().trim().max(40).nullable().optional(),
 });
@@ -900,13 +930,22 @@ export const upsertCategory = createServerFn({ method: "POST" })
     const mine = await membership(sql, context.userId);
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
 
+    const group = await sql<{ id: string }>`
+      select id from category_groups
+      where id = ${data.groupId} and household_id = ${mine.household_id} and archived = false
+      limit 1
+    `;
+    if (!group.length) throw new Error("الفئة الرئيسية غير متاحة");
+
     if (data.id) {
-      await sql`
+      const updated = await sql<{ id: string }>`
         update categories
-        set name = ${data.name}, kind = ${data.kind}, monthly_limit = ${data.monthlyLimit},
+        set name = ${data.name}, group_id = ${data.groupId}, monthly_limit = ${data.monthlyLimit},
           icon = coalesce(${data.icon ?? null}, icon)
         where id = ${data.id} and household_id = ${mine.household_id}
+        returning id
       `;
+      if (!updated.length) throw new Error("الفئة غير موجودة");
       return { id: data.id };
     }
 
@@ -916,10 +955,104 @@ export const upsertCategory = createServerFn({ method: "POST" })
     const next = num(maxRows[0]?.m) + 1;
     const id = crypto.randomUUID();
     await sql`
-      insert into categories (id, household_id, name, kind, monthly_limit, sort_order, icon)
-      values (${id}, ${mine.household_id}, ${data.name}, ${data.kind}, ${data.monthlyLimit}, ${next}, ${data.icon ?? null})
+      insert into categories (id, household_id, name, monthly_limit, sort_order, icon, group_id)
+      values (${id}, ${mine.household_id}, ${data.name}, ${data.monthlyLimit}, ${next}, ${data.icon ?? null}, ${data.groupId})
     `;
     return { id };
+  });
+
+const saveCategoryGroupInput = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1).max(40),
+});
+
+export const saveCategoryGroup = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => saveCategoryGroupInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    if (data.id) {
+      const updated = await sql<{ id: string }>`
+        update category_groups
+        set name = ${data.name}
+        where id = ${data.id} and household_id = ${mine.household_id} and archived = false
+        returning id
+      `;
+      if (!updated.length) throw new Error("الفئة الرئيسية غير موجودة");
+      return { id: data.id };
+    }
+
+    const maxRows = await sql<{ m: number | string | null }>`
+      select max(sort_order) as m from category_groups
+      where household_id = ${mine.household_id} and archived = false
+    `;
+    const next = num(maxRows[0]?.m) + 1;
+    const id = crypto.randomUUID();
+    await sql`
+      insert into category_groups (id, household_id, name, sort_order)
+      values (${id}, ${mine.household_id}, ${data.name}, ${next})
+    `;
+    return { id };
+  });
+
+const archiveCategoryGroupInput = z.object({
+  id: z.string().uuid(),
+  moveToGroupId: z.string().uuid().optional(),
+});
+
+export const archiveCategoryGroup = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => archiveCategoryGroupInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    const group = await sql<{ id: string }>`
+      select id from category_groups
+      where id = ${data.id} and household_id = ${mine.household_id} and archived = false
+      limit 1
+    `;
+    if (!group.length) throw new Error("الفئة الرئيسية غير موجودة");
+
+    const others = await sql<{ n: number | string }>`
+      select count(*) as n from category_groups
+      where household_id = ${mine.household_id} and archived = false and id <> ${data.id}
+    `;
+    if (num(others[0]?.n) === 0) throw new Error("لازم تفضل فئة رئيسية واحدة على الأقل");
+
+    const held = await sql<{ n: number | string }>`
+      select count(*) as n from categories
+      where household_id = ${mine.household_id} and group_id = ${data.id} and archived = false
+    `;
+    const heldCount = num(held[0]?.n);
+
+    if (heldCount > 0) {
+      if (!data.moveToGroupId) {
+        throw new Error("الفئة الرئيسية فيها فئات فرعية. اختر فئة رئيسية تنقلها إليها");
+      }
+      if (data.moveToGroupId === data.id) throw new Error("اختر فئة رئيسية أخرى للنقل");
+      const target = await sql<{ id: string }>`
+        select id from category_groups
+        where id = ${data.moveToGroupId} and household_id = ${mine.household_id} and archived = false
+        limit 1
+      `;
+      if (!target.length) throw new Error("الفئة الرئيسية البديلة غير متاحة");
+      // Expenses follow their category, so they move with it; nothing is deleted.
+      await sql`
+        update categories set group_id = ${data.moveToGroupId}
+        where household_id = ${mine.household_id} and group_id = ${data.id}
+      `;
+    }
+
+    await sql`
+      update category_groups set archived = true
+      where id = ${data.id} and household_id = ${mine.household_id}
+    `;
+    return { ok: true, moved: heldCount };
   });
 
 export const getCategoryUsage = createServerFn({ method: "POST" })

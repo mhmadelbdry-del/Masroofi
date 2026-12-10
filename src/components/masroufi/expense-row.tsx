@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import { formatExpenseWhen, formatMoney } from "@/lib/masroufi/format";
 import type { Expense } from "@/lib/masroufi/types";
-import { KIND_LABEL } from "@/lib/masroufi/types";
 
 export function ExpenseRow({
   expense,
@@ -62,7 +61,7 @@ export function ExpenseRow({
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-fg">{expense.description}</p>
           <p className="mt-1 text-xs text-subtle">
-            {expense.categoryName} · {KIND_LABEL[expense.categoryKind]} · {when.date} ({when.time})
+            {expense.categoryName} · {expense.categoryGroupName} · {when.date} ({when.time})
           </p>
           <p className="mt-1 text-xs text-muted">
             سجّله {expense.createdByName}

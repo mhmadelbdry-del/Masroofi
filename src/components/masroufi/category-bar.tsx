@@ -1,4 +1,4 @@
-import { KIND_LABEL, type Category } from "@/lib/masroufi/types";
+import type { Category } from "@/lib/masroufi/types";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +29,7 @@ export function CategoryBar({
             <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
             {category.name}
           </h3>
-          <p className="mt-0.5 text-xs text-subtle">{KIND_LABEL[category.kind]}</p>
+          <p className="mt-0.5 text-xs text-subtle">{category.groupName}</p>
         </div>
         <Badge tone={tone}>{TONE_LABEL[tone]}</Badge>
       </div>
@@ -52,29 +52,31 @@ export function CategoryBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      {onEdit ? (
-        <div className="mt-3 flex justify-center">
+      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 whitespace-nowrap">
+        <span className="justify-self-start text-xs text-subtle">استهلاك {pct}%</span>
+        {onEdit ? (
           <button
             type="button"
             onClick={onEdit}
-            className="min-h-9 rounded-md px-3 text-xs font-medium text-primary hover:underline"
+            className="justify-self-center text-xs font-medium text-primary hover:underline"
           >
             تعديل الحد
           </button>
-        </div>
-      ) : null}
-      <div className={cn("flex items-center justify-between gap-3", onEdit ? "mt-1" : "mt-2")}>
-        <span className="text-xs text-subtle">استهلاك {pct}%</span>
+        ) : (
+          <span aria-hidden="true" />
+        )}
         {onDelete ? (
           <button
             type="button"
             onClick={onDelete}
             aria-label={`حذف الفئة ${category.name}`}
-            className="min-h-9 shrink-0 rounded-md border border-danger/30 px-3 text-sm font-medium text-danger hover:bg-danger/5"
+            className="justify-self-end text-xs font-medium text-subtle hover:text-danger hover:underline"
           >
             حذف الفئة الفرعية
           </button>
-        ) : null}
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </div>
     </article>
   );

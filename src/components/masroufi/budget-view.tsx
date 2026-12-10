@@ -1,30 +1,20 @@
 import { getCategoryUsage } from "@/lib/masroufi/queries";
 import { useRef, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
-import { KIND_LABEL, type Category, type CategoryKind } from "@/lib/masroufi/types";
+import type { Category, CategoryGroup } from "@/lib/masroufi/types";
 import { CATEGORY_ICONS, guessCategoryIconKey, isCategoryIconKey, resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { CategoryBar } from "./category-bar";
 import { cn } from "@/lib/utils";
 
 
-const GROUPS: { id: CategoryKind; label: string }[] = [
-  { id: "necessity", label: "الضروريات" },
-  { id: "extra", label: "الكماليات" },
-  { id: "unexpected", label: "غير متوقع" },
-];
-
-const FILTERS = [
-  { id: "all", label: "الكل" },
-  { id: "necessity", label: "الضروريات" },
-  { id: "extra", label: "الكماليات" },
-  { id: "over", label: "تجاوز الحد" },
-] as const;
+const FILTER_ALL = "all";
+const FILTER_OVER = "over";
 
 export function BudgetView() {
   const { data } = useSnapshot();
@@ -42,19 +32,32 @@ export function BudgetView() {
     catch { if (request === deleteRequest.current) setDeleteError("تعذر التأكد من المصروفات المرتبطة بالفئة. اقفل النافذة وجرّب تاني."); }
     finally { if (request === deleteRequest.current) setCheckingDelete(false); }
   }
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [filter, setFilter] = useState<string>(FILTER_ALL);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-  const [editing, setEditing] = useState<Partial<Category> | "new" | null>(null);
+  const [editing, setEditing] = useState<Partial<Category> | null>(null);
+  const [groupForm, setGroupForm] = useState<CategoryGroup | "new" | null>(null);
+  const [groupName, setGroupName] = useState("");
+  const [groupDelete, setGroupDelete] = useState<CategoryGroup | null>(null);
+  const [groupMoveTo, setGroupMoveTo] = useState("");
+  const [groupDeleteError, setGroupDeleteError] = useState("");
 
   if (!data?.household) return null;
 
   const cap = data.categories.reduce((s, c) => s + c.monthlyLimit, 0);
   const spent = data.expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const groupSummaries = GROUPS.map((group) => {
-    const categories = data.categories.filter((c) => c.kind === group.id);
+  const groupSummaries = data.groups.map((group) => {
+    const categories = data.categories.filter((c) => c.groupId === group.id);
     const limit = categories.reduce((s, c) => s + c.monthlyLimit, 0);
-    const actual = data.expenses.filter((expense) => expense.categoryKind === group.id).reduce((sum, expense) => sum + expense.amount, 0);
-    return { ...group, limit, actual, pct: usagePct(actual, limit), tone: usageTone(actual, limit) };
+    const actual = categories.reduce((s, c) => s + c.spent, 0);
+    return {
+      id: group.id,
+      group,
+      label: group.name,
+      limit,
+      actual,
+      pct: usagePct(actual, limit),
+      tone: usageTone(actual, limit),
+    };
   });
 
   // The three groups are the parents; a category row is the child. Children are
@@ -62,18 +65,18 @@ export function BudgetView() {
   // past their limit.
   const groups = groupSummaries.map((group) => {
     const children = data.categories
-      .filter((c) => c.kind === group.id)
-      .filter((c) => filter !== "over" || usageTone(c.spent, c.monthlyLimit) === "over")
+      .filter((c) => c.groupId === group.id)
+      .filter((c) => filter !== FILTER_OVER || usageTone(c.spent, c.monthlyLimit) === "over")
       .slice()
       .sort((a, b) => b.spent - a.spent || a.sortOrder - b.sortOrder);
-    const total = data.categories.filter((c) => c.kind === group.id).length;
-    const open = openGroups[group.id] ?? (filter === group.id || filter === "over");
+    const total = data.categories.filter((c) => c.groupId === group.id).length;
+    const open = openGroups[group.id] ?? (filter === group.id || filter === FILTER_OVER);
     return { ...group, children, total, open };
   });
   const visibleGroups =
-    filter === "all"
+    filter === FILTER_ALL
       ? groups
-      : filter === "over"
+      : filter === FILTER_OVER
         ? groups.filter((group) => group.children.length > 0)
         : groups.filter((group) => group.id === filter);
 
@@ -81,10 +84,16 @@ export function BudgetView() {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <h1 className="text-xl font-semibold">حدود الميزانية</h1>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          <Plus className="size-4" />
-          فئة جديدة
-        </Button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => { setGroupName(""); setGroupForm("new"); }}>
+            <Plus className="size-4" />
+            فئة رئيسية
+          </Button>
+          <Button size="sm" onClick={() => setEditing({})}>
+            <Plus className="size-4" />
+            فئة جديدة
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -100,7 +109,11 @@ export function BudgetView() {
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((f) => (
+        {[
+          { id: FILTER_ALL, label: "الكل" },
+          ...data.groups.map((group) => ({ id: group.id, label: group.name })),
+          { id: FILTER_OVER, label: "تجاوز الحد" },
+        ].map((f) => (
           <button
             key={f.id}
             type="button"
@@ -126,25 +139,44 @@ export function BudgetView() {
           <div className="space-y-3">
             {visibleGroups.map((group) => (
               <article key={group.id} className="paper-card rounded-lg p-4">
-                <button
-                  type="button"
-                  aria-expanded={group.open}
-                  aria-controls={`group-${group.id}`}
-                  onClick={() => setOpenGroups((previous) => ({ ...previous, [group.id]: !group.open }))}
-                  className="flex w-full items-start justify-between gap-3 text-start"
-                >
-                  <span className="flex items-start gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={group.open}
+                    aria-controls={`group-${group.id}`}
+                    onClick={() => setOpenGroups((previous) => ({ ...previous, [group.id]: !group.open }))}
+                    className="flex flex-1 items-start gap-2 text-start"
+                  >
                     <ChevronDown
                       aria-hidden="true"
                       className={cn("mt-0.5 size-4 shrink-0 text-muted transition-transform", group.open && "rotate-180")}
                     />
                     <span>
                       <span className="block font-semibold">{group.label}</span>
-                      <span className="mt-0.5 block text-xs text-subtle">{group.total} فئة فرعية</span>
+                      <span className="mt-0.5 block text-xs text-subtle">
+                        <span className="num">{group.total}</span> فئة فرعية · <span className="num">{group.pct}%</span>
+                      </span>
                     </span>
+                  </button>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`تعديل اسم ${group.label}`}
+                      onClick={() => { setGroupName(group.label); setGroupForm(group.group); }}
+                      className="grid size-8 place-items-center rounded-full text-muted hover:bg-bg-warm"
+                    >
+                      <Pencil aria-hidden="true" className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`حذف ${group.label}`}
+                      onClick={() => { setGroupDelete(group.group); setGroupMoveTo(""); setGroupDeleteError(""); }}
+                      className="grid size-8 place-items-center rounded-full text-danger hover:bg-danger/5"
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </button>
                   </span>
-                  <span className="num text-sm font-semibold text-fg">{group.pct}%</span>
-                </button>
+                </div>
                 <p className="mt-2 text-xs text-muted">
                   المصروف <span className="num font-semibold text-fg">{formatMoney(group.actual)}</span>
                   <span className="mx-1">من</span>
@@ -175,6 +207,14 @@ export function BudgetView() {
                       />
                     ))
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ groupId: group.id })}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border text-sm font-medium text-primary"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                    فئة فرعية في «{group.label}»
+                  </button>
                 </div>
               </article>
             ))}
@@ -188,17 +228,19 @@ export function BudgetView() {
       </section>
 
       <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent title={editing === "new" ? "فئة جديدة" : "تعديل الفئة"}>
+        <DialogContent title={editing?.id ? "تعديل الفئة" : "فئة جديدة"}>
           {editing ? (
             <CategoryForm
-              initial={editing === "new" ? undefined : (editing as Category)}
+              initial={editing.id ? (editing as Category) : undefined}
+              initialGroupId={editing.groupId}
+              groups={data.groups}
               pending={mut.saveCat.isPending || mut.hideCat.isPending}
               onSubmit={(payload) => {
                 mut.saveCat.mutate(payload);
                 setEditing(null);
               }}
               onArchive={
-                editing !== "new" && (editing as Category).id
+                editing.id
                   ? () => {
                       void beginDelete(editing as Category);
                       setEditing(null);
@@ -207,6 +249,112 @@ export function BudgetView() {
               }
             />
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(groupForm)}
+        onOpenChange={(open) => {
+          if (!open && !mut.saveGroup.isPending) setGroupForm(null);
+        }}
+      >
+        <DialogContent title={groupForm === "new" ? "فئة رئيسية جديدة" : "تعديل الفئة الرئيسية"}>
+          <form
+            className="space-y-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const name = groupName.trim();
+              if (!name) return;
+              try {
+                await mut.saveGroup.mutateAsync({ id: groupForm === "new" ? undefined : groupForm?.id, name });
+                setGroupForm(null);
+              } catch {
+                /* toast from mutation */
+              }
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="group-name">اسم الفئة الرئيسية</Label>
+              <Input id="group-name" value={groupName} onChange={(event) => setGroupName(event.target.value)} required />
+            </div>
+            <p className="text-xs leading-6 text-muted">
+              الفئة الرئيسية بتجمع الفئات الفرعية اللي تحتها. تقدر تغيّر اسمها في أي وقت.
+            </p>
+            <Button type="submit" className="w-full" disabled={mut.saveGroup.isPending}>
+              {mut.saveGroup.isPending ? "جارٍ الحفظ…" : "حفظ"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(groupDelete)}
+        onOpenChange={(open) => {
+          if (!open && !mut.removeGroup.isPending) setGroupDelete(null);
+        }}
+      >
+        <DialogContent title="حذف الفئة الرئيسية">
+          <p className="text-sm leading-7">حذف «{groupDelete?.name}» من الفئات الرئيسية؟</p>
+          {groupDelete && data.categories.some((c) => c.groupId === groupDelete.id) ? (
+            <div className="mt-3 space-y-2">
+              <p className="text-sm leading-7 text-muted">
+                فيها <span className="num font-semibold text-fg">{data.categories.filter((c) => c.groupId === groupDelete.id).length}</span> فئة
+                فرعية. اختر فئة رئيسية تنقلها إليها، والمصروفات تروح معاها. مفيش حاجة هتتمسح.
+              </p>
+              <Label htmlFor="group-move-to">انقل الفئات الفرعية إلى</Label>
+              <select
+                id="group-move-to"
+                className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
+                value={groupMoveTo}
+                onChange={(event) => setGroupMoveTo(event.target.value)}
+                disabled={mut.removeGroup.isPending}
+              >
+                <option value="">اختر الفئة الرئيسية…</option>
+                {data.groups
+                  .filter((candidate) => candidate.id !== groupDelete.id)
+                  .map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          ) : (
+            <p className="mt-2 text-sm leading-7 text-muted">مفيش فئات فرعية جواها.</p>
+          )}
+          {groupDeleteError ? (
+            <p role="alert" className="mt-3 text-sm text-danger">
+              {groupDeleteError}
+            </p>
+          ) : null}
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <Button type="button" variant="outline" disabled={mut.removeGroup.isPending} onClick={() => setGroupDelete(null)}>
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              className="bg-danger text-white"
+              disabled={
+                mut.removeGroup.isPending ||
+                (Boolean(groupDelete) &&
+                  data.categories.some((c) => c.groupId === groupDelete?.id) &&
+                  !groupMoveTo)
+              }
+              onClick={async () => {
+                if (!groupDelete) return;
+                setGroupDeleteError("");
+                try {
+                  await mut.removeGroup.mutateAsync({ id: groupDelete.id, moveToGroupId: groupMoveTo || undefined });
+                  if (filter === groupDelete.id) setFilter(FILTER_ALL);
+                  setGroupDelete(null);
+                } catch (error) {
+                  setGroupDeleteError(error instanceof Error ? error.message : "تعذر حذف الفئة الرئيسية.");
+                }
+              }}
+            >
+              {mut.removeGroup.isPending ? "جارٍ الحذف…" : "حذف الفئة الرئيسية"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open && !mut.hideCat.isPending) setDeleting(null); }}>
@@ -218,7 +366,7 @@ export function BudgetView() {
             <Label htmlFor="delete-replacement">انقل المصروفات إلى</Label>
             <select id="delete-replacement" className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm" value={replacementId} onChange={event => setReplacementId(event.target.value)} disabled={mut.hideCat.isPending}>
               <option value="">اختر الفئة البديلة…</option>
-              {data.categories.filter(category => category.id !== deleting?.id).map(category => <option key={category.id} value={category.id}>{category.name} · {KIND_LABEL[category.kind]}</option>)}
+              {data.categories.filter(category => category.id !== deleting?.id).map(category => <option key={category.id} value={category.id}>{category.name} · {category.groupName}</option>)}
             </select>
             {data.categories.filter(category => category.id !== deleting?.id).length === 0 ? <p className="text-sm text-danger">أضف فئة جديدة الأول علشان تقدر تنقل المصروفات.</p> : null}
             <p className="text-xs leading-6 text-muted">أسماء المصروفات ومبالغها وتواريخها هتفضل زي ما هي. هتتغير الفئة في كل الشهور، وتتحسب ضمن نوع الفئة البديلة. مش هننقل سقف الفئة المالي.</p>
@@ -248,7 +396,7 @@ function QuickLimit({
 }: {
   categories: Category[];
   pending: boolean;
-  onSave: (data: { id: string; name: string; kind: CategoryKind; monthlyLimit: number; icon?: string | null }) => void;
+  onSave: (data: { id: string; name: string; groupId: string; monthlyLimit: number; icon?: string | null }) => void;
 }) {
   const [id, setId] = useState("");
   const [limit, setLimit] = useState("");
@@ -261,7 +409,7 @@ function QuickLimit({
         if (!selected) return;
         const monthlyLimit = Number(limit);
         if (!Number.isFinite(monthlyLimit) || monthlyLimit < 0) return;
-        onSave({ id: selected.id, name: selected.name, kind: selected.kind, monthlyLimit, icon: selected.icon ?? null });
+        onSave({ id: selected.id, name: selected.name, groupId: selected.groupId, monthlyLimit, icon: selected.icon ?? null });
         setLimit("");
       }}
     >
@@ -298,17 +446,21 @@ function QuickLimit({
 
 function CategoryForm({
   initial,
+  initialGroupId,
+  groups,
   pending,
   onSubmit,
   onArchive,
 }: {
   initial?: Category;
+  initialGroupId?: string;
+  groups: CategoryGroup[];
   pending: boolean;
-  onSubmit: (data: { id?: string; name: string; kind: CategoryKind; monthlyLimit: number; icon?: string | null }) => void;
+  onSubmit: (data: { id?: string; name: string; groupId: string; monthlyLimit: number; icon?: string | null }) => void;
   onArchive?: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [kind, setKind] = useState<CategoryKind>(initial?.kind ?? "necessity");
+  const [groupId, setGroupId] = useState(initial?.groupId ?? initialGroupId ?? groups[0]?.id ?? "");
   const [limit, setLimit] = useState(initial ? String(initial.monthlyLimit) : "");
   const [icon, setIcon] = useState<string>(() =>
     initial ? (isCategoryIconKey(initial.icon) ? (initial.icon as string) : guessCategoryIconKey(initial.name)) : "basket",
@@ -320,8 +472,8 @@ function CategoryForm({
       onSubmit={(e) => {
         e.preventDefault();
         const monthlyLimit = Number(limit);
-        if (!name.trim() || !Number.isFinite(monthlyLimit) || monthlyLimit < 0) return;
-        onSubmit({ id: initial?.id, name: name.trim(), kind, monthlyLimit, icon });
+        if (!name.trim() || !groupId || !Number.isFinite(monthlyLimit) || monthlyLimit < 0) return;
+        onSubmit({ id: initial?.id, name: name.trim(), groupId, monthlyLimit, icon });
       }}
     >
       <div className="space-y-1.5">
@@ -354,16 +506,16 @@ function CategoryForm({
         </p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="cat-kind">النوع</Label>
+        <Label htmlFor="cat-group">الفئة الرئيسية</Label>
         <select
-          id="cat-kind"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as CategoryKind)}
+          id="cat-group"
+          value={groupId}
+          onChange={(e) => setGroupId(e.target.value)}
           className="flex h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
         >
-          {(Object.keys(KIND_LABEL) as CategoryKind[]).map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABEL[k]}
+          {groups.map((group) => (
+            <option key={group.id} value={group.id}>
+              {group.name}
             </option>
           ))}
         </select>

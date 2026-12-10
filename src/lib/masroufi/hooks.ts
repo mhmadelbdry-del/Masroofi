@@ -6,6 +6,7 @@ import {
   addExpense,
   addHomeRequest,
   archiveCategory,
+  archiveCategoryGroup,
   createHousehold,
   deleteExpense,
   getMonthSnapshot,
@@ -15,6 +16,7 @@ import {
   lookupJoinCode,
   requestJoinHousehold,
   resolveJoinRequest,
+  saveCategoryGroup,
   saveReflection,
   setActiveMember,
   toggleHomeRequest,
@@ -100,7 +102,7 @@ export function useMasroufiMutations() {
     mutationFn: (data: {
       id?: string;
       name: string;
-      kind: "necessity" | "extra" | "unexpected";
+      groupId: string;
       monthlyLimit: number;
       icon?: string | null;
     }) => upsertCategory({ data }),
@@ -109,6 +111,24 @@ export function useMasroufiMutations() {
       void invalidate();
     },
     onError: (e) => fail(e, "تعذر حفظ الفئة"),
+  });
+
+  const saveGroup = useMutation({
+    mutationFn: (data: { id?: string; name: string }) => saveCategoryGroup({ data }),
+    onSuccess: () => {
+      toast.success("تم حفظ الفئة الرئيسية");
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر حفظ الفئة الرئيسية"),
+  });
+
+  const removeGroup = useMutation({
+    mutationFn: (data: { id: string; moveToGroupId?: string }) => archiveCategoryGroup({ data }),
+    onSuccess: (result) => {
+      toast.success(result.moved > 0 ? "تم نقل الفئات الفرعية وحذف الفئة الرئيسية" : "تم حذف الفئة الرئيسية");
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر حذف الفئة الرئيسية"),
   });
 
   const hideCat = useMutation({
@@ -225,6 +245,8 @@ export function useMasroufiMutations() {
     remove,
     saveCat,
     hideCat,
+    saveGroup,
+    removeGroup,
     household,
     member,
     reflection,

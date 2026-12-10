@@ -1,4 +1,12 @@
+/** Seed-only: which of the three default groups a catalog entry starts in. */
 export type CategoryKind = "necessity" | "extra" | "unexpected";
+
+/** A main category: a row the household owns, renamable and removable. */
+export type CategoryGroup = {
+  id: string;
+  name: string;
+  sortOrder: number;
+};
 
 export type Member = {
   id: string;
@@ -17,7 +25,8 @@ export type Household = {
 export type Category = {
   id: string;
   name: string;
-  kind: CategoryKind;
+  groupId: string;
+  groupName: string;
   monthlyLimit: number;
   sortOrder: number;
   spent: number;
@@ -77,7 +86,7 @@ export type Expense = {
   id: string;
   categoryId: string;
   categoryName: string;
-  categoryKind: CategoryKind;
+  categoryGroupName: string;
   description: string;
   amount: number;
   occurredAt: string;
@@ -96,16 +105,11 @@ export type MonthSnapshot = {
   isOwner: boolean;
   joinRequests: JoinRequest[];
   pendingJoinRequest: JoinRequest | null;
+  groups: CategoryGroup[];
   categories: Category[];
   expenses: Expense[];
   homeRequests: HomeRequest[];
   reflection: string;
   year: number;
   month: number;
-};
-
-export const KIND_LABEL: Record<CategoryKind, string> = {
-  necessity: "ضروريات",
-  extra: "كماليات",
-  unexpected: "غير متوقع",
 };

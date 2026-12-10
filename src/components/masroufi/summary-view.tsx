@@ -16,7 +16,6 @@ import { useMonth } from "@/lib/masroufi/month-store";
 import { ExpenseForm } from "./expense-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { Expense } from "@/lib/masroufi/types";
-import { KIND_LABEL } from "@/lib/masroufi/types";
 
 export function SummaryView() {
   const { year, month, setMonth } = useMonth();
@@ -142,7 +141,7 @@ export function SummaryView() {
                         <td className="num whitespace-nowrap px-3 py-3 font-semibold">{formatMoney(expense.amount)}</td>
                         <td dir="ltr" className="whitespace-nowrap px-3 py-3 text-center text-muted"><bdi dir="ltr" className="inline-block">{when.date}</bdi></td>
                         <td dir="ltr" className="whitespace-nowrap px-3 py-3 text-center text-muted"><bdi dir="ltr" className="inline-block">{when.time}</bdi></td>
-                        <td className="px-3 py-3 text-muted">{KIND_LABEL[expense.categoryKind]}</td>
+                        <td className="px-3 py-3 text-muted">{expense.categoryGroupName}</td>
                         <td className="px-3 py-3 text-muted">{expense.createdByName}</td>
                       </tr>
                     );
