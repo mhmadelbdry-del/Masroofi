@@ -5,6 +5,15 @@ import { registerPushDevice } from "./queries";
 let initialized = false;
 
 export async function initializePushNotifications() {
+  try {
+    await startPush();
+  } catch (error) {
+    // A build without Firebase configured must not break the app.
+    console.error("[push] setup skipped", error);
+  }
+}
+
+async function startPush() {
   if (
     initialized ||
     !Capacitor.isNativePlatform() ||
