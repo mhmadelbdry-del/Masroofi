@@ -2,6 +2,7 @@ import type { Category } from "@/lib/masroufi/types";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { Badge } from "@/components/ui/badge";
+import { Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TONE_LABEL = { ok: "ضمن الحد", warn: "قارب الحد", over: "تجاوز الحد" } as const;
@@ -52,31 +53,30 @@ export function CategoryBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 whitespace-nowrap">
-        <span className="justify-self-start text-xs text-subtle">استهلاك {pct}%</span>
-        {onEdit ? (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="justify-self-center text-xs font-medium text-primary hover:underline"
-          >
-            تعديل الحد
-          </button>
-        ) : (
-          <span aria-hidden="true" />
-        )}
-        {onDelete ? (
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`حذف الفئة ${category.name}`}
-            className="justify-self-end text-xs font-medium text-subtle hover:text-danger hover:underline"
-          >
-            حذف الفئة الفرعية
-          </button>
-        ) : (
-          <span aria-hidden="true" />
-        )}
+      <div className="mt-2 flex items-center justify-between gap-2 whitespace-nowrap">
+        <span className="text-xs text-subtle">استهلاك {pct}%</span>
+        <span className="flex shrink-0 items-center gap-1">
+          {onEdit ? (
+            <button
+              type="button"
+              onClick={onEdit}
+              aria-label={`تعديل حد ${category.name}`}
+              className="grid size-8 place-items-center rounded-full text-muted hover:bg-bg-warm"
+            >
+              <Pencil aria-hidden="true" className="size-4" />
+            </button>
+          ) : null}
+          {onDelete ? (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`حذف الفئة ${category.name}`}
+              className="grid size-8 place-items-center rounded-full text-subtle hover:bg-danger/5 hover:text-danger"
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+            </button>
+          ) : null}
+        </span>
       </div>
     </article>
   );
