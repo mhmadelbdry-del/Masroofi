@@ -49,15 +49,30 @@ export function CategoryBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-xs text-subtle">استهلاك {pct}%</span>
-        {onEdit ? (
-          <button type="button" onClick={onEdit} className="text-xs font-medium text-primary hover:underline">
+      {onEdit ? (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="min-h-9 rounded-md px-3 text-xs font-medium text-primary hover:underline"
+          >
             تعديل الحد
+          </button>
+        </div>
+      ) : null}
+      <div className={cn("flex items-center justify-between gap-3", onEdit ? "mt-1" : "mt-2")}>
+        <span className="text-xs text-subtle">استهلاك {pct}%</span>
+        {onDelete ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`حذف الفئة ${category.name}`}
+            className="min-h-9 shrink-0 rounded-md border border-danger/30 px-3 text-sm font-medium text-danger hover:bg-danger/5"
+          >
+            حذف الفئة الفرعية
           </button>
         ) : null}
       </div>
-      {onDelete ? <button type="button" onClick={onDelete} aria-label={`حذف الفئة ${category.name}`} className="mt-3 min-h-11 w-full rounded-md border border-danger/30 px-3 text-sm font-medium text-danger hover:bg-danger/5">حذف الفئة الفرعية</button> : null}
     </article>
   );
 }

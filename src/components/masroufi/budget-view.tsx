@@ -300,7 +300,7 @@ function CategoryForm({
               aria-pressed={entry.key === icon}
               onClick={() => setIcon(entry.key)}
               className={cn(
-                "grid min-h-9 place-items-center rounded-md border",
+                "grid size-9 place-items-center justify-self-center rounded-full border",
                 entry.key === icon ? "border-primary bg-primary-soft text-primary" : "border-border bg-bg-warm text-muted",
               )}
             >
