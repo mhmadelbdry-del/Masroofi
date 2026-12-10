@@ -135,7 +135,7 @@ async function loadSnapshot(
       left join (
         select category_id, count(*) as usage_count,
           sum(amount) filter (where accounting_year = ${year} and accounting_month = ${month}) as spent
-        from expenses where household_id = ${hid}
+        from expenses where household_id = ${hid} and deleted_at is null
         group by category_id
       ) usage on usage.category_id = c.id
       where c.household_id = ${hid} and c.archived = false
@@ -177,6 +177,7 @@ async function loadSnapshot(
       join household_members um on um.id = e.updated_by_member_id
       join household_users hu on hu.household_id = e.household_id
       where hu.user_id = ${userId}
+        and e.deleted_at is null
         and e.accounting_year = ${year}
         and e.accounting_month = ${month}
       order by e.occurred_at desc
@@ -207,7 +208,7 @@ async function loadSnapshot(
       from home_requests r
       join household_members cm on cm.id = r.created_by_member_id
       left join household_members xm on xm.id = r.completed_by_member_id
-      where r.household_id = ${hid}
+      where r.household_id = ${hid} and r.deleted_at is null
       order by r.completed asc, r.created_at desc
     `,
     sql<{ note: string }>`
@@ -233,8 +234,8 @@ async function loadSnapshot(
         tm.name as target_member_name,
         jr.created_at as requested_at,
         sm.name as source_member_name,
-        (select count(*) from expenses e where e.created_by_member_id = jr.source_member_id) as source_expense_count,
-        coalesce((select sum(e.amount) from expenses e where e.created_by_member_id = jr.source_member_id), 0) as source_expense_total,
+        (select count(*) from expenses e where e.created_by_member_id = jr.source_member_id and e.deleted_at is null) as source_expense_count,
+        coalesce((select sum(e.amount) from expenses e where e.created_by_member_id = jr.source_member_id and e.deleted_at is null), 0) as source_expense_total,
         (select count(*) from home_requests r where r.created_by_member_id = jr.source_member_id) as source_request_count
       from household_join_requests jr
       join household_members tm on tm.id = jr.target_member_id
@@ -260,8 +261,8 @@ async function loadSnapshot(
         tm.name as target_member_name,
         jr.created_at as requested_at,
         sm.name as source_member_name,
-        (select count(*) from expenses e where e.created_by_member_id = jr.source_member_id) as source_expense_count,
-        coalesce((select sum(e.amount) from expenses e where e.created_by_member_id = jr.source_member_id), 0) as source_expense_total,
+        (select count(*) from expenses e where e.created_by_member_id = jr.source_member_id and e.deleted_at is null) as source_expense_count,
+        coalesce((select sum(e.amount) from expenses e where e.created_by_member_id = jr.source_member_id and e.deleted_at is null), 0) as source_expense_total,
         (select count(*) from home_requests r where r.created_by_member_id = jr.source_member_id) as source_request_count
       from household_join_requests jr
       join household_members tm on tm.id = jr.target_member_id
@@ -535,7 +536,7 @@ export const getJoinRequestDetail = createServerFn({ method: "GET" })
         ? sql<{ description: string; amount: string | number; occurred_at: unknown }>`
             select description, amount, occurred_at
             from expenses
-            where created_by_member_id = ${request.source_member_id}
+            where created_by_member_id = ${request.source_member_id} and deleted_at is null
             order by occurred_at desc
             limit 100
           `
@@ -544,16 +545,16 @@ export const getJoinRequestDetail = createServerFn({ method: "GET" })
         ? sql<{ title: string; quantity: string; completed: boolean | string | number; created_at: unknown }>`
             select title, quantity, completed, created_at
             from home_requests
-            where created_by_member_id = ${request.source_member_id}
+            where created_by_member_id = ${request.source_member_id} and deleted_at is null
             order by created_at desc
             limit 100
           `
         : Promise.resolve([] as { title: string; quantity: string; completed: boolean | string | number; created_at: unknown }[]),
       sql<{ expense_count: string | number; expense_total: string | number; request_count: string | number }>`
         select
-          (select count(*) from expenses where created_by_member_id = ${owner.member_id}) as expense_count,
-          coalesce((select sum(amount) from expenses where created_by_member_id = ${owner.member_id}), 0) as expense_total,
-          (select count(*) from home_requests where created_by_member_id = ${owner.member_id}) as request_count
+          (select count(*) from expenses where created_by_member_id = ${owner.member_id} and deleted_at is null) as expense_count,
+          coalesce((select sum(amount) from expenses where created_by_member_id = ${owner.member_id} and deleted_at is null), 0) as expense_total,
+          (select count(*) from home_requests where created_by_member_id = ${owner.member_id} and deleted_at is null) as request_count
       `,
     ]);
     const target = targetSummary[0];
@@ -768,8 +769,9 @@ export const deleteHomeRequest = createServerFn({ method: "POST" })
     const mine = await membership(sql, context.userId);
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
     await sql`
-      delete from home_requests
-      where id = ${data.id} and household_id = ${mine.household_id}
+      update home_requests
+      set deleted_at = now()
+      where id = ${data.id} and household_id = ${mine.household_id} and deleted_at is null
     `;
     return { ok: true };
   });
@@ -837,7 +839,7 @@ export const moveExpense = createServerFn({ method: "POST" })
     }>`
       select accounting_year, accounting_month, description
       from expenses
-      where id = ${data.id} and household_id = ${mine.household_id}
+      where id = ${data.id} and household_id = ${mine.household_id} and deleted_at is null
       limit 1
     `;
     const expense = rows[0];
@@ -908,8 +910,9 @@ export const deleteExpense = createServerFn({ method: "POST" })
     const mine = await membership(sql, context.userId);
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
     await sql`
-      delete from expenses
-      where id = ${data.id} and household_id = ${mine.household_id}
+      update expenses
+      set deleted_at = now(), deleted_by_member_id = ${mine.member_id}
+      where id = ${data.id} and household_id = ${mine.household_id} and deleted_at is null
     `;
     return { ok: true };
   });
@@ -1049,7 +1052,7 @@ export const archiveCategoryGroup = createServerFn({ method: "POST" })
     }
 
     await sql`
-      update category_groups set archived = true
+      update category_groups set archived = true, archived_at = now()
       where id = ${data.id} and household_id = ${mine.household_id}
     `;
     return { ok: true, moved: heldCount };
@@ -1064,7 +1067,7 @@ export const getCategoryUsage = createServerFn({ method: "POST" })
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
     const rows = await sql<{ count: string | number; total: string | number }>`
       select count(e.id) as count, coalesce(sum(e.amount), 0) as total
-      from categories c left join expenses e on e.category_id = c.id and e.household_id = c.household_id
+      from categories c left join expenses e on e.category_id = c.id and e.household_id = c.household_id and e.deleted_at is null
       where c.id = ${data.id} and c.household_id = ${mine.household_id}
     `;
     return { count: num(rows[0]?.count), total: num(rows[0]?.total) };
@@ -1193,4 +1196,155 @@ export const importBankExpense = createServerFn({ method: "POST" })
     const existing = await sql<{ id: string }>`select expense_id as id from bank_sms_receipts where owner_user_id = ${context.userId} and sms_key = ${data.key} limit 1`;
     if (existing[0]) return { id: existing[0].id, duplicate: true };
     throw new Error("الفئة المحفوظة لم تعد متاحة. أعد تفعيلها من إدارة الفئات ثم حاول المزامنة");
+  });
+
+export type DeletionKind = "expense" | "category" | "group" | "request";
+
+export type DeletionItem = {
+  kind: DeletionKind;
+  id: string;
+  title: string;
+  detail: string;
+  amount: number | null;
+  deletedAt: string;
+};
+
+const asIso = (value: unknown) =>
+  value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
+
+// Everything removed in the household, newest first, so the undo screen can
+// offer it back. Nothing is ever erased, so the list is the whole history.
+export const listDeletions = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+    const hid = mine.household_id;
+
+    const [expenseRows, categoryRows, groupRows, requestRows] = await Promise.all([
+      sql<{ id: string; description: string; amount: string | number; category_name: string; deleted_at: unknown }>`
+        select e.id, e.description, e.amount, c.name as category_name, e.deleted_at
+        from expenses e
+        join categories c on c.id = e.category_id
+        where e.household_id = ${hid} and e.deleted_at is not null
+        order by e.deleted_at desc
+        limit 40
+      `,
+      sql<{ id: string; name: string; group_name: string; archived_at: unknown; expense_count: string | number }>`
+        select c.id, c.name, g.name as group_name, c.archived_at,
+          (select count(*) from expenses e where e.category_id = c.id and e.household_id = c.household_id and e.deleted_at is null) as expense_count
+        from categories c
+        join category_groups g on g.id = c.group_id
+        where c.household_id = ${hid} and c.archived = true and c.archived_at is not null
+        order by c.archived_at desc
+        limit 40
+      `,
+      sql<{ id: string; name: string; archived_at: unknown }>`
+        select id, name, archived_at
+        from category_groups
+        where household_id = ${hid} and archived = true and archived_at is not null
+        order by archived_at desc
+        limit 40
+      `,
+      sql<{ id: string; title: string; quantity: string; deleted_at: unknown }>`
+        select id, title, quantity, deleted_at
+        from home_requests
+        where household_id = ${hid} and deleted_at is not null
+        order by deleted_at desc
+        limit 40
+      `,
+    ]);
+
+    const items: DeletionItem[] = [
+      ...expenseRows.map((row) => ({
+        kind: "expense" as const,
+        id: row.id,
+        title: row.description,
+        detail: row.category_name,
+        amount: num(row.amount),
+        deletedAt: asIso(row.deleted_at),
+      })),
+      ...categoryRows.map((row) => ({
+        kind: "category" as const,
+        id: row.id,
+        title: row.name,
+        detail: `${row.group_name} · ${num(row.expense_count)} مصروف`,
+        amount: null,
+        deletedAt: asIso(row.archived_at),
+      })),
+      ...groupRows.map((row) => ({
+        kind: "group" as const,
+        id: row.id,
+        title: row.name,
+        detail: "",
+        amount: null,
+        deletedAt: asIso(row.archived_at),
+      })),
+      ...requestRows.map((row) => ({
+        kind: "request" as const,
+        id: row.id,
+        title: row.title,
+        detail: `طلب منزلي · ${row.quantity}`,
+        amount: null,
+        deletedAt: asIso(row.deleted_at),
+      })),
+    ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+
+    return { items: items.slice(0, 50) };
+  });
+
+const restoreDeletionInput = z.object({
+  items: z
+    .array(z.object({ kind: z.enum(["expense", "category", "group", "request"]), id: z.string().uuid() }))
+    .min(1)
+    .max(60),
+});
+
+export const restoreDeletion = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => restoreDeletionInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+    const hid = mine.household_id;
+    let restored = 0;
+
+    for (const item of data.items) {
+      if (item.kind === "expense") {
+        const rows = await sql<{ id: string }>`
+          update expenses set deleted_at = null, deleted_by_member_id = null
+          where id = ${item.id} and household_id = ${hid} and deleted_at is not null
+          returning id
+        `;
+        restored += rows.length;
+      } else if (item.kind === "category") {
+        const rows = await sql<{ id: string }>`
+          select id from categories
+          where id = ${item.id} and household_id = ${hid} and archived = true
+          limit 1
+        `;
+        if (rows.length) {
+          await sql`select restore_expense_category(${hid}, ${item.id})`;
+          restored += 1;
+        }
+      } else if (item.kind === "group") {
+        const rows = await sql<{ id: string }>`
+          update category_groups set archived = false, archived_at = null
+          where id = ${item.id} and household_id = ${hid} and archived = true
+          returning id
+        `;
+        restored += rows.length;
+      } else {
+        const rows = await sql<{ id: string }>`
+          update home_requests set deleted_at = null
+          where id = ${item.id} and household_id = ${hid} and deleted_at is not null
+          returning id
+        `;
+        restored += rows.length;
+      }
+    }
+
+    return { restored };
   });

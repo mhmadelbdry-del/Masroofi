@@ -11,6 +11,8 @@ import {
   deleteExpense,
   getMonthSnapshot,
   getJoinRequestDetail,
+  listDeletions,
+  restoreDeletion,
   leaveHousehold,
   moveExpense,
   lookupJoinCode,
@@ -229,6 +231,17 @@ export function useMasroufiMutations() {
     onError: (e) => fail(e, "تعذر مغادرة الأسرة"),
   });
 
+  const restore = useMutation({
+    mutationFn: (items: { kind: "expense" | "category" | "group" | "request"; id: string }[]) =>
+      restoreDeletion({ data: { items } }),
+    onSuccess: (result) => {
+      toast.success(result.restored === 1 ? "تم الاسترجاع" : `تم استرجاع ${result.restored} عناصر`);
+      qc.invalidateQueries({ queryKey: ["deletions"] });
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر الاسترجاع. جرّب تاني."),
+  });
+
   const joinResolve = useMutation({
     mutationFn: (data: { id: string; decision: "erase" | "keep" | "reject" }) => resolveJoinRequest({ data }),
     onSuccess: (result) => {
@@ -257,8 +270,18 @@ export function useMasroufiMutations() {
     join,
     leave,
     joinResolve,
+    restore,
     invalidate,
   };
+}
+
+export function useDeletions(enabled = true) {
+  return useQuery({
+    queryKey: ["deletions"],
+    queryFn: () => listDeletions(),
+    enabled,
+    refetchOnWindowFocus: true,
+  });
 }
 
 export function useJoinRequestDetail(id: string | null, enabled = true) {

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useJoinRequestDetail, useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { BankSmsSettings } from "./bank-sms-settings";
+import { UndoDeletions } from "./undo-deletions";
 import { AppInfo } from "./app-info";
 import { BankBridgeSettings } from "./bank-bridge-settings";
 import { cn } from "@/lib/utils";
@@ -311,6 +312,8 @@ function HouseholdSettings({
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
       <BankBridgeSettings />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
+
+      <UndoDeletions />
 
       <section className="paper-card rounded-lg p-4">
         <h2 className="mb-1 font-semibold">إعداد الأسرة</h2>

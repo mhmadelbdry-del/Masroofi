@@ -17,7 +17,7 @@ test('unused and equal counts keep existing order; fallback handles old bridges/
 test('snapshot usage SQL counts all months of this household only',async()=>{
  const {PGlite}=await import('@electric-sql/pglite');const {readFileSync}=await import('node:fs');const db=new PGlite();
  try {
-  await db.exec("create table categories(id text,household_id text); create table expenses(category_id text,household_id text,amount int,accounting_month int,accounting_year int default 2026); insert into categories values('a','h'),('b','h'),('unused','h'); insert into expenses (category_id,household_id,amount,accounting_month) values('a','h',10,10),('a','h',10,11),('a','other',999,11),('b','h',10000,11);");
+  await db.exec("create table categories(id text,household_id text); create table expenses(category_id text,household_id text,amount int,accounting_month int,accounting_year int default 2026,deleted_at timestamptz); insert into categories values('a','h'),('b','h'),('unused','h'); insert into expenses (category_id,household_id,amount,accounting_month) values('a','h',10,10),('a','h',10,11),('a','other',999,11),('b','h',10000,11);");
   const q=readFileSync('src/lib/masroufi/queries.ts','utf8');
   const aggregate=q.match(/select category_id, count\(\*\) as usage_count,[\s\S]*?group by category_id/)[0].replaceAll('${hid}',"'h'").replaceAll('${year}','2026').replaceAll('${month}','11');
   const rows=(await db.query("select c.id,coalesce(u.usage_count,0) as usage_count,coalesce(u.spent,0) as spent from categories c left join ("+aggregate+")u on u.category_id=c.id where c.household_id='h' order by c.id")).rows;
