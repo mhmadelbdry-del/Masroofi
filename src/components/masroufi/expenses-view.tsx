@@ -60,7 +60,11 @@ export function ExpensesView() {
           ariaLabel="تصفية حسب الفئة"
           options={[
             { value: "all", label: "كل الفئات" },
-            ...data.categories.map((c) => ({ value: c.id, label: c.name })),
+            ...data.categories.map((c) => ({
+              value: c.id,
+              label: c.name,
+              hint: formatMoney(c.spent),
+            })),
           ]}
         />
         {list.length === 0 ? (
