@@ -32,8 +32,8 @@ export function CategoryPicker({ categories, value, onChange }: {
             const Icon = resolveCategoryIcon(category);
             return <button key={category.id} type="button" aria-pressed={category.id === value} onClick={() => onChange(category.id)}
               className={cn("flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-xs leading-tight transition-colors", category.id === value ? "text-primary" : "text-muted")}>
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-full border", category.id === value ? "border-primary bg-primary-soft" : "border-border bg-bg-warm")}>
-                <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className={cn("grid size-12 shrink-0 place-items-center rounded-full border", category.id === value ? "border-primary bg-primary-soft" : "border-border bg-bg-warm")}>
+                <Icon aria-hidden="true" className="size-6 shrink-0" />
               </span>
               <span className="w-full break-words text-center">{category.name}{category.id === value ? <Check aria-hidden="true" className="mr-0.5 inline size-3" /> : null}</span>
             </button>;

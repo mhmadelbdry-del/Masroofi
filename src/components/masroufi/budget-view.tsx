@@ -330,7 +330,7 @@ function CategoryForm({
       </div>
       <div className="space-y-1.5">
         <Label>الأيقونة</Label>
-        <div role="group" aria-label="أيقونة الفئة" className="grid grid-cols-8 gap-1">
+        <div role="group" aria-label="أيقونة الفئة" className="grid grid-cols-6 gap-1">
           {CATEGORY_ICONS.map((entry) => (
             <button
               key={entry.key}
@@ -340,11 +340,11 @@ function CategoryForm({
               aria-pressed={entry.key === icon}
               onClick={() => setIcon(entry.key)}
               className={cn(
-                "grid size-9 place-items-center justify-self-center rounded-full border",
+                "grid size-12 place-items-center justify-self-center rounded-full border",
                 entry.key === icon ? "border-primary bg-primary-soft text-primary" : "border-border bg-bg-warm text-muted",
               )}
             >
-              <entry.Icon aria-hidden="true" className="size-4" />
+              <entry.Icon aria-hidden="true" className="size-6" />
             </button>
           ))}
         </div>
