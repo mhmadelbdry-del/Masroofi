@@ -39,16 +39,6 @@ export function ExpenseForm({
         }
       }}
     >
-      <div className="space-y-1.5">
-        <Label htmlFor="exp-desc">بيان المصروف</Label>
-        <Input
-          id="exp-desc"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="مثال: تموينات، سوبرماركت، وقود"
-          required
-        />
-      </div>
       <div className="grid gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="exp-amount">المبلغ</Label>
@@ -64,6 +54,16 @@ export function ExpenseForm({
             required
           />
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="exp-desc">بيان المصروف</Label>
+        <Input
+          id="exp-desc"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="مثال: تموينات، سوبرماركت، وقود"
+          required
+        />
       </div>
       <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} />
       <div className="flex items-center justify-between gap-3 rounded-md bg-primary-soft/60 px-3 py-2">
