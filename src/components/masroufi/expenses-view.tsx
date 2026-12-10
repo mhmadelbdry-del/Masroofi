@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { InlineSelect } from "@/components/ui/inline-select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { formatMoney, formatMonthTitle } from "@/lib/masroufi/format";
@@ -53,18 +54,15 @@ export function ExpensesView() {
             <p className="num text-sm font-semibold text-primary">{formatMoney(filteredTotal)}</p>
           </div>
         </div>
-        <select
+        <InlineSelect
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="h-9 w-full rounded-md border border-border bg-surface px-2 text-xs text-fg"
-        >
-          <option value="all">كل الفئات</option>
-          {data.categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onChange={setFilter}
+          ariaLabel="تصفية حسب الفئة"
+          options={[
+            { value: "all", label: "كل الفئات" },
+            ...data.categories.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+        />
         {list.length === 0 ? (
           <p className="paper-card rounded-lg p-8 text-center text-sm text-muted">
             لا توجد عمليات في هذا العرض.

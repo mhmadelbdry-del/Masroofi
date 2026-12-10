@@ -11,6 +11,7 @@ import type { Category } from "@/lib/masroufi/types";
 import { importBankExpense } from "@/lib/masroufi/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InlineSelect } from "@/components/ui/inline-select";
 import { Label } from "@/components/ui/label";
 
 export function BankSmsSettings({
@@ -96,9 +97,16 @@ export function BankSmsSettings({
             <>
               {status.captureModes?.includes("notifications") ? <div className="space-y-2 rounded-md border border-border p-3">
                 <Label htmlFor="bank-capture-mode">طريقة التقاط الرسائل الجديدة</Label>
-                <select id="bank-capture-mode" className="h-11 w-full rounded-md border border-border bg-surface px-3" value={captureMode} onChange={e=>setCaptureMode(e.target.value as "sms"|"notifications")}>
-                  <option value="sms">استقبال SMS بالإذن المخصص</option><option value="notifications">إشعارات التطبيقات المحددة</option>
-                </select>
+                <InlineSelect
+                  id="bank-capture-mode"
+                  value={captureMode}
+                  onChange={(value) => setCaptureMode(value as "sms" | "notifications")}
+                  listClassName="max-h-40"
+                  options={[
+                    { value: "sms", label: "استقبال SMS بالإذن المخصص" },
+                    { value: "notifications", label: "إشعارات التطبيقات المحددة" },
+                  ]}
+                />
                 {captureMode==="notifications" ? <>
                   <p className="text-sm leading-6">إذن أندرويد يمنح وصولاً واسعاً للإشعارات، لكن مصاريف يعالج فقط التطبيقات التي تحددها هنا للبحث عن مصروف مالي واضح. لا يحفظ نص الإشعار أو أكواد التحقق ولا يقرأ سجل الإشعارات القديم. المحتوى المخفي أو غير المدعوم قد لا يُقرأ. لا تتجاوز تحذير حماية أو حظر تثبيت؛ إذن الإشعارات لا يضمن قبول التطبيق.</p>
                   <fieldset className="max-h-48 space-y-2 overflow-y-auto"><legend className="text-sm font-medium">اختر التطبيقات المسموح بها فقط</legend>{status.notificationApps?.map(app=><label key={app.packageName} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={packages.includes(app.packageName)} onChange={e=>setPackages(e.target.checked?[...packages,app.packageName]:packages.filter(p=>p!==app.packageName))}/><span>{app.label}<span className="block break-all text-xs text-muted" dir="ltr">{app.packageName}</span></span></label>)}</fieldset>
@@ -118,19 +126,14 @@ export function BankSmsSettings({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="bank-category">فئة المصروفات التلقائية</Label>
-                <select
+                <InlineSelect
                   id="bank-category"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="h-11 w-full rounded-md border border-border bg-surface px-3"
-                >
-                  <option value="">اختر الفئة</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCategoryId}
+                  placeholder="اختر الفئة"
+                  listClassName="max-h-40"
+                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
+                />
               </div>
               <label className="flex items-start gap-2 text-sm leading-6">
                 <input
@@ -287,18 +290,13 @@ function ReviewEntry({
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
-      <select
-        aria-label="فئة العملية للمراجعة"
-        className="h-11 w-full rounded-md border border-border bg-surface px-3"
+      <InlineSelect
         value={categoryId}
-        onChange={(e) => setCategoryId(e.target.value)}
-      >
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
+        onChange={setCategoryId}
+        ariaLabel="فئة العملية للمراجعة"
+        listClassName="max-h-40"
+        options={categories.map((c) => ({ value: c.id, label: c.name }))}
+      />
       <div className="grid grid-cols-2 gap-2">
         <Button
           disabled={

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { InlineSelect } from "@/components/ui/inline-select";
 import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import type { Category, CategoryGroup } from "@/lib/masroufi/types";
@@ -302,22 +303,17 @@ export function BudgetView() {
                 فرعية. اختر فئة رئيسية تنقلها إليها، والمصروفات تروح معاها. مفيش حاجة هتتمسح.
               </p>
               <Label htmlFor="group-move-to">انقل الفئات الفرعية إلى</Label>
-              <select
+              <InlineSelect
                 id="group-move-to"
-                className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
                 value={groupMoveTo}
-                onChange={(event) => setGroupMoveTo(event.target.value)}
+                onChange={setGroupMoveTo}
                 disabled={mut.removeGroup.isPending}
-              >
-                <option value="">اختر الفئة الرئيسية…</option>
-                {data.groups
+                placeholder="اختر الفئة الرئيسية…"
+                listClassName="max-h-40"
+                options={data.groups
                   .filter((candidate) => candidate.id !== groupDelete.id)
-                  .map((candidate) => (
-                    <option key={candidate.id} value={candidate.id}>
-                      {candidate.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((candidate) => ({ value: candidate.id, label: candidate.name }))}
+              />
             </div>
           ) : (
             <p className="mt-2 text-sm leading-7 text-muted">مفيش فئات فرعية جواها.</p>
@@ -364,10 +360,17 @@ export function BudgetView() {
           {checkingDelete ? <p role="status" className="mt-3 text-sm">جارٍ فحص المصروفات في كل الشهور…</p> : deleteUsage ? <p className="mt-3 text-sm leading-7">{deleteUsage.count > 0 ? `الفئة مرتبطة بـ ${deleteUsage.count} مصروف بإجمالي ${formatMoney(deleteUsage.total)} في كل الشهور. اختر فئة بديلة لنقلها قبل الحذف.` : "مفيش مصروفات مسجلة في الفئة دي."}</p> : null}
           {deleteUsage && deleteUsage.count > 0 ? <div className="mt-4 space-y-2">
             <Label htmlFor="delete-replacement">انقل المصروفات إلى</Label>
-            <select id="delete-replacement" className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm" value={replacementId} onChange={event => setReplacementId(event.target.value)} disabled={mut.hideCat.isPending}>
-              <option value="">اختر الفئة البديلة…</option>
-              {data.categories.filter(category => category.id !== deleting?.id).map(category => <option key={category.id} value={category.id}>{category.name} · {category.groupName}</option>)}
-            </select>
+            <InlineSelect
+              id="delete-replacement"
+              value={replacementId}
+              onChange={setReplacementId}
+              disabled={mut.hideCat.isPending}
+              placeholder="اختر الفئة البديلة…"
+              listClassName="max-h-40"
+              options={data.categories
+                .filter(category => category.id !== deleting?.id)
+                .map(category => ({ value: category.id, label: category.name, hint: category.groupName }))}
+            />
             {data.categories.filter(category => category.id !== deleting?.id).length === 0 ? <p className="text-sm text-danger">أضف فئة جديدة الأول علشان تقدر تنقل المصروفات.</p> : null}
             <p className="text-xs leading-6 text-muted">أسماء المصروفات ومبالغها وتواريخها هتفضل زي ما هي. هتتغير الفئة في كل الشهور، وتتحسب ضمن نوع الفئة البديلة. مش هننقل سقف الفئة المالي.</p>
           </div> : null}
@@ -400,7 +403,6 @@ function QuickLimit({
 }) {
   const [id, setId] = useState("");
   const [limit, setLimit] = useState("");
-  const [open, setOpen] = useState(false);
   const selected = categories.find((c) => c.id === id);
   return (
     <form
@@ -416,48 +418,20 @@ function QuickLimit({
     >
       <div className="space-y-1.5">
         <Label htmlFor="ql-cat">اختر الفئة</Label>
-        <button
+        <InlineSelect
           id="ql-cat"
-          type="button"
-          aria-expanded={open}
-          aria-controls="ql-cat-list"
-          onClick={() => setOpen((v) => !v)}
-          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm"
-        >
-          <span className={cn("truncate text-right", !selected && "text-subtle")}>
-            {selected ? selected.name : "اختر…"}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn("size-4 shrink-0 text-subtle transition-transform", open && "rotate-180")}
-          />
-        </button>
-        {open ? (
-          <ul
-            id="ql-cat-list"
-            className="max-h-56 overflow-y-auto rounded-md border border-border bg-surface py-1"
-          >
-            {categories.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setId(c.id);
-                    setLimit(String(c.monthlyLimit));
-                    setOpen(false);
-                  }}
-                  className={cn(
-                    "flex min-h-10 w-full items-center justify-between gap-2 px-3 text-right text-sm hover:bg-surface-2",
-                    c.id === id && "bg-surface-2 font-medium",
-                  )}
-                >
-                  <span className="truncate">{c.name}</span>
-                  <span className="shrink-0 text-xs text-subtle">{formatMoney(c.monthlyLimit)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+          value={id}
+          onChange={(value) => {
+            setId(value);
+            const picked = categories.find((c) => c.id === value);
+            setLimit(picked ? String(picked.monthlyLimit) : "");
+          }}
+          options={categories.map((c) => ({
+            value: c.id,
+            label: c.name,
+            hint: formatMoney(c.monthlyLimit),
+          }))}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="ql-limit">الحد الشهري الجديد</Label>
@@ -533,18 +507,13 @@ function CategoryForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cat-group">الفئة الرئيسية</Label>
-        <select
+        <InlineSelect
           id="cat-group"
           value={groupId}
-          onChange={(e) => setGroupId(e.target.value)}
-          className="flex h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
-        >
-          {groups.map((group) => (
-            <option key={group.id} value={group.id}>
-              {group.name}
-            </option>
-          ))}
-        </select>
+          onChange={setGroupId}
+          listClassName="max-h-40"
+          options={groups.map((group) => ({ value: group.id, label: group.name }))}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cat-limit">الحد المالي الشهري</Label>
