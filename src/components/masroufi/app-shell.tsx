@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { ClipboardList, LayoutGrid, Receipt, Scale, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
+import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { bankSmsSupported, syncBankSms } from "@/lib/masroufi/bank-sms";
@@ -30,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user && data?.household && me
       ? JSON.stringify([user.id, data.household.id, me.memberId])
       : null;
+  useEffect(() => installAndroidBackHandler(), []);
   useEffect(() => {
     if (!ownerKey || !bankSmsSupported()) return;
     const sync = () => {

@@ -51,7 +51,7 @@ export function InlineSelect({
   }, [open]);
 
   return (
-    <div ref={wrap} className={cn("relative", className)}>
+    <div ref={wrap} data-inline-select-open={open ? "true" : undefined} className={cn("relative", className)}>
       <button
         id={id}
         type="button"
