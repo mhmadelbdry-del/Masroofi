@@ -1,0 +1,6 @@
+# never commit signing material
+android/keystore.properties
+*.jks
+*.keystore
+keystore.properties
+.vercel
