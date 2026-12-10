@@ -1,6 +1,6 @@
 import { getCategoryUsage } from "@/lib/masroufi/queries";
-import { useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,14 +43,8 @@ export function BudgetView() {
     finally { if (request === deleteRequest.current) setCheckingDelete(false); }
   }
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<Partial<Category> | "new" | null>(null);
-
-  const list = useMemo(() => {
-    if (!data) return [];
-    if (filter === "all") return data.categories;
-    if (filter === "over") return data.categories.filter((c) => usageTone(c.spent, c.monthlyLimit) === "over");
-    return data.categories.filter((c) => c.kind === filter);
-  }, [data, filter]);
 
   if (!data?.household) return null;
 
@@ -62,6 +56,26 @@ export function BudgetView() {
     const actual = data.expenses.filter((expense) => expense.categoryKind === group.id).reduce((sum, expense) => sum + expense.amount, 0);
     return { ...group, limit, actual, pct: usagePct(actual, limit), tone: usageTone(actual, limit) };
   });
+
+  // The three groups are the parents; a category row is the child. Children are
+  // always shown highest spend first, and «تجاوز الحد» narrows them to the ones
+  // past their limit.
+  const groups = groupSummaries.map((group) => {
+    const children = data.categories
+      .filter((c) => c.kind === group.id)
+      .filter((c) => filter !== "over" || usageTone(c.spent, c.monthlyLimit) === "over")
+      .slice()
+      .sort((a, b) => b.spent - a.spent || a.sortOrder - b.sortOrder);
+    const total = data.categories.filter((c) => c.kind === group.id).length;
+    const open = openGroups[group.id] ?? (filter === group.id || filter === "over");
+    return { ...group, children, total, open };
+  });
+  const visibleGroups =
+    filter === "all"
+      ? groups
+      : filter === "over"
+        ? groups.filter((group) => group.children.length > 0)
+        : groups.filter((group) => group.id === filter);
 
   return (
     <div className="space-y-5">
@@ -85,39 +99,6 @@ export function BudgetView() {
         </div>
       </div>
 
-      <section className="space-y-3">
-        <div>
-          <h2 className="font-semibold">ملخص الفئات الرئيسية</h2>
-          <p className="mt-1 text-sm text-muted">إجمالي كل فئة رئيسية مقارنة بسقوف الفئات الفرعية التابعة لها.</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {groupSummaries.map((group) => (
-            <article key={group.id} className="paper-card rounded-lg p-4">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold">{group.label}</h3>
-                <span className="num text-sm font-semibold text-fg">{group.pct}%</span>
-              </div>
-              <p className="mt-2 text-xs text-muted">
-                المصروف <span className="num font-semibold text-fg">{formatMoney(group.actual)}</span>
-                <span className="mx-1">من</span>
-                <span className="num font-semibold text-fg">{formatMoney(group.limit)}</span>
-              </p>
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-warm">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-[width] duration-300",
-                    group.tone === "ok" && "bg-primary",
-                    group.tone === "warn" && "bg-warn",
-                    group.tone === "over" && "bg-danger",
-                  )}
-                  style={{ width: `${group.pct}%` }}
-                />
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <div className="flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map((f) => (
           <button
@@ -134,13 +115,72 @@ export function BudgetView() {
         ))}
       </div>
 
-      <div className="space-y-3">
-        {list.length === 0 ? (
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-semibold">الفئات الرئيسية</h2>
+          <p className="mt-1 text-sm text-muted">اضغط على أي فئة رئيسية لعرض فئاتها الفرعية، مرتبة من الأعلى مصروفًا.</p>
+        </div>
+        {visibleGroups.length === 0 ? (
           <p className="paper-card rounded-lg p-8 text-center text-sm text-muted">لا فئات في هذا التبويب.</p>
         ) : (
-          list.map((c) => <CategoryBar key={c.id} category={c} onEdit={() => setEditing(c)} onDelete={() => void beginDelete(c)} />)
+          <div className="space-y-3">
+            {visibleGroups.map((group) => (
+              <article key={group.id} className="paper-card rounded-lg p-4">
+                <button
+                  type="button"
+                  aria-expanded={group.open}
+                  aria-controls={`group-${group.id}`}
+                  onClick={() => setOpenGroups((previous) => ({ ...previous, [group.id]: !group.open }))}
+                  className="flex w-full items-start justify-between gap-3 text-start"
+                >
+                  <span className="flex items-start gap-2">
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn("mt-0.5 size-4 shrink-0 text-muted transition-transform", group.open && "rotate-180")}
+                    />
+                    <span>
+                      <span className="block font-semibold">{group.label}</span>
+                      <span className="mt-0.5 block text-xs text-subtle">{group.total} فئة فرعية</span>
+                    </span>
+                  </span>
+                  <span className="num text-sm font-semibold text-fg">{group.pct}%</span>
+                </button>
+                <p className="mt-2 text-xs text-muted">
+                  المصروف <span className="num font-semibold text-fg">{formatMoney(group.actual)}</span>
+                  <span className="mx-1">من</span>
+                  <span className="num font-semibold text-fg">{formatMoney(group.limit)}</span>
+                </p>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-warm">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-[width] duration-300",
+                      group.tone === "ok" && "bg-primary",
+                      group.tone === "warn" && "bg-warn",
+                      group.tone === "over" && "bg-danger",
+                    )}
+                    style={{ width: `${group.pct}%` }}
+                  />
+                </div>
+                <div id={`group-${group.id}`} className={cn("mt-4 space-y-3", !group.open && "hidden")}>
+                  {group.children.length === 0 ? (
+                    <p className="text-sm text-muted">لا فئات في هذه المجموعة.</p>
+                  ) : (
+                    group.children.map((c) => (
+                      <CategoryBar
+                        key={c.id}
+                        nested
+                        category={c}
+                        onEdit={() => setEditing(c)}
+                        onDelete={() => void beginDelete(c)}
+                      />
+                    ))
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
         )}
-      </div>
+      </section>
 
       <section className="paper-card rounded-lg p-4">
         <h2 className="mb-3 font-semibold">تعديل سريع لحد فئة</h2>

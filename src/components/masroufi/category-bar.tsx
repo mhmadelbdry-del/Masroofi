@@ -10,16 +10,19 @@ export function CategoryBar({
   category,
   onEdit,
   onDelete,
+  nested = false,
 }: {
   category: Category;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** Drawn inside its main category, so it drops the outer card shadow. */
+  nested?: boolean;
 }) {
   const tone = usageTone(category.spent, category.monthlyLimit);
   const pct = usagePct(category.spent, category.monthlyLimit);
   const Icon = resolveCategoryIcon(category);
   return (
-    <article className="paper-card rounded-lg p-4">
+    <article className={cn(nested ? "rounded-lg border border-border p-3" : "paper-card rounded-lg p-4")}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 font-semibold text-fg">
