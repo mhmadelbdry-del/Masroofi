@@ -108,9 +108,7 @@ export function BankSmsSettings({
     <section className="paper-card space-y-3 rounded-lg p-4" aria-label="رسائل البنك أو المحفظة">
       <h2 className="font-semibold">تسجيل مصروفات البنك أو المحفظة تلقائياً</h2>
       <p className="text-sm leading-6 text-muted">
-        للرسائل أو الإشعارات الجديدة من المصادر التي تختارها، بالجنيه المصري فقط. نتجاهل أكواد التحقق
-        والإيداعات والتحويلات والسحب وشحن المحفظة. كل عملية تظهر لك بالسؤال «تسجّلها؟» وأنت تكتب اسم
-        المصروف وتختار فئته.
+        كل عملية تظهر لك بالسؤال «هل ترغب في تسجيلها؟»
       </p>
       {!supported ? (
         <p className="rounded-md bg-primary-soft p-3 text-sm text-primary">
@@ -124,14 +122,12 @@ export function BankSmsSettings({
           </p>
           {status.storageWarning ? (
             <p role="alert" className="text-sm text-red-600">
-              تعذر حفظ بعض العمليات أو امتلأ طابور الجهاز. راجع مصروفاتك يدوياً. لا يتم حذف العمليات
-              القديمة تلقائياً.
+              تعذر حفظ بعض العمليات. راجع مصروفاتك يدوياً.
             </p>
           ) : null}
           {!sameOwner ? (
             <p role="alert" className="text-sm text-red-600">
-              الإعدادات مرتبطة بحساب أو أسرة أخرى. ارجع للحساب السابق لمزامنة العمليات، أو أوقف
-              الميزة وامسح الطابور قبل إعادة تفعيلها هنا.
+              الإعدادات مرتبطة بحساب آخر. أوقف الميزة وامسح الطابور قبل التفعيل هنا.
             </p>
           ) : (
             <>
@@ -148,7 +144,7 @@ export function BankSmsSettings({
                   ]}
                 />
                 {captureMode==="notifications" ? <>
-                  <p className="text-sm leading-6">إذن أندرويد يمنح وصولاً واسعاً للإشعارات، لكن مصاريف يعالج فقط التطبيقات التي تحددها هنا للبحث عن مصروف مالي واضح. لا يحفظ نص الإشعار أو أكواد التحقق ولا يقرأ سجل الإشعارات القديم. المحتوى المخفي أو غير المدعوم قد لا يُقرأ. لا تتجاوز تحذير حماية أو حظر تثبيت؛ إذن الإشعارات لا يضمن قبول التطبيق.</p>
+                  <p className="text-sm leading-6">مصاريف يقرأ إشعارات التطبيقات المختارة فقط، ولا يحفظ نصها.</p>
                   <fieldset className="max-h-48 space-y-2 overflow-y-auto"><legend className="text-sm font-medium">اختر التطبيقات المسموح بها فقط</legend>{status.notificationApps?.map(app=><label key={app.packageName} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={packages.includes(app.packageName)} onChange={e=>setPackages(e.target.checked?[...packages,app.packageName]:packages.filter(p=>p!==app.packageName))}/><span>{app.label}<span className="block break-all text-xs text-muted" dir="ltr">{app.packageName}</span></span></label>)}</fieldset>
                 </> : null}
               </div> : null}
@@ -162,8 +158,8 @@ export function BankSmsSettings({
                     </Button>
                   </div>
                   <p className="text-xs leading-5 text-muted">
-                    نقرأ آخر سنة من الرسائل على الجهاز فقط، ونجمّعها بالمرسل، ونرتّب اللي رسائله شكلها
-                    عمليات بنك أو محفظة. مفيش رسالة بتطلع من الموبايل.
+                    قم بتحديد رسائل البنك أو المحفظة المراد قراءتها وعدد الأشهر السابقة المراد فحصها
+                    وتسجيلها
                   </p>
                   {scannedOnce ? (
                     <p className="text-xs text-muted">
@@ -222,7 +218,7 @@ export function BankSmsSettings({
                     placeholder="اسم المرسل بالضبط، وافصل بين الأسماء بفاصلة"
                   />
                   <p className="text-xs text-muted">
-                    مطابقة تامة فقط، بدون نجمة. يمكنك تركه فارغاً لمعالجة المصروفات من التطبيقات المختارة فقط. اسم المرسل ليس ضماناً لأصالة المحتوى.
+                    مطابقة تامة، بدون نجمة. اتركه فاضياً لمعالجة التطبيقات المختارة فقط.
                   </p>
                 </div>
               )}
@@ -235,8 +231,7 @@ export function BankSmsSettings({
                   className="mt-1 size-4"
                 />
                 <span>
-                  أوافق على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة الجديدة" : "الرسائل الجديدة"} على الجهاز، وتسجيل اسم البنك والمبلغ فقط، وسؤالي عن كل عملية. عند التسجيل تُرسل قيمة العملية وتاريخها والفئة والاسم الذي أكتبه ومعرّف منع التكرار
-                  إلى دفتر الأسرة، فتظهر لأعضاء الأسرة. لا يُرسل نص الرسالة أو بيانات البطاقة.
+                  أوافق على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً
                 </span>
               </label>
               <Button
@@ -290,11 +285,7 @@ export function BankSmsSettings({
           ) : null}
         </>
       )}
-      <p className="text-xs leading-5 text-muted">
-        تُحفظ العمليات على الجهاز في الخلفية وتظهر لك عند فتح التطبيق. الإشعار اختياري ولا يعرض نص
-        الرسالة. الإيقاف الإجباري أو قيود الجهاز قد تمنع الاستقبال. راجع المصروفات، فالقراءة التلقائية
-        قد تخطئ.
-      </p>
+      <p className="text-xs leading-5 text-muted">راجع المصروفات فالقراءة التلقائية قد تخطئ</p>
       {error ? (
         <p role="alert" className="text-sm text-red-600">
           {error}

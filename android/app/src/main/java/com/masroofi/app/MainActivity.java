@@ -29,6 +29,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BankSmsPlugin.class);
         registerPlugin(SystemThemePlugin.class);
+        registerPlugin(BarsPlugin.class);
+        registerPlugin(AppInfoPlugin.class);
         super.onCreate(savedInstanceState);
         // Registered after super.onCreate so the bridge and its dispatcher exist first.
         backCallback = new OnBackPressedCallback(true) {

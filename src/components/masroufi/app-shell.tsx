@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
+import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
@@ -23,7 +24,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data } = useSnapshot();
   const me = data?.me;
   useEffect(() => installAndroidBackHandler(), []);
-  const { setTheme, resolvedMode, toggleColorMode } = useTheme();
+  const { setTheme, resolvedMode, toggleColorMode, theme } = useTheme();
+
+  // Keep the phone's own bars in the colour of the surface that touches them.
+  useEffect(() => {
+    void syncBars(resolvedMode === "dark");
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void syncBars(resolvedMode === "dark");
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [theme, resolvedMode]);
 
   useEffect(() => {
     if (!me || !data?.members.length) return;
@@ -44,7 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-bg">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border/70 bg-bg/90 px-4 py-3 backdrop-blur-md">
+      <header className="app-header sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border/70 bg-bg px-4 py-3">
         <Logo withWord size="sm" />
         <div className="flex items-center gap-1.5">
           {me ? (
@@ -83,8 +94,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl bg-surface px-2 py-2 shadow-nav">
+      <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
+        <div className="nav-float pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl px-2 py-2">
           {TABS.map((tab) => {
             const active = pathname === tab.to;
             const Icon = tab.icon;
