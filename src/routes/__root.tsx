@@ -26,7 +26,9 @@ export const Route = createRootRoute({
       { name: "description", content: "دفتر مصروفات البيت — محمد وإسراء، متزامن على الجوالين." },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/raqeeb-icon.png" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/png", href: "/icon-192.png" },
+      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/__grok/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/raqeeb-icon.png" },

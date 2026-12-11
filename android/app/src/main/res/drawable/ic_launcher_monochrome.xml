@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Receipt silhouette for Android 13+ themed icons.
+     The mark is drawn in the 1024 grid and mapped onto the 72dp safe area of the
+     108dp adaptive canvas (translate 18, scale 72/1024). Bars are holes (evenOdd). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.0703125"
+        android:scaleY="0.0703125"
+        android:pivotX="0"
+        android:pivotY="0">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M 292 252 A 52 52 0 0 1 344 200 L 680 200 A 52 52 0 0 1 732 252 L 732 762 L 677 816 L 622 762 L 567 816 L 512 762 L 457 816 L 402 762 L 347 816 L 292 762 Z M 387 300 L 637 300 A 31 31 0 0 1 637 362 L 387 362 A 31 31 0 0 1 387 300 Z M 377 406 L 565 406 A 21 21 0 0 1 565 448 L 377 448 A 21 21 0 0 1 377 406 Z M 377 474 L 617 474 A 21 21 0 0 1 617 516 L 377 516 A 21 21 0 0 1 377 474 Z M 387 566 L 525 566 A 31 31 0 0 1 525 628 L 387 628 A 31 31 0 0 1 387 566 Z" />
+    </group>
+</vector>

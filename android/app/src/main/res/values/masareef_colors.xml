@@ -1,1 +1,4 @@
-<resources><color name="masareef_icon_bg">#102339</color></resources>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="masareef_icon_bg">#0B3F3C</color>
+</resources>
