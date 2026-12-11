@@ -40,7 +40,9 @@
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- No READ_SMS, SEND_SMS, historical inbox access, or default-SMS role. -->
+    <!-- READ_SMS is only used when he taps «امسح رسائلي», to find which senders write transactions.
+         No SEND_SMS and no default-SMS role. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

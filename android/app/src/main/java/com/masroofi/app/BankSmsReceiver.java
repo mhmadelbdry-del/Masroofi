@@ -39,6 +39,9 @@ public class BankSmsReceiver extends BroadcastReceiver {
             JSONObject entry = new JSONObject();
             entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + timestamp + "|" + body));
             entry.put("amount", amount == null ? "" : amount.toPlainString());
+            entry.put("sender", sender.trim());
+            String merchant = BankSmsParser.merchant(body.toString());
+            if (merchant != null) entry.put("merchant", merchant);
             entry.put("review", amount == null);
             if (amount == null) entry.put("preview", BankSmsParser.redact(body.toString()));
             SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
@@ -46,10 +49,10 @@ public class BankSmsReceiver extends BroadcastReceiver {
             entry.put("occurredAt", dateFormat.format(new Date(timestamp)));
             entry.put("categoryId", config.getString("categoryId"));
             entry.put("ownerKey", config.getString("ownerKey"));
-            if (BankSmsStore.enqueue(context, entry)) notifySaved(context);
+            if (BankSmsStore.enqueue(context, entry)) notifySaved(context, amount, sender);
         } catch (Exception ignored) { BankSmsStore.error(context); }
     }
-    private static void notifySaved(Context context) {
+    private static void notifySaved(Context context, BigDecimal amount, String sender) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel("bank_sms", "رسائل البنك", NotificationManager.IMPORTANCE_DEFAULT));
@@ -57,8 +60,14 @@ public class BankSmsReceiver extends BroadcastReceiver {
         if (launch == null) return;
         PendingIntent pending = PendingIntent.getActivity(context, 41, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, "bank_sms") : new Notification.Builder(context);
+        String title = amount == null
+            ? "مصاريف: رسالة بنك تحتاج مراجعة"
+            : "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
+        String text = amount == null
+            ? "افتح مصاريف لمراجعة العملية وتسجيلها."
+            : "تسجّلها؟ افتح مصاريف واكتب اسم المصروف واختر فئته.";
         manager.notify(41, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("مصاريف: عملية بنكية جديدة").setContentText("حُفظت على الجهاز. افتح التطبيق لمزامنتها مع دفتر المصروفات.")
+            .setContentTitle(title).setContentText(text)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending).setAutoCancel(true).build());
     }
 }

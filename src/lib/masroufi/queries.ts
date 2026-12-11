@@ -1169,6 +1169,7 @@ export const importBankExpense = createServerFn({ method: "POST" })
     key: z.string().regex(/^[a-f0-9]{64}$/),
     amount: z.number().positive().max(1_000_000).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 0.00001),
     occurredAt: z.string().datetime(), categoryId: z.string().uuid(), ownerKey: z.string().min(1).max(300),
+    description: z.string().trim().min(1).max(120).optional(),
   }).parse(d))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
@@ -1188,7 +1189,7 @@ export const importBankExpense = createServerFn({ method: "POST" })
       )
       insert into expenses (id, household_id, category_id, description, amount, occurred_at,
         accounting_year, accounting_month, created_by_member_id, updated_by_member_id, bank_sms_key, bank_sms_owner)
-      select r.expense_id, ${mine.household_id}, ${data.categoryId}, ${"مصروف تلقائي من رسالة"}, ${data.amount}, ${data.occurredAt}::timestamptz,
+      select r.expense_id, ${mine.household_id}, ${data.categoryId}, ${data.description ?? "مصروف تلقائي من رسالة"}, ${data.amount}, ${data.occurredAt}::timestamptz,
         ${year}, ${month}, ${mine.member_id}, ${mine.member_id}, ${data.key}, ${context.userId}
       from receipt r returning id
     `;

@@ -3,12 +3,10 @@ import { toast } from "sonner";
 import {
   BankSms,
   bankSmsSupported,
-  syncBankSms,
-  type BankSmsEntry,
+  type BankSmsSender,
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
 import type { Category } from "@/lib/masroufi/types";
-import { importBankExpense } from "@/lib/masroufi/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineSelect } from "@/components/ui/inline-select";
@@ -17,32 +15,33 @@ import { Label } from "@/components/ui/label";
 export function BankSmsSettings({
   ownerKey,
   categories,
-  onSynced,
 }: {
   ownerKey: string;
   categories: Category[];
-  onSynced: () => unknown;
+  onSynced?: () => unknown;
 }) {
   const [supported, setSupported] = useState(false);
-  const [reviews, setReviews] = useState<BankSmsEntry[]>([]);
   const [status, setStatus] = useState<BankSmsStatus>({});
   const [captureMode, setCaptureMode] = useState<"sms" | "notifications">("sms");
   const [packages, setPackages] = useState<string[]>([]);
-  const [senders, setSenders] = useState("");
+  const [senderFilter, setSenderFilter] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [candidates, setCandidates] = useState<BankSmsSender[]>([]);
+  const [scanned, setScanned] = useState(0);
+  const [scannedOnce, setScannedOnce] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
   async function reload() {
     const next = await BankSms.getStatus();
     setStatus(next);
-    if(next.ownerKey===ownerKey)setCaptureMode(next.captureMode??"sms");
-    setReviews([]);
     if (next.ownerKey === ownerKey) {
-      const pending = await BankSms.getPending({ ownerKey });
-      setReviews(pending.entries.filter((e) => e.review));
-      setPackages(next.packages??[]);
-      setSenders(next.senders?.join(", ") ?? "");
+      setCaptureMode(next.captureMode ?? "sms");
+      setPackages(next.packages ?? []);
+      setSelected(next.senders ?? []);
+      setSenderFilter((next.senders ?? []).join(", "));
       setCategoryId(next.categoryId ?? "");
     }
   }
@@ -63,14 +62,42 @@ export function BankSmsSettings({
       setBusy(false);
     }
   }
+  async function scan() {
+    setScanning(true);
+    setError("");
+    try {
+      const result = await BankSms.scanInbox();
+      setCandidates(result.senders);
+      setScanned(result.scanned);
+      setScannedOnce(true);
+      if (result.senders.length === 0) setError("مفيش رسائل شكلها عمليات بنك في آخر سنة على الجهاز.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      setError(
+        message.includes("SMS_READ_DENIED")
+          ? "محتاجين إذن قراءة الرسائل علشان نعرف المرسلين. تقدر تمنحه من إعدادات أندرويد."
+          : "تعذر مسح الرسائل على الجهاز.",
+      );
+    } finally {
+      setScanning(false);
+    }
+  }
+  function toggle(address: string) {
+    setSelected((current) =>
+      current.some((s) => s.toLowerCase() === address.toLowerCase())
+        ? current.filter((s) => s.toLowerCase() !== address.toLowerCase())
+        : [...current, address],
+    );
+  }
   const sameOwner = !status.ownerKey || status.ownerKey === ownerKey;
+  const chosen = selected.filter(Boolean);
   return (
     <section className="paper-card space-y-3 rounded-lg p-4" aria-label="رسائل البنك أو المحفظة">
       <h2 className="font-semibold">تسجيل مصروفات البنك أو المحفظة تلقائياً</h2>
       <p className="text-sm leading-6 text-muted">
         للرسائل أو الإشعارات الجديدة من المصادر التي تختارها، بالجنيه المصري فقط. نتجاهل أكواد التحقق
-        والإيداعات والتحويلات والسحب وشحن المحفظة. الرسائل التي تشير لمصروف ولا نفهم مبلغها تبقى
-        للمراجعة محلياً. لا نقرأ سجل رسائلك القديم.
+        والإيداعات والتحويلات والسحب وشحن المحفظة. كل عملية تظهر لك بالسؤال «تسجّلها؟» وأنت تكتب اسم
+        المصروف وتختار فئته.
       </p>
       {!supported ? (
         <p className="rounded-md bg-primary-soft p-3 text-sm text-primary">
@@ -112,20 +139,83 @@ export function BankSmsSettings({
                   <fieldset className="max-h-48 space-y-2 overflow-y-auto"><legend className="text-sm font-medium">اختر التطبيقات المسموح بها فقط</legend>{status.notificationApps?.map(app=><label key={app.packageName} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={packages.includes(app.packageName)} onChange={e=>setPackages(e.target.checked?[...packages,app.packageName]:packages.filter(p=>p!==app.packageName))}/><span>{app.label}<span className="block break-all text-xs text-muted" dir="ltr">{app.packageName}</span></span></label>)}</fieldset>
                 </> : null}
               </div> : null}
+
+              {captureMode === "sms" ? (
+                <div className="space-y-2 rounded-md border border-border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>مرسلو العمليات</Label>
+                    <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
+                      {scanning ? "جارٍ المسح…" : scannedOnce ? "امسح تاني" : "امسح رسائلي"}
+                    </Button>
+                  </div>
+                  <p className="text-xs leading-5 text-muted">
+                    نقرأ آخر سنة من الرسائل على الجهاز فقط، ونجمّعها بالمرسل، ونرتّب اللي رسائله شكلها
+                    عمليات بنك أو محفظة. مفيش رسالة بتطلع من الموبايل.
+                  </p>
+                  {scannedOnce ? (
+                    <p className="text-xs text-muted">
+                      اتراجع {scanned.toLocaleString("ar-EG")} رسالة، و{chosen.length} مرسل مختار.
+                    </p>
+                  ) : null}
+                  {candidates.length ? (
+                    <ul className="space-y-1.5">
+                      {candidates.map((candidate) => {
+                        const on = chosen.some((s) => s.toLowerCase() === candidate.address.toLowerCase());
+                        return (
+                          <li key={candidate.address}>
+                            <button
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => toggle(candidate.address)}
+                              className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-right ${on ? "border-primary bg-primary-soft/40" : "border-border"}`}
+                            >
+                              <span
+                                aria-hidden
+                                className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-xs ${on ? "border-primary bg-primary text-primary-fg" : "border-border-strong text-transparent"}`}
+                              >
+                                ✓
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-baseline justify-between gap-2">
+                                  <span className="truncate font-medium" dir="ltr">{candidate.address}</span>
+                                  <span className="shrink-0 text-xs text-muted">
+                                    {candidate.count.toLocaleString("ar-EG")} رسالة
+                                  </span>
+                                </span>
+                                {candidate.sample ? (
+                                  <span dir="auto" className="mt-0.5 block truncate text-xs text-subtle">{candidate.sample}</span>
+                                ) : null}
+                                {candidate.amount ? (
+                                  <span className="mt-0.5 block text-xs text-primary">
+                                    آخر عملية: {Number(candidate.amount).toLocaleString("ar-EG", { maximumFractionDigits: 2 })} جنيه
+                                    {candidate.merchant ? ` · ${candidate.merchant}` : ""}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="bank-senders">تصفية باسم المرسل أو عنوان الإشعار (اختياري)</Label>
+                  <Input
+                    id="bank-senders"
+                    value={senderFilter}
+                    onChange={(e) => setSenderFilter(e.target.value)}
+                    placeholder="اسم المرسل بالضبط، وافصل بين الأسماء بفاصلة"
+                  />
+                  <p className="text-xs text-muted">
+                    مطابقة تامة فقط، بدون نجمة. يمكنك تركه فارغاً لمعالجة المصروفات من التطبيقات المختارة فقط. اسم المرسل ليس ضماناً لأصالة المحتوى.
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-1.5">
-                <Label htmlFor="bank-senders">{captureMode==="notifications" ? "تصفية باسم المرسل أو عنوان الإشعار (اختياري)" : "اسم مرسل البنك أو المحفظة كما يظهر في الرسالة"}</Label>
-                <Input
-                  id="bank-senders"
-                  value={senders}
-                  onChange={(e) => setSenders(e.target.value)}
-                  placeholder="اسم المرسل بالضبط، وافصل بين الأسماء بفاصلة"
-                />
-                <p className="text-xs text-muted">
-                  مطابقة تامة فقط، بدون نجمة. في وضع الإشعارات يمكنك تركه فارغاً لمعالجة المصروفات من التطبيقات المختارة فقط. اسم المرسل ليس ضماناً لأصالة المحتوى.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="bank-category">فئة المصروفات التلقائية</Label>
+                <Label htmlFor="bank-category">الفئة الافتراضية</Label>
                 <InlineSelect
                   id="bank-category"
                   value={categoryId}
@@ -134,6 +224,9 @@ export function BankSmsSettings({
                   listClassName="max-h-40"
                   options={categories.map((c) => ({ value: c.id, label: c.name }))}
                 />
+                <p className="text-xs text-muted">
+                  تظهر محددة مسبقاً في سؤال كل عملية، وتقدر تغيّرها قبل التسجيل.
+                </p>
               </div>
               <label className="flex items-start gap-2 text-sm leading-6">
                 <input
@@ -143,55 +236,38 @@ export function BankSmsSettings({
                   className="mt-1 size-4"
                 />
                 <span>
-                  أوافق على معالجة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة الجديدة" : "الرسائل الجديدة"} محلياً وتسجيل العمليات المفهومة تلقائياً في الفئة
-                  المختارة. عند فتح التطبيق تُرسل قيمة العملية وتاريخها والفئة ومعرّف منع التكرار
+                  أوافق على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة الجديدة" : "الرسائل الجديدة"} على الجهاز، وتسجيل اسم البنك والمبلغ فقط، وسؤالي عن كل عملية. عند التسجيل تُرسل قيمة العملية وتاريخها والفئة والاسم الذي أكتبه ومعرّف منع التكرار
                   إلى دفتر الأسرة، فتظهر لأعضاء الأسرة. لا يُرسل نص الرسالة أو بيانات البطاقة.
                 </span>
               </label>
               <Button
                 className="w-full"
-                disabled={busy || !consent || !categoryId || (captureMode==="notifications" ? packages.length===0 : !senders.trim())}
+                disabled={
+                  busy ||
+                  !consent ||
+                  !categoryId ||
+                  (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
+                }
                 onClick={() =>
                   void run(async () => {
-                    const list = [
-                      ...new Set(
-                        senders
-                          .split(/[,،\n]/)
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      ),
-                    ];
-                    if (
-                      (captureMode!=="notifications" && !list.length) ||
-                      list.length > 20 ||
-                      list.some((s) => s.length > 40 || s.includes("*"))
-                    )
-                      throw new Error("أدخل أسماء مرسلين محددة وصحيحة");
+                    const list = captureMode === "sms"
+                      ? chosen
+                      : [...new Set(senderFilter.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean))];
+                    if (captureMode === "sms" && list.length === 0)
+                      throw new Error("اختار مرسل واحد على الأقل من نتيجة المسح");
+                    if (list.length > 20 || list.some((s) => s.length > 40 || s.includes("*")))
+                      throw new Error("أسماء المرسلين غير صالحة");
                     if (!(await BankSms.requestAccess({captureMode})).granted)
                       throw new Error(
-                        captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط حفظ الإعدادات مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
+                        captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
                       );
                     await BankSms.configure({ ownerKey, senders: list, categoryId, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
                     await BankSms.requestNotifications();
-                    toast.success("تم تفعيل حفظ العمليات على الجهاز");
+                    toast.success("تم تفعيل التسجيل. كل عملية جديدة هتسألك عنها");
                   })
                 }
               >
-                {busy ? "جارٍ التنفيذ…" : "تفعيل / حفظ الإعدادات"}
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full"
-                disabled={busy || !status.enabled}
-                onClick={() =>
-                  void run(async () => {
-                    const count = await syncBankSms(ownerKey);
-                    onSynced();
-                    toast.success(`تمت مزامنة ${count} عملية`);
-                  })
-                }
-              >
-                مزامنة العمليات الآن
+                {busy ? "جارٍ التنفيذ…" : status.enabled ? "حفظ التعديلات" : "فعّل التسجيل التلقائي"}
               </Button>
             </>
           )}
@@ -203,7 +279,7 @@ export function BankSmsSettings({
               onClick={() => {
                 if (
                   window.confirm(
-                    "إيقاف الميزة وحذف العمليات غير المتزامنة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
+                    "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
                   )
                 )
                   void run(() => BankSms.disable());
@@ -212,45 +288,12 @@ export function BankSmsSettings({
               إيقاف الميزة ومسح الطابور المحلي
             </Button>
           ) : null}
-          {sameOwner && reviews.length ? (
-            <div className="space-y-3 border-t border-border pt-3">
-              <h3 className="font-semibold">عمليات تحتاج مراجعة ({reviews.length})</h3>
-              <p className="text-xs text-muted">
-                لم نسجّل هذه العمليات. راجع الرسالة الأصلية على هاتفك وأدخل مبلغ المصروف بالجنيه، أو
-                تجاهلها. الأرقام مخفية في المعاينة المحلية ولا تُرسل للخادم.
-              </p>
-              {reviews.map((entry) => (
-                <ReviewEntry
-                  key={entry.id}
-                  entry={entry}
-                  categories={categories}
-                  busy={busy}
-                  onSave={(amount, categoryId) =>
-                    void run(async () => {
-                      await importBankExpense({
-                        data: {
-                          key: entry.id,
-                          amount,
-                          categoryId,
-                          occurredAt: entry.occurredAt,
-                          ownerKey,
-                        },
-                      });
-                      await BankSms.acknowledge({ ownerKey, id: entry.id });
-                      onSynced();
-                    })
-                  }
-                  onDiscard={() => void run(() => BankSms.acknowledge({ ownerKey, id: entry.id }))}
-                />
-              ))}
-            </div>
-          ) : null}
         </>
       )}
       <p className="text-xs leading-5 text-muted">
-        تُحفظ العمليات على الجهاز في الخلفية وتُزامن عند فتح التطبيق أو الرجوع إليه. الإشعار اختياري
-        ولا يعرض المبلغ. الإيقاف الإجباري أو قيود الجهاز قد تمنع الاستقبال. راجع المصروفات، فالقراءة
-        التلقائية قد تخطئ.
+        تُحفظ العمليات على الجهاز في الخلفية وتظهر لك عند فتح التطبيق. الإشعار اختياري ولا يعرض نص
+        الرسالة. الإيقاف الإجباري أو قيود الجهاز قد تمنع الاستقبال. راجع المصروفات، فالقراءة التلقائية
+        قد تخطئ.
       </p>
       {error ? (
         <p role="alert" className="text-sm text-red-600">
@@ -258,62 +301,5 @@ export function BankSmsSettings({
         </p>
       ) : null}
     </section>
-  );
-}
-
-function ReviewEntry({
-  entry,
-  categories,
-  busy,
-  onSave,
-  onDiscard,
-}: {
-  entry: BankSmsEntry;
-  categories: Category[];
-  busy: boolean;
-  onSave: (amount: number, categoryId: string) => void;
-  onDiscard: () => void;
-}) {
-  const [amount, setAmount] = useState("");
-  const [categoryId, setCategoryId] = useState(entry.categoryId);
-  return (
-    <div className="space-y-2 rounded-lg border border-border p-3">
-      <p className="text-xs text-muted">{new Date(entry.occurredAt).toLocaleDateString("ar-EG")}</p>
-      <p className="break-words text-sm leading-6">{entry.preview}</p>
-      <Input
-        aria-label="مبلغ العملية للمراجعة بالجنيه"
-        type="number"
-        min="0.01"
-        max="1000000"
-        step="0.01"
-        placeholder="مبلغ المصروف بالجنيه"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-      />
-      <InlineSelect
-        value={categoryId}
-        onChange={setCategoryId}
-        ariaLabel="فئة العملية للمراجعة"
-        listClassName="max-h-40"
-        options={categories.map((c) => ({ value: c.id, label: c.name }))}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          disabled={
-            busy ||
-            !categoryId ||
-            !Number.isFinite(Number(amount)) ||
-            Number(amount) <= 0 ||
-            Number(amount) > 1000000
-          }
-          onClick={() => onSave(Number(amount), categoryId)}
-        >
-          تسجيل كمصروف
-        </Button>
-        <Button disabled={busy} variant="outline" onClick={onDiscard}>
-          تجاهل
-        </Button>
-      </div>
-    </div>
   );
 }

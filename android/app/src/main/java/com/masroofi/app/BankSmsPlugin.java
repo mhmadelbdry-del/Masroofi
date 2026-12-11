@@ -2,15 +2,28 @@ package com.masroofi.app;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.Telephony;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
 import org.json.*;
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.regex.Pattern;
 
 @CapacitorPlugin(name = "BankSms", permissions = {
     @Permission(alias = "sms", strings = {Manifest.permission.RECEIVE_SMS}),
+    @Permission(alias = "readSms", strings = {Manifest.permission.READ_SMS}),
     @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})
 })
 public class BankSmsPlugin extends Plugin {
+    /** Words that make a message look like it came from a bank or a wallet. */
+    private static final Pattern BANKISH = Pattern.compile(
+        "جنيه|ج\\.م|EGP|رصيد|حساب|خصم|شراء|تحويل|بطاقة|كارت|إيداع|ايداع|سحب|ATM|purchase|debit|credit|paid|payment|card|account",
+        Pattern.CASE_INSENSITIVE);
+    private static final int MAX_MESSAGES = 2000;
+    private static final int MAX_SENDERS = 12;
+
     @PluginMethod public void requestAccess(PluginCall call) { requestPermissionForAlias("sms", call, "smsResult"); }
     @PermissionCallback private void smsResult(PluginCall call) {
         JSObject result = new JSObject(); result.put("granted", getPermissionState("sms") == PermissionState.GRANTED); call.resolve(result);
@@ -43,6 +56,104 @@ public class BankSmsPlugin extends Plugin {
             cfg.put("enabledAt", old.optString("ownerKey").equals(owner) && old.optBoolean("enabled") ? old.optLong("enabledAt") : System.currentTimeMillis());
             BankSmsStore.configure(getContext(), cfg); call.resolve();
         } catch (Exception e) { call.reject("Cannot save settings. Check for transactions belonging to another account."); }
+    }
+    /** Reads the inbox on the device, groups it by sender and ranks the bank-like ones. Nothing leaves the phone. */
+    @PluginMethod public void scanInbox(PluginCall call) {
+        if (getPermissionState("readSms") != PermissionState.GRANTED) { requestPermissionForAlias("readSms", call, "scanPermissionResult"); return; }
+        runScan(call);
+    }
+    @PermissionCallback private void scanPermissionResult(PluginCall call) {
+        if (getPermissionState("readSms") != PermissionState.GRANTED) { call.reject("SMS_READ_DENIED"); return; }
+        runScan(call);
+    }
+    private void runScan(final PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSObject out = new JSObject();
+                out.put("senders", scanSenders());
+                out.put("scanned", lastScanned);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject("Cannot read the SMS inbox");
+            }
+        }).start();
+    }
+    private int lastScanned = 0;
+    private JSArray scanSenders() throws JSONException {
+        Map<String, Candidate> bySender = new LinkedHashMap<>();
+        long since = System.currentTimeMillis() - 365L * 24L * 3600L * 1000L;
+        Cursor cursor = null;
+        int scanned = 0;
+        try {
+            cursor = getContext().getContentResolver().query(
+                Telephony.Sms.Inbox.CONTENT_URI,
+                new String[]{ Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE },
+                Telephony.Sms.DATE + " > ?",
+                new String[]{ String.valueOf(since) },
+                Telephony.Sms.DATE + " DESC");
+            while (cursor != null && cursor.moveToNext() && scanned < MAX_MESSAGES) {
+                scanned++;
+                String address = cursor.getString(0);
+                String body = cursor.getString(1);
+                if (address == null || body == null) continue;
+                String key = address.trim().toUpperCase(Locale.ROOT);
+                if (key.isEmpty()) continue;
+                Candidate candidate = bySender.get(key);
+                if (candidate == null) {
+                    candidate = new Candidate(address.trim());
+                    bySender.put(key, candidate);
+                }
+                candidate.count++;
+                boolean bankish = BANKISH.matcher(body).find();
+                if (bankish) candidate.bankCount++;
+                BigDecimal amount = BankSmsParser.parse(body);
+                if (amount != null) {
+                    candidate.debitCount++;
+                    if (candidate.amount == null) {
+                        candidate.amount = amount;
+                        candidate.merchant = BankSmsParser.merchant(body);
+                        candidate.sample = BankSmsParser.preview(body);
+                    }
+                }
+                if (candidate.fallbackSample == null) candidate.fallbackSample = BankSmsParser.preview(body);
+            }
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        lastScanned = scanned;
+        List<Candidate> ranked = new ArrayList<>();
+        for (Candidate candidate : bySender.values()) {
+            candidate.score = candidate.debitCount * 20 + candidate.bankCount * 5;
+            if (candidate.score > 0) ranked.add(candidate);
+        }
+        ranked.sort((a, b) -> b.score != a.score ? b.score - a.score : b.count - a.count);
+        JSArray out = new JSArray();
+        for (int i = 0; i < ranked.size() && i < MAX_SENDERS; i++) {
+            Candidate candidate = ranked.get(i);
+            JSObject item = new JSObject();
+            item.put("address", candidate.address);
+            item.put("count", candidate.count);
+            item.put("bankCount", candidate.bankCount);
+            item.put("debitCount", candidate.debitCount);
+            item.put("score", candidate.score);
+            item.put("sample", candidate.sample != null ? candidate.sample : (candidate.fallbackSample != null ? candidate.fallbackSample : ""));
+            item.put("amount", candidate.amount != null ? candidate.amount.toPlainString() : "");
+            item.put("merchant", candidate.merchant != null ? candidate.merchant : "");
+            out.put(item);
+        }
+        return out;
+    }
+    private static final class Candidate {
+        final String address;
+        int count;
+        int bankCount;
+        int debitCount;
+        int score;
+        String sample;
+        String fallbackSample;
+        BigDecimal amount;
+        String merchant;
+        Candidate(String address) { this.address = address; }
     }
     @PluginMethod public void getPending(PluginCall call) {
         try {

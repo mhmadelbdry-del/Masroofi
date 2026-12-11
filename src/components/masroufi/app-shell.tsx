@@ -5,12 +5,9 @@ import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
-import { useCurrentUser } from "@/lib/auth/use-current-user";
-import { bankSmsSupported, syncBankSms } from "@/lib/masroufi/bank-sms";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
+import { PendingBankSms } from "./pending-bank-sms";
 import { MemberDot } from "./member-dot";
 import { useTheme } from "./theme";
 
@@ -25,42 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useSnapshot();
   const me = data?.me;
-  const user = useCurrentUser();
-  const qc = useQueryClient();
-  const ownerKey =
-    user && data?.household && me
-      ? JSON.stringify([user.id, data.household.id, me.memberId])
-      : null;
   useEffect(() => installAndroidBackHandler(), []);
-  useEffect(() => {
-    if (!ownerKey || !bankSmsSupported()) return;
-    const sync = () => {
-      if (document.visibilityState !== "visible") return;
-      void syncBankSms(ownerKey)
-        .then((count) => {
-          if (count) {
-            void qc.invalidateQueries({ queryKey: ["snapshot"] });
-            toast.success(`تمت مزامنة ${count} عملية بنكية`);
-          }
-        })
-        .catch(() =>
-          toast.error(
-            "تعذرت مزامنة عمليات البنك. العمليات محفوظة على الجهاز، راجع إعدادات رسائل البنك",
-          ),
-        );
-    };
-    sync();
-    const localQueueCheck = window.setInterval(sync, 30000);
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("online", sync);
-    window.addEventListener("focus", sync);
-    return () => {
-      window.clearInterval(localQueueCheck);
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("online", sync);
-      window.removeEventListener("focus", sync);
-    };
-  }, [ownerKey, qc]);
   const { setTheme, resolvedMode, toggleColorMode } = useTheme();
 
   useEffect(() => {
@@ -116,6 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 px-4 pt-4 pb-32">
+        {me ? <PendingBankSms /> : null}
         {me ? <PendingBankExpense /> : null}
         {children}
       </main>
