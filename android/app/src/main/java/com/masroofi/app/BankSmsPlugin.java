@@ -46,12 +46,13 @@ public class BankSmsPlugin extends Plugin {
         try {
             if (getPermissionState("sms") != PermissionState.GRANTED) { call.reject("SMS permission required"); return; }
             JSArray senders = call.getArray("senders"); String owner = call.getString("ownerKey"), category = call.getString("categoryId");
-            if (senders == null || senders.length() == 0 || senders.length() > 20 || owner == null || owner.length() > 300 || category == null || !category.matches("[a-fA-F0-9-]{36}")) { call.reject("Invalid settings"); return; }
+            boolean categoryOk = category == null || category.isEmpty() || category.matches("[a-fA-F0-9-]{36}");
+            if (senders == null || senders.length() == 0 || senders.length() > 20 || owner == null || owner.length() > 300 || !categoryOk) { call.reject("Invalid settings"); return; }
             for (int i = 0; i < senders.length(); i++) {
                 String sender = senders.getString(i).trim();
                 if (sender.length() == 0 || sender.length() > 40 || sender.contains("*")) { call.reject("Enter exact bank sender ids"); return; }
             }
-            JSONObject cfg = new JSONObject(); cfg.put("enabled", true); cfg.put("senders", senders); cfg.put("ownerKey", owner); cfg.put("categoryId", category);
+            JSONObject cfg = new JSONObject(); cfg.put("enabled", true); cfg.put("senders", senders); cfg.put("ownerKey", owner); cfg.put("categoryId", category == null ? "" : category);
             JSONObject old = BankSmsStore.config(getContext());
             cfg.put("enabledAt", old.optString("ownerKey").equals(owner) && old.optBoolean("enabled") ? old.optLong("enabledAt") : System.currentTimeMillis());
             BankSmsStore.configure(getContext(), cfg); call.resolve();

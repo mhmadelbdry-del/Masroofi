@@ -43,7 +43,7 @@ export function PendingBankSms() {
     if (!item) return;
     setDescription(item.merchant ?? "");
     setAmount(item.amount ?? "");
-    setCategoryId(item.categoryId ?? "");
+    setCategoryId("");
   }, [item?.id]);
 
   const refresh = () => {

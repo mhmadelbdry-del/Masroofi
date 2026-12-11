@@ -14,10 +14,9 @@ import { Label } from "@/components/ui/label";
 
 export function BankSmsSettings({
   ownerKey,
-  categories,
 }: {
   ownerKey: string;
-  categories: Category[];
+  categories?: Category[];
   onSynced?: () => unknown;
 }) {
   const [supported, setSupported] = useState(false);
@@ -29,7 +28,6 @@ export function BankSmsSettings({
   const [candidates, setCandidates] = useState<BankSmsSender[]>([]);
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
-  const [categoryId, setCategoryId] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -42,7 +40,6 @@ export function BankSmsSettings({
       setPackages(next.packages ?? []);
       setSelected(next.senders ?? []);
       setSenderFilter((next.senders ?? []).join(", "));
-      setCategoryId(next.categoryId ?? "");
     }
   }
   useEffect(() => {
@@ -214,20 +211,6 @@ export function BankSmsSettings({
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="bank-category">الفئة الافتراضية</Label>
-                <InlineSelect
-                  id="bank-category"
-                  value={categoryId}
-                  onChange={setCategoryId}
-                  placeholder="اختر الفئة"
-                  listClassName="max-h-40"
-                  options={categories.map((c) => ({ value: c.id, label: c.name }))}
-                />
-                <p className="text-xs text-muted">
-                  تظهر محددة مسبقاً في سؤال كل عملية، وتقدر تغيّرها قبل التسجيل.
-                </p>
-              </div>
               <label className="flex items-start gap-2 text-sm leading-6">
                 <input
                   type="checkbox"
@@ -245,7 +228,6 @@ export function BankSmsSettings({
                 disabled={
                   busy ||
                   !consent ||
-                  !categoryId ||
                   (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
                 }
                 onClick={() =>
@@ -261,7 +243,7 @@ export function BankSmsSettings({
                       throw new Error(
                         captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
                       );
-                    await BankSms.configure({ ownerKey, senders: list, categoryId, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
+                    await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
                     await BankSms.requestNotifications();
                     toast.success("تم تفعيل التسجيل. كل عملية جديدة هتسألك عنها");
                   })
