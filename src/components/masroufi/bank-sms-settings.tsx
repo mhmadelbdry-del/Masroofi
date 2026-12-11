@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   BankSms,
   bankSmsSupported,
+  clearStoredBankSms,
   type BankSmsSender,
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
@@ -153,9 +154,30 @@ export function BankSmsSettings({
                 <div className="space-y-2 rounded-md border border-border p-3">
                   <div className="flex items-center justify-between gap-2">
                     <Label>مرسلو العمليات</Label>
-                    <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
-                      {scanning ? "جارٍ المسح…" : scannedOnce ? "امسح تاني" : "امسح رسائلي"}
-                    </Button>
+                    <span className="flex items-center gap-1.5">
+                      <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
+                        {scanning ? "جارٍ الفحص…" : "افحص"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            if (!window.confirm("نمسح الرسائل المخزنة على الجهاز؟ المصروفات المسجلة مش هتتأثر.")) return;
+                            const cleared = await clearStoredBankSms();
+                            setCandidates([]);
+                            setScannedOnce(false);
+                            setScanned(0);
+                            toast.success(cleared > 0 ? `اتمسحت ${cleared} عملية مخزنة` : "مفيش رسائل مخزنة");
+                            await reload();
+                          })
+                        }
+                      >
+                        امسح رسائلي
+                      </Button>
+                    </span>
                   </div>
                   <p className="text-xs leading-5 text-muted">
                     قم بتحديد رسائل البنك أو المحفظة المراد قراءتها وعدد الأشهر السابقة المراد فحصها

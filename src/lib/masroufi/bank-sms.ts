@@ -24,6 +24,8 @@ export interface BankSmsEntry {
   sender?: string;
   review?: boolean;
   preview?: string;
+  /** He already tapped «سجّلها» on the notification while the app was closed. */
+  accepted?: boolean;
 }
 /** A sender found by reading the inbox on the device: how much it writes, and what one of its messages looks like. */
 export interface BankSmsSender {
@@ -44,11 +46,19 @@ interface BankSmsApi {
   scanInbox(): Promise<{ senders: BankSmsSender[]; scanned: number }>;
   getPending(options: { ownerKey: string }): Promise<{ entries: BankSmsEntry[] }>;
   acknowledge(options: { ownerKey: string; id: string }): Promise<void>;
+  clearQueue(): Promise<{ cleared: number }>;
   disable(): Promise<void>;
 }
 export const BankSms = registerPlugin<BankSmsApi>("BankSms");
 export function bankSmsSupported() {
   return Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("BankSms");
+}
+
+/** «امسح رسائلي»: clears what the app stored on the phone. Recorded expenses are untouched. */
+export async function clearStoredBankSms(): Promise<number> {
+  if (!bankSmsSupported()) return 0;
+  const result = await BankSms.clearQueue();
+  return Number(result?.cleared ?? 0);
 }
 /** Every transaction waiting on the device for him to say yes and pick a name and a category. */
 export async function listPendingBankSms(ownerKey: string): Promise<BankSmsEntry[]> {

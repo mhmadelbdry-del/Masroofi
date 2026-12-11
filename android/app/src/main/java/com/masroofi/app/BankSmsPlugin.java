@@ -181,6 +181,14 @@ public class BankSmsPlugin extends Plugin {
         try { BankSmsStore.acknowledge(getContext(), call.getString("ownerKey", ""), call.getString("id", "")); call.resolve(); }
         catch (Exception e) { call.reject("Cannot confirm transaction sync"); }
     }
+    @PluginMethod public void clearQueue(PluginCall call) {
+        try {
+            JSObject out = new JSObject();
+            out.put("cleared", BankSmsStore.clearQueue(getContext()));
+            call.resolve(out);
+        } catch (Exception e) { call.reject("Cannot clear stored messages"); }
+    }
+
     @PluginMethod public void disable(PluginCall call) {
         try { BankSmsStore.disable(getContext()); call.resolve(); }
         catch (Exception e) { call.reject("Cannot clear SMS data"); }

@@ -53,6 +53,31 @@ final class BankSmsStore {
         for (int i = 0; i < old.length(); i++) if (!old.getJSONObject(i).getString("id").equals(id)) next.put(old.get(i));
         saveQueue(c, next);
     }
+
+    /** He tapped «سجّلها» on the notification: the app records it without asking again. */
+    static synchronized void markAccepted(Context c, String id) throws Exception {
+        JSONArray q = queue(c);
+        for (int i = 0; i < q.length(); i++) {
+            JSONObject entry = q.getJSONObject(i);
+            if (entry.getString("id").equals(id)) entry.put("accepted", true);
+        }
+        saveQueue(c, q);
+    }
+
+    /** He tapped «تجاهلها»: forget this transaction, keep everything else. */
+    static synchronized void drop(Context c, String id) throws Exception {
+        JSONArray old = queue(c), next = new JSONArray();
+        for (int i = 0; i < old.length(); i++) if (!old.getJSONObject(i).getString("id").equals(id)) next.put(old.get(i));
+        saveQueue(c, next);
+    }
+
+    /** «امسح رسائلي»: clear what the app stored on the phone. Recorded expenses are untouched. */
+    static synchronized int clearQueue(Context c) throws Exception {
+        int count = queue(c).length();
+        saveQueue(c, new JSONArray());
+        prefs(c).edit().putBoolean("error", false).putBoolean("overflow", false).commit();
+        return count;
+    }
     static synchronized void disable(Context c) throws Exception {
         if (!prefs(c).edit().clear().commit()) throw new Exception("Storage unavailable");
     }

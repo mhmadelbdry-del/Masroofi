@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing } from "lucide-react";
 import { toast } from "sonner";
@@ -80,6 +80,39 @@ export function PendingBankSms() {
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "تعذر التجاهل"),
   });
+
+  // «سجّلها» on the notification already said yes while the app was closed. Record those
+  // without asking again, as soon as the app is open, when the entry knows its category.
+  const autoDone = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!ownerKey) return;
+    const ready = items.filter(
+      (entry) => entry.accepted && entry.categoryId && entry.amount && !autoDone.current.has(entry.id),
+    );
+    if (ready.length === 0) return;
+    void (async () => {
+      for (const entry of ready) {
+        autoDone.current.add(entry.id);
+        try {
+          await importBankExpense({
+            data: {
+              key: entry.id,
+              amount: Number(entry.amount),
+              categoryId: entry.categoryId,
+              occurredAt: entry.occurredAt,
+              ownerKey,
+              description: entry.merchant?.trim() || "مصروف من رسالة بنك",
+            },
+          });
+          await BankSms.acknowledge({ ownerKey, id: entry.id });
+          toast.success("تم تسجيل العملية اللي وافقت عليها");
+        } catch {
+          autoDone.current.delete(entry.id);
+        }
+      }
+      refresh();
+    })();
+  }, [items, ownerKey]);
 
   if (!item || !data?.categories) return null;
   const busy = save.isPending || skip.isPending;

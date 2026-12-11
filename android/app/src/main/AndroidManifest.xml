@@ -36,6 +36,13 @@
         <receiver android:name=".BankSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
             <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>
         </receiver>
+        <!-- The two notification buttons. Not exported: only this app can send to it. -->
+        <receiver android:name=".BankSmsActionReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.masroofi.app.BANK_SMS_ACCEPT" />
+                <action android:name="com.masroofi.app.BANK_SMS_DISMISS" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />

@@ -49,10 +49,23 @@ public class BankSmsReceiver extends BroadcastReceiver {
             entry.put("occurredAt", dateFormat.format(new Date(timestamp)));
             entry.put("categoryId", config.getString("categoryId"));
             entry.put("ownerKey", config.getString("ownerKey"));
-            if (BankSmsStore.enqueue(context, entry)) notifySaved(context, amount, sender);
+            if (BankSmsStore.enqueue(context, entry)) notifySaved(context, amount, sender, entry.getString("id"));
         } catch (Exception ignored) { BankSmsStore.error(context); }
     }
-    private static void notifySaved(Context context, BigDecimal amount, String sender) {
+    static void cancel(Context context, String entryId) {
+        try {
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager != null) manager.cancel(notificationId(entryId));
+        } catch (Throwable ignored) {
+            // The notification may already be gone.
+        }
+    }
+
+    private static int notificationId(String entryId) {
+        return 4100 + Math.abs(entryId.hashCode() % 100000);
+    }
+
+    private static void notifySaved(Context context, BigDecimal amount, String sender, String entryId) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel("bank_sms", "رسائل البنك", NotificationManager.IMPORTANCE_DEFAULT));
@@ -64,10 +77,21 @@ public class BankSmsReceiver extends BroadcastReceiver {
             ? "مصاريف: رسالة بنك تحتاج مراجعة"
             : "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
         String text = amount == null
-            ? "افتح مصاريف لمراجعة العملية وتسجيلها."
-            : "تسجّلها؟ افتح مصاريف واكتب اسم المصروف واختر فئته.";
-        manager.notify(41, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            ? "هل ترغب في تسجيلها؟"
+            : "هل ترغب في تسجيلها؟ اضغط «سجّلها» أو افتح مصاريف لتكتب الاسم والفئة.";
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title).setContentText(text)
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending).setAutoCancel(true).build());
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending).setAutoCancel(true);
+        // Two actions that work with the app closed. No activity is started from here.
+        Intent accept = new Intent(context, BankSmsActionReceiver.class)
+            .setAction(BankSmsActionReceiver.ACTION_ACCEPT)
+            .putExtra(BankSmsActionReceiver.EXTRA_ID, entryId);
+        Intent dismiss = new Intent(context, BankSmsActionReceiver.class)
+            .setAction(BankSmsActionReceiver.ACTION_DISMISS)
+            .putExtra(BankSmsActionReceiver.EXTRA_ID, entryId);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        builder.addAction(new Notification.Action.Builder(null, "سجّلها", PendingIntent.getBroadcast(context, notificationId(entryId) + 1, accept, flags)).build());
+        builder.addAction(new Notification.Action.Builder(null, "تجاهلها", PendingIntent.getBroadcast(context, notificationId(entryId) + 2, dismiss, flags)).build());
+        manager.notify(notificationId(entryId), builder.build());
     }
 }
