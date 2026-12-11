@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import {
   BankSms,
   bankSmsSupported,
-  clearStoredBankSms,
   type BankSmsSender,
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
@@ -29,6 +28,15 @@ function explain(error: unknown) {
   return message || "تعذر إتمام العملية";
 }
 
+/** «فترة القراءة»: how far back «افحص رسائلي» reads. The default is one month. */
+const SCAN_PERIODS = [
+  { value: "7", label: "آخر أسبوع", days: 7 },
+  { value: "30", label: "آخر شهر", days: 30 },
+  { value: "90", label: "آخر ٣ شهور", days: 90 },
+  { value: "180", label: "آخر ٦ شهور", days: 180 },
+  { value: "365", label: "آخر سنة", days: 365 },
+];
+
 export function BankSmsSettings({
   ownerKey,
 }: {
@@ -48,6 +56,7 @@ export function BankSmsSettings({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [period, setPeriod] = useState("30");
   const [error, setError] = useState("");
   async function reload() {
     const next = await BankSms.getStatus();
@@ -79,12 +88,14 @@ export function BankSmsSettings({
   async function scan() {
     setScanning(true);
     setError("");
+    const chosenPeriod = SCAN_PERIODS.find((item) => item.value === period) ?? SCAN_PERIODS[1];
     try {
-      const result = await BankSms.scanInbox();
+      const result = await BankSms.scanInbox({ days: chosenPeriod.days });
       setCandidates(result.senders);
       setScanned(result.scanned);
       setScannedOnce(true);
-      if (result.senders.length === 0) setError("مفيش رسائل شكلها عمليات بنك في آخر سنة على الجهاز.");
+      if (result.senders.length === 0)
+        setError(`مفيش رسائل شكلها عمليات بنك في ${chosenPeriod.label} على الجهاز.`);
     } catch (e) {
       const message = e instanceof Error ? e.message : "";
       setError(
@@ -154,30 +165,19 @@ export function BankSmsSettings({
                 <div className="space-y-2 rounded-md border border-border p-3">
                   <div className="flex items-center justify-between gap-2">
                     <Label>مرسلو العمليات</Label>
-                    <span className="flex items-center gap-1.5">
-                      <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
-                        {scanning ? "جارٍ الفحص…" : "افحص"}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            if (!window.confirm("نمسح الرسائل المخزنة على الجهاز؟ المصروفات المسجلة مش هتتأثر.")) return;
-                            const cleared = await clearStoredBankSms();
-                            setCandidates([]);
-                            setScannedOnce(false);
-                            setScanned(0);
-                            toast.success(cleared > 0 ? `اتمسحت ${cleared} عملية مخزنة` : "مفيش رسائل مخزنة");
-                            await reload();
-                          })
-                        }
-                      >
-                        امسح رسائلي
-                      </Button>
-                    </span>
+                    <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
+                      {scanning ? "جارٍ الفحص…" : "افحص رسائلي"}
+                    </Button>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bank-scan-period">فترة القراءة</Label>
+                    <InlineSelect
+                      id="bank-scan-period"
+                      value={period}
+                      onChange={setPeriod}
+                      ariaLabel="فترة قراءة الرسائل"
+                      options={SCAN_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
+                    />
                   </div>
                   <p className="text-xs leading-5 text-muted">
                     قم بتحديد رسائل البنك أو المحفظة المراد قراءتها وعدد الأشهر السابقة المراد فحصها

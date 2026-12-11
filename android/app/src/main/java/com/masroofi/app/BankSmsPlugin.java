@@ -82,10 +82,11 @@ public class BankSmsPlugin extends Plugin {
         runScan(call);
     }
     private void runScan(final PluginCall call) {
+        final int days = scanDays(call);
         new Thread(() -> {
             try {
                 JSObject out = new JSObject();
-                out.put("senders", scanSenders());
+                out.put("senders", scanSenders(days));
                 out.put("scanned", lastScanned);
                 call.resolve(out);
             } catch (Exception e) {
@@ -93,10 +94,19 @@ public class BankSmsPlugin extends Plugin {
             }
         }).start();
     }
+    /** Default period when the screen sends none, and the longest period it may ask for. */
+    private static final int DEFAULT_SCAN_DAYS = 30;
+    private static final int MAX_SCAN_DAYS = 1825;
+    /** How far back the scan reads: the period chosen on the screen, kept inside a sane range. */
+    private int scanDays(PluginCall call) {
+        Integer requested = call.getInt("days");
+        if (requested == null) return DEFAULT_SCAN_DAYS;
+        return Math.max(1, Math.min(MAX_SCAN_DAYS, requested));
+    }
     private int lastScanned = 0;
-    private JSArray scanSenders() throws JSONException {
+    private JSArray scanSenders(int days) throws JSONException {
         Map<String, Candidate> bySender = new LinkedHashMap<>();
-        long since = System.currentTimeMillis() - 365L * 24L * 3600L * 1000L;
+        long since = System.currentTimeMillis() - days * 24L * 3600L * 1000L;
         Cursor cursor = null;
         int scanned = 0;
         try {
