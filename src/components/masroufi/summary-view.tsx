@@ -213,7 +213,7 @@ export function SummaryView() {
 
 function HeroStat({ label, value, hint, tone = "normal" }: { label: string; value: string; hint?: string; tone?: "normal" | "danger" }) {
   return (
-    <div className={`rounded-md px-2.5 py-2 ${tone === "danger" ? "bg-[#b42318]/85 text-white ring-1 ring-[#fecaca]" : "bg-surface/10"}`}>
+    <div className={`hero-stat rounded-md px-2.5 py-2 ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}>
       <p className="text-xs text-hero-muted">{label}</p>
       <p className="num mt-0.5 text-sm font-semibold">{value}</p>
       {hint ? (
