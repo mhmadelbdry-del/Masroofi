@@ -8,20 +8,27 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 const SystemTheme = registerPlugin<{ get(): Promise<{ mode: "light" | "dark" }> }>("SystemTheme");
 
 export type MasroofiTheme = "teal" | "pink" | "blue" | "amber";
-const THEME_CLASSES = ["theme-pink", "theme-blue", "theme-amber"] as const;
-export type ColorMode = "system" | "light" | "dark";
 export type ResolvedMode = "light" | "dark";
+const THEME_CLASSES = ["theme-pink", "theme-blue", "theme-amber"] as const;
 
 const STORAGE_KEY = "masroofi-theme";
-const MODE_KEY = "masroofi-color-mode";
+const MODE_KEY = "masroofi-color-mode-v3";
+const LEGACY_KEYS = ["masroofi-color-mode", "masroofi-color-mode-v2"];
+
+/**
+ * There is no permanent choice: the app follows the phone. Tapping the header button
+ * holds a manual mode only until the phone's own mode changes, then the app follows
+ * the phone again. The stored record keeps the phone mode we last saw so that rule
+ * survives a restart.
+ */
+type ModeRecord = { override: ResolvedMode | null; device: ResolvedMode };
 
 type ThemeContextValue = {
   theme: MasroofiTheme;
   setTheme: (theme: MasroofiTheme) => void;
-  colorMode: ColorMode;
   resolvedMode: ResolvedMode;
-  setColorMode: (mode: ColorMode) => void;
   toggleColorMode: () => void;
+  following: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -36,13 +43,19 @@ function readTheme(): MasroofiTheme | null {
   }
 }
 
-function readColorMode(): ColorMode {
-  if (typeof window === "undefined") return "system";
+function readRecord(device: ResolvedMode): ModeRecord {
+  if (typeof window === "undefined") return { override: null, device };
   try {
-    const value = window.localStorage.getItem(MODE_KEY);
-    return value === "light" || value === "dark" ? value : "system";
+    for (const key of LEGACY_KEYS) window.localStorage.removeItem(key);
+    const raw = window.localStorage.getItem(MODE_KEY);
+    if (!raw) return { override: null, device };
+    const parsed = JSON.parse(raw) as { override?: string; device?: string };
+    const override = parsed.override === "light" || parsed.override === "dark" ? parsed.override : null;
+    const seen: ResolvedMode = parsed.device === "dark" ? "dark" : "light";
+    // Kept as stored; the effect below spends it only once the phone itself reports a new mode.
+    return { override, device: seen };
   } catch {
-    return "system";
+    return { override: null, device };
   }
 }
 
@@ -57,10 +70,14 @@ function systemPrefersDark(): boolean {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<MasroofiTheme>(() => readTheme() ?? "teal");
-  const [colorMode, setColorModeState] = useState<ColorMode>(() => readColorMode());
-  const [systemDark, setSystemDark] = useState<boolean>(() => systemPrefersDark());
+  const [deviceDark, setDeviceDark] = useState<boolean>(() => systemPrefersDark());
+  // Until the shell answers, the media query is only a guess: it must not spend a manual mode.
+  const [deviceReady, setDeviceReady] = useState<boolean>(() => !Capacitor.isNativePlatform());
+  const [record, setRecord] = useState<ModeRecord>(() =>
+    readRecord(systemPrefersDark() ? "dark" : "light"),
+  );
 
-  // Follow the phone's setting while the user has not chosen a mode.
+  // Follow the phone's setting.
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     let query: MediaQueryList;
@@ -69,29 +86,43 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       return;
     }
-    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    setSystemDark(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setDeviceDark(event.matches);
+    setDeviceDark(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  // Ask the device once, and let the shell push changes while the app stays open.
+  // The device itself is the authority when the app runs inside the shell.
   useEffect(() => {
-    
     if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("SystemTheme")) return;
     const bridge = window as unknown as { __masroofiSystemTheme?: (mode: string) => void };
-    bridge.__masroofiSystemTheme = (mode: string) => setSystemDark(mode === "dark");
+    bridge.__masroofiSystemTheme = (mode: string) => {
+      setDeviceDark(mode === "dark");
+      setDeviceReady(true);
+    };
     void SystemTheme.get()
-      .then((value) => setSystemDark(value.mode === "dark"))
+      .then((value) => {
+        setDeviceDark(value.mode === "dark");
+        setDeviceReady(true);
+      })
       .catch(() => {
         /* Fall back to the media query. */
+        setDeviceReady(true);
       });
     return () => {
       delete bridge.__masroofiSystemTheme;
     };
   }, []);
 
-  const resolvedMode: ResolvedMode = colorMode === "system" ? (systemDark ? "dark" : "light") : colorMode;
+  const deviceMode: ResolvedMode = deviceDark ? "dark" : "light";
+
+  // A change of the phone's own mode spends any manual override.
+  useEffect(() => {
+    if (!deviceReady) return;
+    setRecord((current) => (current.device === deviceMode ? current : { override: null, device: deviceMode }));
+  }, [deviceMode, deviceReady]);
+
+  const resolvedMode: ResolvedMode = record.override ?? deviceMode;
 
   useEffect(() => {
     const root = document.documentElement;
@@ -100,35 +131,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.style.colorScheme = resolvedMode;
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
+      window.localStorage.setItem(MODE_KEY, JSON.stringify({ override: record.override, device: record.device }));
     } catch {
-      // Storage may be unavailable; the theme still applies for this session.
+      // Storage may be unavailable; everything still applies for this session.
     }
-  }, [theme, resolvedMode]);
-
-  const setColorMode = useCallback((next: ColorMode) => {
-    setColorModeState(next);
-    try {
-      if (next === "system") window.localStorage.removeItem(MODE_KEY);
-      else window.localStorage.setItem(MODE_KEY, next);
-    } catch {
-      // Storage may be unavailable; the choice still applies for this session.
-    }
-  }, []);
+  }, [theme, resolvedMode, record]);
 
   const toggleColorMode = useCallback(() => {
-    setColorMode(resolvedMode === "dark" ? "light" : "dark");
-  }, [resolvedMode, setColorMode]);
+    setRecord((current) => ({
+      override: (current.override ?? (current.device === "dark" ? "dark" : "light")) === "dark" ? "light" : "dark",
+      device: current.device,
+    }));
+  }, []);
 
   const value = useMemo(
     () => ({
       theme,
       setTheme: (next: MasroofiTheme) => setThemeState(next),
-      colorMode,
       resolvedMode,
-      setColorMode,
       toggleColorMode,
+      following: record.override === null,
     }),
-    [theme, colorMode, resolvedMode, setColorMode, toggleColorMode],
+    [theme, resolvedMode, toggleColorMode, record.override],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
