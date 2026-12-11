@@ -87,6 +87,16 @@ export function UndoDeletions() {
         <span className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            aria-label="إعادة آخر استرجاع"
+            title="إعادة"
+            disabled={lastRestored.length === 0 || mut.redelete.isPending}
+            onClick={() => void redo()}
+            className="grid size-9 place-items-center rounded-full border border-border text-muted disabled:opacity-40"
+          >
+            <Redo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
+          </button>
+          <button
+            type="button"
             aria-label="تراجع عن آخر حذف"
             title="تراجع"
             disabled={!latest || mut.restore.isPending}
@@ -99,16 +109,6 @@ export function UndoDeletions() {
             {/* Mirrored for Arabic: undo points the way the eye reads, to the right.
                 A plain transform, not the CSS scale property, so old WebViews flip it too. */}
             <Undo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
-          </button>
-          <button
-            type="button"
-            aria-label="إعادة آخر استرجاع"
-            title="إعادة"
-            disabled={lastRestored.length === 0 || mut.redelete.isPending}
-            onClick={() => void redo()}
-            className="grid size-9 place-items-center rounded-full border border-border text-muted disabled:opacity-40"
-          >
-            <Redo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
           </button>
         </span>
       </div>
