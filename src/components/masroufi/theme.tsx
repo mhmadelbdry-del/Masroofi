@@ -1,11 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type MasroofiTheme = "teal" | "pink";
+export type ColorMode = "system" | "light" | "dark";
+export type ResolvedMode = "light" | "dark";
+
 const STORAGE_KEY = "masroofi-theme";
+const MODE_KEY = "masroofi-color-mode";
 
 type ThemeContextValue = {
   theme: MasroofiTheme;
   setTheme: (theme: MasroofiTheme) => void;
+  colorMode: ColorMode;
+  resolvedMode: ResolvedMode;
+  setColorMode: (mode: ColorMode) => void;
+  toggleColorMode: () => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -20,21 +28,83 @@ function readTheme(): MasroofiTheme | null {
   }
 }
 
+function readColorMode(): ColorMode {
+  if (typeof window === "undefined") return "system";
+  try {
+    const value = window.localStorage.getItem(MODE_KEY);
+    return value === "light" || value === "dark" ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+
+function systemPrefersDark(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  } catch {
+    return false;
+  }
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<MasroofiTheme>(() => readTheme() ?? "teal");
+  const [colorMode, setColorModeState] = useState<ColorMode>(() => readColorMode());
+  const [systemDark, setSystemDark] = useState<boolean>(() => systemPrefersDark());
+
+  // Follow the phone's setting while the user has not chosen a mode.
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    let query: MediaQueryList;
+    try {
+      query = window.matchMedia("(prefers-color-scheme: dark)");
+    } catch {
+      return;
+    }
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    setSystemDark(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  const resolvedMode: ResolvedMode = colorMode === "system" ? (systemDark ? "dark" : "light") : colorMode;
 
   useEffect(() => {
-    document.documentElement.classList.toggle("theme-pink", theme === "pink");
+    const root = document.documentElement;
+    root.classList.toggle("theme-pink", theme === "pink");
+    root.classList.toggle("theme-dark", resolvedMode === "dark");
+    root.style.colorScheme = resolvedMode;
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
       // Storage may be unavailable; the theme still applies for this session.
     }
-  }, [theme]);
+  }, [theme, resolvedMode]);
+
+  const setColorMode = useCallback((next: ColorMode) => {
+    setColorModeState(next);
+    try {
+      if (next === "system") window.localStorage.removeItem(MODE_KEY);
+      else window.localStorage.setItem(MODE_KEY, next);
+    } catch {
+      // Storage may be unavailable; the choice still applies for this session.
+    }
+  }, []);
+
+  const toggleColorMode = useCallback(() => {
+    setColorMode(resolvedMode === "dark" ? "light" : "dark");
+  }, [resolvedMode, setColorMode]);
 
   const value = useMemo(
-    () => ({ theme, setTheme: (next: MasroofiTheme) => setThemeState(next) }),
-    [theme],
+    () => ({
+      theme,
+      setTheme: (next: MasroofiTheme) => setThemeState(next),
+      colorMode,
+      resolvedMode,
+      setColorMode,
+      toggleColorMode,
+    }),
+    [theme, colorMode, resolvedMode, setColorMode, toggleColorMode],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

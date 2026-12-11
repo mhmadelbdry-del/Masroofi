@@ -41,6 +41,13 @@ function RootDocument() {
     <html lang="ar" dir="rtl" className="antialiased" suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Applies the saved accent and the phone's light/dark setting before first paint. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){try{var d=document.documentElement;if(localStorage.getItem("masroofi-theme")==="pink")d.classList.add("theme-pink");var m=localStorage.getItem("masroofi-color-mode");var dark=m==="dark"||((!m||m==="system")&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(dark)d.classList.add("theme-dark");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();',
+          }}
+        />
       </head>
       <body className="min-h-dvh bg-bg text-fg">
         <PreviewHostBridge />

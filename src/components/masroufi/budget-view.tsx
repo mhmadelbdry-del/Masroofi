@@ -338,7 +338,7 @@ export function BudgetView() {
             </Button>
             <Button
               type="button"
-              className="bg-danger text-white"
+              className="bg-danger text-bg"
               disabled={
                 mut.removeGroup.isPending ||
                 (Boolean(groupDelete) &&
@@ -386,7 +386,7 @@ export function BudgetView() {
           {deleteError ? <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p> : null}
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" disabled={mut.hideCat.isPending} onClick={() => setDeleting(null)}>إلغاء</Button>
-            <Button type="button" className="bg-danger text-white" disabled={mut.hideCat.isPending || checkingDelete || !deleteUsage || (deleteUsage.count > 0 && !replacementId)} onClick={async () => {
+            <Button type="button" className="bg-danger text-bg" disabled={mut.hideCat.isPending || checkingDelete || !deleteUsage || (deleteUsage.count > 0 && !replacementId)} onClick={async () => {
               if (!deleting) return;
               setDeleteError("");
               try { await mut.hideCat.mutateAsync({ id: deleting.id, replacementId: replacementId || undefined }); setDeleting(null); }

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { ClipboardList, LayoutGrid, Receipt, Scale, Settings } from "lucide-react";
+import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", sync);
     };
   }, [ownerKey, qc]);
-  const { setTheme } = useTheme();
+  const { setTheme, resolvedMode, toggleColorMode } = useTheme();
 
   useEffect(() => {
     if (!me || !data?.members.length) return;
@@ -91,6 +91,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <MemberDot name={me.name} size="sm" active />
             </span>
           ) : null}
+          <button
+            type="button"
+            onClick={toggleColorMode}
+            aria-label={resolvedMode === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
+            title={resolvedMode === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
+            aria-pressed={resolvedMode === "dark"}
+            className="grid size-11 place-items-center rounded-full text-muted hover:bg-bg-warm"
+          >
+            {resolvedMode === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
+          </button>
           <Link
             to="/settings"
             preload="viewport"
