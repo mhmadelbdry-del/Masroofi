@@ -1,4 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+/**
+ * The phone's own light/dark setting. Inside an Android WebView prefers-color-scheme
+ * follows the app theme rather than the phone, so the shell asks the device directly.
+ */
+const SystemTheme = registerPlugin<{ get(): Promise<{ mode: "light" | "dark" }> }>("SystemTheme");
 
 export type MasroofiTheme = "teal" | "pink";
 export type ColorMode = "system" | "light" | "dark";
@@ -65,6 +72,22 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setSystemDark(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  // Ask the device once, and let the shell push changes while the app stays open.
+  useEffect(() => {
+    
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("SystemTheme")) return;
+    const bridge = window as unknown as { __masroofiSystemTheme?: (mode: string) => void };
+    bridge.__masroofiSystemTheme = (mode: string) => setSystemDark(mode === "dark");
+    void SystemTheme.get()
+      .then((value) => setSystemDark(value.mode === "dark"))
+      .catch(() => {
+        /* Fall back to the media query. */
+      });
+    return () => {
+      delete bridge.__masroofiSystemTheme;
+    };
   }, []);
 
   const resolvedMode: ResolvedMode = colorMode === "system" ? (systemDark ? "dark" : "light") : colorMode;

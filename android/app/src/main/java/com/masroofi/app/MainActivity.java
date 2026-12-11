@@ -1,5 +1,6 @@
 package com.masroofi.app;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.webkit.WebView;
@@ -27,6 +28,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BankSmsPlugin.class);
+        registerPlugin(SystemThemePlugin.class);
         super.onCreate(savedInstanceState);
         // Registered after super.onCreate so the bridge and its dispatcher exist first.
         backCallback = new OnBackPressedCallback(true) {
@@ -40,6 +42,37 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+        paintShellBackground();
+    }
+
+    /** Matches the page's own background so a dark phone never flashes a white sheet while loading. */
+    private void paintShellBackground() {
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int colour = dark ? 0xFF14120F : 0xFFF3EFE6;
+        try {
+            getWindow().getDecorView().setBackgroundColor(colour);
+            WebView web = currentWebView();
+            if (web != null) web.setBackgroundColor(colour);
+        } catch (Throwable ignored) {
+            // Cosmetic only.
+        }
+    }
+
+    /** Android keeps this activity alive across a uiMode change, so pass the new mode to the page. */
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        boolean dark = (newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        paintShellBackground();
+        WebView web = currentWebView();
+        if (web == null) return;
+        try {
+            web.evaluateJavascript(
+                "window.__masroofiSystemTheme&&window.__masroofiSystemTheme('" + (dark ? "dark" : "light") + "')",
+                null);
+        } catch (Throwable ignored) {
+            // The page may be gone; nothing to update.
+        }
     }
 
     private WebView currentWebView() {
