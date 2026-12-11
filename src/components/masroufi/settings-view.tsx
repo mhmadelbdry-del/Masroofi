@@ -258,10 +258,10 @@ function ThemePicker({ defaultTheme }: { defaultTheme: MasroofiTheme }) {
           swatch="bg-[#b84f79]"
         />
         <ThemeButton
-          active={theme === "blue"}
-          onClick={() => setTheme("blue")}
-          label="أزرق"
-          swatch="bg-[#2f4f9e]"
+          active={theme === "turquoise"}
+          onClick={() => setTheme("turquoise")}
+          label="تركواز"
+          swatch="bg-[#0e7490]"
         />
         <ThemeButton
           active={theme === "amber"}

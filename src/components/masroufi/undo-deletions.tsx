@@ -96,8 +96,9 @@ export function UndoDeletions() {
             }}
             className="grid size-9 place-items-center rounded-full border border-border text-primary disabled:opacity-40"
           >
-            {/* Mirrored for Arabic: undo points the way the eye reads, to the right. */}
-            <Undo2 aria-hidden="true" className="size-4 -scale-x-100" />
+            {/* Mirrored for Arabic: undo points the way the eye reads, to the right.
+                A plain transform, not the CSS scale property, so old WebViews flip it too. */}
+            <Undo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
           </button>
           <button
             type="button"
@@ -107,7 +108,7 @@ export function UndoDeletions() {
             onClick={() => void redo()}
             className="grid size-9 place-items-center rounded-full border border-border text-muted disabled:opacity-40"
           >
-            <Redo2 aria-hidden="true" className="size-4 -scale-x-100" />
+            <Redo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
           </button>
         </span>
       </div>

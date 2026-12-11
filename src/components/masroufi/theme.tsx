@@ -7,9 +7,9 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
  */
 const SystemTheme = registerPlugin<{ get(): Promise<{ mode: "light" | "dark" }> }>("SystemTheme");
 
-export type MasroofiTheme = "teal" | "pink" | "blue" | "amber";
+export type MasroofiTheme = "teal" | "pink" | "turquoise" | "amber";
 export type ResolvedMode = "light" | "dark";
-const THEME_CLASSES = ["theme-pink", "theme-blue", "theme-amber"] as const;
+const THEME_CLASSES = ["theme-pink", "theme-turquoise", "theme-amber"] as const;
 
 const STORAGE_KEY = "masroofi-theme";
 const MODE_KEY = "masroofi-color-mode-v3";
@@ -37,7 +37,7 @@ function readTheme(): MasroofiTheme | null {
   if (typeof window === "undefined") return null;
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "pink" || value === "teal" || value === "blue" || value === "amber" ? value : null;
+    return value === "pink" || value === "teal" || value === "turquoise" || value === "amber" ? value : null;
   } catch {
     return null;
   }

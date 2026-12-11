@@ -47,7 +47,7 @@ function RootDocument() {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              '(function(){try{var d=document.documentElement;var t=localStorage.getItem("masroofi-theme");if(t==="pink"||t==="blue"||t==="amber")d.classList.add("theme-"+t);var dev=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var dark=dev==="dark";try{var r=JSON.parse(localStorage.getItem("masroofi-color-mode-v3")||"null");if(r&&r.device===dev&&(r.override==="dark"||r.override==="light"))dark=r.override==="dark";}catch(e){}if(dark)d.classList.add("theme-dark");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();',
+              '(function(){try{var d=document.documentElement;var t=localStorage.getItem("masroofi-theme");if(t==="pink"||t==="turquoise"||t==="amber")d.classList.add("theme-"+t);var dev=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var dark=dev==="dark";try{var r=JSON.parse(localStorage.getItem("masroofi-color-mode-v3")||"null");if(r&&r.device===dev&&(r.override==="dark"||r.override==="light"))dark=r.override==="dark";}catch(e){}if(dark)d.classList.add("theme-dark");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();',
           }}
         />
       </head>

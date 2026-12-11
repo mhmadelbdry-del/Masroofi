@@ -136,36 +136,36 @@
 }
 
 
-/* Extra accent: cool indigo, distinct from the teal and the pink. */
-.theme-blue {
-  --color-bg: #eef1f7;
-  --color-bg-warm: #e3e8f2;
-  --color-surface: #fbfcff;
-  --color-surface-2: #f1f4fb;
-  --color-fg: #1a2338;
-  --color-muted: #55607a;
-  --color-subtle: #7f89a3;
-  --color-primary: #2f4f9e;
-  --color-primary-fg: #f6f8ff;
-  --color-primary-soft: #dde5f7;
-  --color-hero: #16305e;
-  --color-hero-fg: #f2f6ff;
-  --color-hero-muted: #b3c3e0;
-  --color-border: #d6dcea;
-  --color-border-strong: #c0c9dd;
+/* Extra accent: turquoise, a lighter sky-cyan that is clearly not the dark green. */
+.theme-turquoise {
+  --color-bg: #eef5f7;
+  --color-bg-warm: #e2eef1;
+  --color-surface: #fbfeff;
+  --color-surface-2: #f0f7f9;
+  --color-fg: #12262c;
+  --color-muted: #4e6b74;
+  --color-subtle: #7d97a0;
+  --color-primary: #0e7490;
+  --color-primary-fg: #f2fdff;
+  --color-primary-soft: #d7eef4;
+  --color-hero: #0b3f4d;
+  --color-hero-fg: #eefaff;
+  --color-hero-muted: #a9cfda;
+  --color-border: #d3e3e7;
+  --color-border-strong: #bcd3d9;
   --color-danger: #9b2c2c;
   --color-danger-soft: #f8e4e0;
   --color-warn: #8a5a12;
   --color-warn-soft: #f6ead4;
-  --color-ok: #2f4f9e;
-  --color-ok-soft: #dde5f7;
-  --color-ring: #2f4f9e;
+  --color-ok: #0e7490;
+  --color-ok-soft: #d7eef4;
+  --color-ring: #0e7490;
 }
 
-.theme-blue .hero-panel {
+.theme-turquoise .hero-panel {
   background-image:
-    radial-gradient(ellipse at 0% 0%, rgb(255 255 255 / 0.1), transparent 52%),
-    linear-gradient(165deg, rgb(255 255 255 / 0.05), transparent 46%);
+    radial-gradient(ellipse at 0% 0%, rgb(255 255 255 / 0.12), transparent 52%),
+    linear-gradient(165deg, rgb(255 255 255 / 0.06), transparent 46%);
 }
 
 /* Extra accent: warm amber, reads like paper and ink next to the cool ones. */
@@ -261,29 +261,29 @@
 }
 
 
-.theme-dark.theme-blue {
-  --color-bg: #0e1220;
-  --color-bg-warm: #141a2b;
-  --color-surface: #171d2e;
-  --color-surface-2: #1f2637;
-  --color-fg: #e9edf7;
-  --color-muted: #a9b3c9;
-  --color-subtle: #818ca3;
-  --color-primary: #7f9df0;
-  --color-primary-fg: #0b1020;
-  --color-primary-soft: #1e2942;
-  --color-hero: #1b3560;
-  --color-hero-fg: #eef3ff;
-  --color-hero-muted: #a8bde0;
-  --color-border: #263047;
-  --color-border-strong: #364259;
+.theme-dark.theme-turquoise {
+  --color-bg: #07161a;
+  --color-bg-warm: #0c1f24;
+  --color-surface: #0e2329;
+  --color-surface-2: #142c33;
+  --color-fg: #e6f5f8;
+  --color-muted: #a3c2cb;
+  --color-subtle: #7fa1ab;
+  --color-primary: #4fd3e8;
+  --color-primary-fg: #04262e;
+  --color-primary-soft: #10333c;
+  --color-hero: #0d3c4a;
+  --color-hero-fg: #eafaff;
+  --color-hero-muted: #9fd0dc;
+  --color-border: #1c343b;
+  --color-border-strong: #27454e;
   --color-danger: #f08a80;
   --color-danger-soft: #3a1f1c;
   --color-warn: #e0a95f;
   --color-warn-soft: #362a17;
-  --color-ok: #7f9df0;
-  --color-ok-soft: #1e2942;
-  --color-ring: #7f9df0;
+  --color-ok: #4fd3e8;
+  --color-ok-soft: #10333c;
+  --color-ring: #4fd3e8;
 }
 
 .theme-dark.theme-amber {
