@@ -96,7 +96,8 @@ export function UndoDeletions() {
             }}
             className="grid size-9 place-items-center rounded-full border border-border text-primary disabled:opacity-40"
           >
-            <Undo2 aria-hidden="true" className="size-4" />
+            {/* Mirrored for Arabic: undo points the way the eye reads, to the right. */}
+            <Undo2 aria-hidden="true" className="size-4 -scale-x-100" />
           </button>
           <button
             type="button"
@@ -106,7 +107,7 @@ export function UndoDeletions() {
             onClick={() => void redo()}
             className="grid size-9 place-items-center rounded-full border border-border text-muted disabled:opacity-40"
           >
-            <Redo2 aria-hidden="true" className="size-4" />
+            <Redo2 aria-hidden="true" className="size-4 -scale-x-100" />
           </button>
         </span>
       </div>
