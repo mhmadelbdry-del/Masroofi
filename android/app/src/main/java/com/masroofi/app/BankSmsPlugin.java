@@ -44,19 +44,33 @@ public class BankSmsPlugin extends Plugin {
     }
     @PluginMethod public void configure(PluginCall call) {
         try {
-            if (getPermissionState("sms") != PermissionState.GRANTED) { call.reject("SMS permission required"); return; }
-            JSArray senders = call.getArray("senders"); String owner = call.getString("ownerKey"), category = call.getString("categoryId");
-            boolean categoryOk = category == null || category.isEmpty() || category.matches("[a-fA-F0-9-]{36}");
-            if (senders == null || senders.length() == 0 || senders.length() > 20 || owner == null || owner.length() > 300 || !categoryOk) { call.reject("Invalid settings"); return; }
-            for (int i = 0; i < senders.length(); i++) {
-                String sender = senders.getString(i).trim();
-                if (sender.length() == 0 || sender.length() > 40 || sender.contains("*")) { call.reject("Enter exact bank sender ids"); return; }
+            if (getPermissionState("sms") != PermissionState.GRANTED) { call.reject("SMS_PERMISSION"); return; }
+            JSArray raw = call.getArray("senders");
+            String owner = call.getString("ownerKey");
+            String category = call.getString("categoryId");
+            String[] senders = new String[raw == null ? 0 : raw.length()];
+            for (int i = 0; i < senders.length; i++) {
+                try { senders[i] = raw.getString(i); } catch (JSONException e) { senders[i] = null; }
             }
-            JSONObject cfg = new JSONObject(); cfg.put("enabled", true); cfg.put("senders", senders); cfg.put("ownerKey", owner); cfg.put("categoryId", category == null ? "" : category);
+            String reason = BankSmsConfig.validate(senders, owner, category);
+            if (reason != null) { call.reject(reason); return; }
+            String[] cleaned = BankSmsConfig.clean(senders);
+            JSONArray list = new JSONArray();
+            for (String sender : cleaned) list.put(sender);
+            JSONObject cfg = new JSONObject();
+            cfg.put("enabled", true);
+            cfg.put("senders", list);
+            cfg.put("ownerKey", owner);
+            cfg.put("categoryId", category == null ? "" : category);
             JSONObject old = BankSmsStore.config(getContext());
             cfg.put("enabledAt", old.optString("ownerKey").equals(owner) && old.optBoolean("enabled") ? old.optLong("enabledAt") : System.currentTimeMillis());
-            BankSmsStore.configure(getContext(), cfg); call.resolve();
-        } catch (Exception e) { call.reject("Cannot save settings. Check for transactions belonging to another account."); }
+            BankSmsStore.configure(getContext(), cfg);
+            JSObject out = new JSObject();
+            out.put("saved", list.length());
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("STORE_FAILED");
+        }
     }
     /** Reads the inbox on the device, groups it by sender and ranks the bank-like ones. Nothing leaves the phone. */
     @PluginMethod public void scanInbox(PluginCall call) {

@@ -40,7 +40,7 @@ interface BankSmsApi {
   requestAccess(options?: {captureMode?: "sms" | "notifications"}): Promise<{ granted: boolean }>;
   requestNotifications(): Promise<void>;
   getStatus(): Promise<BankSmsStatus>;
-  configure(options: { packages?: string[]; captureMode?: "sms" | "notifications"; senders: string[]; categoryId?: string; ownerKey: string }): Promise<void>;
+  configure(options: { packages?: string[]; captureMode?: "sms" | "notifications"; senders: string[]; categoryId?: string; ownerKey: string }): Promise<{ saved?: number }>;
   scanInbox(): Promise<{ senders: BankSmsSender[]; scanned: number }>;
   getPending(options: { ownerKey: string }): Promise<{ entries: BankSmsEntry[] }>;
   acknowledge(options: { ownerKey: string; id: string }): Promise<void>;

@@ -12,6 +12,22 @@ import { Input } from "@/components/ui/input";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { Label } from "@/components/ui/label";
 
+/** Turns the plugin's short codes into the reason he can act on. */
+const REASONS: Record<string, string> = {
+  SMS_PERMISSION: "أندرويد ما منحش إذن استقبال الرسائل، فالميزة ما اشتغلتش. امنحه من إعدادات أندرويد وجرب تاني.",
+  NO_SENDERS: "اختار مرسل واحد على الأقل من نتيجة المسح قبل التفعيل.",
+  TOO_MANY_SENDERS: "أقصى عدد مرسلين ٢٠.",
+  BAD_OWNER: "مش عارفين نربط التفعيل بحسابك. سجّل خروج وادخل تاني وجرب.",
+  BAD_CATEGORY: "الفئة المرسلة غير صالحة.",
+  BAD_SENDER: "اسم مرسل غير صالح: لازم يكون زي ما هو مكتوب في الرسالة، من غير نجمة، وأقل من ٤٠ حرف.",
+  STORE_FAILED: "تعذر حفظ الإعدادات على الجهاز. لو فيه عمليات معلقة لحساب تاني، أوقف الميزة وامسح الطابور الأول.",
+};
+function explain(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  for (const code of Object.keys(REASONS)) if (message.includes(code)) return REASONS[code];
+  return message || "تعذر إتمام العملية";
+}
+
 export function BankSmsSettings({
   ownerKey,
 }: {
@@ -54,7 +70,7 @@ export function BankSmsSettings({
       await action();
       await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "تعذر إتمام العملية");
+      setError(explain(e));
     } finally {
       setBusy(false);
     }
@@ -243,9 +259,11 @@ export function BankSmsSettings({
                       throw new Error(
                         captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
                       );
-                    await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
+                    const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
+                    if (typeof result?.saved === "number" && result.saved !== list.length)
+                      throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);
                     await BankSms.requestNotifications();
-                    toast.success("تم تفعيل التسجيل. كل عملية جديدة هتسألك عنها");
+                    toast.success(`تم التفعيل على ${list.length} مرسل. كل عملية جديدة هتسألك عنها`);
                   })
                 }
               >
