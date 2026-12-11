@@ -225,7 +225,7 @@ function JoinComparison({
 }
 
 function ThemePicker({ defaultTheme }: { defaultTheme: MasroofiTheme }) {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, colorMode, setColorMode } = useTheme();
 
   useEffect(() => {
     try {
@@ -269,6 +269,33 @@ function ThemePicker({ defaultTheme }: { defaultTheme: MasroofiTheme }) {
           label="عنبري"
           swatch="bg-[#a8541f]"
         />
+      </div>
+      <div className="mt-4 space-y-2 border-t border-border pt-4">
+        <h3 className="font-semibold">وضع الإضاءة</h3>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="وضع الإضاءة">
+          {([
+            ["system", "تلقائي"],
+            ["light", "فاتح"],
+            ["dark", "غامق"],
+          ] as const).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={colorMode === mode}
+              onClick={() => setColorMode(mode)}
+              className={cn(
+                "rounded-md border px-2 py-2.5 text-sm font-medium",
+                colorMode === mode ? "border-primary bg-primary-soft text-primary" : "border-border bg-bg-warm",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs leading-5 text-muted">
+          «تلقائي» يتبع إعداد الموبايل ويتغيّر معاه حتى لو التطبيق مفتوح. «فاتح» و«غامق» يفضلوا زي ما
+          اخترت.
+        </p>
       </div>
     </section>
   );
