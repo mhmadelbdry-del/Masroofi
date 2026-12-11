@@ -27,8 +27,8 @@
   --color-ok-soft: #dceeea;
   --color-ring: #0e6b66;
   /* A hairline that separates boxes whose fill is close to what is behind them. */
-  --color-hairline: #d9cfbd;
-  --color-hero-line: rgb(255 255 255 / 0.3);
+  --color-hairline: #c7b79b;
+  --color-hero-line: rgb(255 255 255 / 0.5);
 
   --radius-xs: 6px;
   --radius-sm: 10px;
@@ -98,15 +98,13 @@
 
 .paper-card {
   background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-  /* 1px, drawn inside the edge, in a colour that differs from the fill. */
-  outline: 1px solid var(--color-hairline);
-  outline-offset: -1px;
+  /* 1px hairline drawn inside the edge, in a colour that differs from the fill.
+     Inset shadow, not outline: box-shadow renders on every Android WebView. */
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--color-hairline);
 }
 
 .hero-stat {
-  outline: 1px solid var(--color-hero-line);
-  outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px var(--color-hero-line);
 }
 
 .num {
@@ -138,8 +136,8 @@
   --color-ok: #b84f79;
   --color-ok-soft: #f8dfe9;
   --color-ring: #b84f79;
-  --color-hairline: #ead2dc;
-  --color-hero-line: rgb(255 255 255 / 0.32);
+  --color-hairline: #dfc0cd;
+  --color-hero-line: rgb(255 255 255 / 0.5);
 }
 
 .theme-pink .hero-panel {
@@ -173,8 +171,8 @@
   --color-ok: #0e7490;
   --color-ok-soft: #d7eef4;
   --color-ring: #0e7490;
-  --color-hairline: #c3d7dd;
-  --color-hero-line: rgb(255 255 255 / 0.3);
+  --color-hairline: #aec8d1;
+  --color-hero-line: rgb(255 255 255 / 0.5);
 }
 
 .theme-turquoise .hero-panel {
@@ -207,8 +205,8 @@
   --color-ok: #a8541f;
   --color-ok-soft: #f7e2d2;
   --color-ring: #a8541f;
-  --color-hairline: #e2d0bb;
-  --color-hero-line: rgb(255 255 255 / 0.3);
+  --color-hairline: #d5bd9a;
+  --color-hero-line: rgb(255 255 255 / 0.5);
 }
 
 .theme-amber .hero-panel {
@@ -241,8 +239,8 @@
   --color-ok: #45c2b6;
   --color-ok-soft: #17332f;
   --color-ring: #45c2b6;
-  --color-hairline: #3b342c;
-  --color-hero-line: rgb(255 255 255 / 0.16);
+  --color-hairline: #5b4e40;
+  --color-hero-line: rgb(255 255 255 / 0.45);
   --shadow-card:
     0 0 0 1px rgb(255 255 255 / 0.06),
     0 1px 2px rgb(0 0 0 / 0.5),
@@ -277,8 +275,8 @@
   --color-ok: #e28aa8;
   --color-ok-soft: #3a2029;
   --color-ring: #e28aa8;
-  --color-hairline: #3d2b30;
-  --color-hero-line: rgb(255 255 255 / 0.16);
+  --color-hairline: #5a4049;
+  --color-hero-line: rgb(255 255 255 / 0.45);
 }
 
 
@@ -305,8 +303,8 @@
   --color-ok: #4fd3e8;
   --color-ok-soft: #10333c;
   --color-ring: #4fd3e8;
-  --color-hairline: #223b42;
-  --color-hero-line: rgb(255 255 255 / 0.16);
+  --color-hairline: #385c68;
+  --color-hero-line: rgb(255 255 255 / 0.45);
 }
 
 .theme-dark.theme-amber {
@@ -332,8 +330,8 @@
   --color-ok: #e89b5a;
   --color-ok-soft: #3a2617;
   --color-ring: #e89b5a;
-  --color-hairline: #3d2f22;
-  --color-hero-line: rgb(255 255 255 / 0.16);
+  --color-hairline: #5a4730;
+  --color-hero-line: rgb(255 255 255 / 0.45);
 }
 
 .masareef-splash-icon { position: relative; width: min(66vw, 260px); aspect-ratio: 1; overflow: hidden; border-radius: 25%; }

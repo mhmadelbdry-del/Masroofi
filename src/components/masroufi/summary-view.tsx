@@ -38,17 +38,9 @@ export function SummaryView() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">ملخص {formatMonthTitle(year, month)}</h1>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            className="grid size-11 place-items-center rounded-full hover:bg-bg-warm"
-            onClick={() => {
-              const n = shiftMonth(year, month, -1);
-              setMonth(n.year, n.month);
-            }}
-            aria-label="الشهر السابق"
-          >
-            <ChevronRight className="size-5" />
-          </button>
+          {/* The month arrows keep their own direction; only their sides swapped.
+              In RTL the first child renders on the right, so «التالي» comes first
+              and «السابق» renders on the left with the same right-pointing chevron. */}
           <button
             type="button"
             className="grid size-11 place-items-center rounded-full hover:bg-bg-warm"
@@ -59,6 +51,17 @@ export function SummaryView() {
             aria-label="الشهر التالي"
           >
             <ChevronLeft className="size-5" />
+          </button>
+          <button
+            type="button"
+            className="grid size-11 place-items-center rounded-full hover:bg-bg-warm"
+            onClick={() => {
+              const n = shiftMonth(year, month, -1);
+              setMonth(n.year, n.month);
+            }}
+            aria-label="الشهر السابق"
+          >
+            <ChevronRight className="size-5" />
           </button>
         </div>
       </div>
