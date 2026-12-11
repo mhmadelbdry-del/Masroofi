@@ -257,6 +257,18 @@ function ThemePicker({ defaultTheme }: { defaultTheme: MasroofiTheme }) {
           label="وردي"
           swatch="bg-[#b84f79]"
         />
+        <ThemeButton
+          active={theme === "blue"}
+          onClick={() => setTheme("blue")}
+          label="أزرق"
+          swatch="bg-[#2f4f9e]"
+        />
+        <ThemeButton
+          active={theme === "amber"}
+          onClick={() => setTheme("amber")}
+          label="عنبري"
+          swatch="bg-[#a8541f]"
+        />
       </div>
     </section>
   );

@@ -7,7 +7,8 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
  */
 const SystemTheme = registerPlugin<{ get(): Promise<{ mode: "light" | "dark" }> }>("SystemTheme");
 
-export type MasroofiTheme = "teal" | "pink";
+export type MasroofiTheme = "teal" | "pink" | "blue" | "amber";
+const THEME_CLASSES = ["theme-pink", "theme-blue", "theme-amber"] as const;
 export type ColorMode = "system" | "light" | "dark";
 export type ResolvedMode = "light" | "dark";
 
@@ -29,7 +30,7 @@ function readTheme(): MasroofiTheme | null {
   if (typeof window === "undefined") return null;
   try {
     const value = window.localStorage.getItem(STORAGE_KEY);
-    return value === "pink" || value === "teal" ? value : null;
+    return value === "pink" || value === "teal" || value === "blue" || value === "amber" ? value : null;
   } catch {
     return null;
   }
@@ -94,7 +95,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.classList.toggle("theme-pink", theme === "pink");
+    for (const name of THEME_CLASSES) root.classList.toggle(name, name === `theme-${theme}`);
     root.classList.toggle("theme-dark", resolvedMode === "dark");
     root.style.colorScheme = resolvedMode;
     try {

@@ -111,8 +111,8 @@
   --color-surface-2: #fff7fa;
   --color-fg: #452f38;
   --color-muted: #806875;
-  --color-subtle: #ad929e;
-  --color-primary: #d4779a;
+  --color-subtle: #9d8492;
+  --color-primary: #b84f79;
   --color-primary-fg: #fffafd;
   --color-primary-soft: #f8dfe9;
   --color-hero: #a65376;
@@ -124,9 +124,9 @@
   --color-danger-soft: #fbe5e9;
   --color-warn: #a66c25;
   --color-warn-soft: #fbefd9;
-  --color-ok: #c6668b;
+  --color-ok: #b84f79;
   --color-ok-soft: #f8dfe9;
-  --color-ring: #d4779a;
+  --color-ring: #b84f79;
 }
 
 .theme-pink .hero-panel {
@@ -135,6 +135,70 @@
     linear-gradient(165deg, rgb(255 255 255 / 0.05), transparent 46%);
 }
 
+
+/* Extra accent: cool indigo, distinct from the teal and the pink. */
+.theme-blue {
+  --color-bg: #eef1f7;
+  --color-bg-warm: #e3e8f2;
+  --color-surface: #fbfcff;
+  --color-surface-2: #f1f4fb;
+  --color-fg: #1a2338;
+  --color-muted: #55607a;
+  --color-subtle: #7f89a3;
+  --color-primary: #2f4f9e;
+  --color-primary-fg: #f6f8ff;
+  --color-primary-soft: #dde5f7;
+  --color-hero: #16305e;
+  --color-hero-fg: #f2f6ff;
+  --color-hero-muted: #b3c3e0;
+  --color-border: #d6dcea;
+  --color-border-strong: #c0c9dd;
+  --color-danger: #9b2c2c;
+  --color-danger-soft: #f8e4e0;
+  --color-warn: #8a5a12;
+  --color-warn-soft: #f6ead4;
+  --color-ok: #2f4f9e;
+  --color-ok-soft: #dde5f7;
+  --color-ring: #2f4f9e;
+}
+
+.theme-blue .hero-panel {
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgb(255 255 255 / 0.1), transparent 52%),
+    linear-gradient(165deg, rgb(255 255 255 / 0.05), transparent 46%);
+}
+
+/* Extra accent: warm amber, reads like paper and ink next to the cool ones. */
+.theme-amber {
+  --color-bg: #f7f0e7;
+  --color-bg-warm: #efe3d4;
+  --color-surface: #fffbf5;
+  --color-surface-2: #f8f0e5;
+  --color-fg: #2b2018;
+  --color-muted: #6b5a49;
+  --color-subtle: #97836d;
+  --color-primary: #a8541f;
+  --color-primary-fg: #fff8f2;
+  --color-primary-soft: #f7e2d2;
+  --color-hero: #5d2c11;
+  --color-hero-fg: #fdf3ea;
+  --color-hero-muted: #e0bda4;
+  --color-border: #e6d7c6;
+  --color-border-strong: #d3c0aa;
+  --color-danger: #9b2c2c;
+  --color-danger-soft: #f8e4e0;
+  --color-warn: #8a5a12;
+  --color-warn-soft: #f6ead4;
+  --color-ok: #a8541f;
+  --color-ok-soft: #f7e2d2;
+  --color-ring: #a8541f;
+}
+
+.theme-amber .hero-panel {
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgb(255 255 255 / 0.1), transparent 52%),
+    linear-gradient(165deg, rgb(255 255 255 / 0.05), transparent 46%);
+}
 
 /* Dark mode follows the phone until the user picks a mode. */
 .theme-dark {
@@ -194,6 +258,57 @@
   --color-ok: #e28aa8;
   --color-ok-soft: #3a2029;
   --color-ring: #e28aa8;
+}
+
+
+.theme-dark.theme-blue {
+  --color-bg: #0e1220;
+  --color-bg-warm: #141a2b;
+  --color-surface: #171d2e;
+  --color-surface-2: #1f2637;
+  --color-fg: #e9edf7;
+  --color-muted: #a9b3c9;
+  --color-subtle: #818ca3;
+  --color-primary: #7f9df0;
+  --color-primary-fg: #0b1020;
+  --color-primary-soft: #1e2942;
+  --color-hero: #1b3560;
+  --color-hero-fg: #eef3ff;
+  --color-hero-muted: #a8bde0;
+  --color-border: #263047;
+  --color-border-strong: #364259;
+  --color-danger: #f08a80;
+  --color-danger-soft: #3a1f1c;
+  --color-warn: #e0a95f;
+  --color-warn-soft: #362a17;
+  --color-ok: #7f9df0;
+  --color-ok-soft: #1e2942;
+  --color-ring: #7f9df0;
+}
+
+.theme-dark.theme-amber {
+  --color-bg: #17110c;
+  --color-bg-warm: #1f1710;
+  --color-surface: #221a12;
+  --color-surface-2: #2b2117;
+  --color-fg: #f4ece1;
+  --color-muted: #c3b19c;
+  --color-subtle: #9a8873;
+  --color-primary: #e89b5a;
+  --color-primary-fg: #2a1508;
+  --color-primary-soft: #3a2617;
+  --color-hero: #6b3414;
+  --color-hero-fg: #fdf3ea;
+  --color-hero-muted: #dcb69c;
+  --color-border: #372a1e;
+  --color-border-strong: #4a3a29;
+  --color-danger: #f08a80;
+  --color-danger-soft: #3a1f1c;
+  --color-warn: #e0a95f;
+  --color-warn-soft: #362a17;
+  --color-ok: #e89b5a;
+  --color-ok-soft: #3a2617;
+  --color-ring: #e89b5a;
 }
 
 .masareef-splash-icon { position: relative; width: min(66vw, 260px); aspect-ratio: 1; overflow: hidden; border-radius: 25%; }
