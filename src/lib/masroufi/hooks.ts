@@ -25,10 +25,12 @@ import {
   setActiveMember,
   toggleHomeRequest,
   deleteHomeRequest,
+  dismissDeletions,
   updateExpense,
   updateHousehold,
   upsertCategory,
 } from "./queries";
+import type { DeletionKind } from "./queries";
 
 function fail(error: unknown, fallback: string) {
   if (isUnauthorized(error)) {
@@ -53,7 +55,12 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
 
 export function useMasroufiMutations() {
   const qc = useQueryClient();
-  const invalidate = () => qc.invalidateQueries({ queryKey: ["snapshot"] });
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["snapshot"] });
+    // The undo list is its own query. Without this it only refreshed on window
+    // focus, which a phone app never fires, so a fresh deletion looked missing.
+    void qc.invalidateQueries({ queryKey: ["deletions"] });
+  };
 
   const add = useMutation({
     mutationFn: (data: {
@@ -244,6 +251,15 @@ export function useMasroufiMutations() {
     onError: (e) => fail(e, "تعذر الاسترجاع. جرّب تاني."),
   });
 
+  const dismiss = useMutation({
+    mutationFn: (items: { kind: DeletionKind; id: string }[]) => dismissDeletions({ data: { items } }),
+    onSuccess: (_data, items) => {
+      toast.success(items.length === 1 ? "اتشال من قائمة التراجع" : `اتشال ${items.length} عناصر من قائمة التراجع`);
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر الحذف من قائمة التراجع"),
+  });
+
   const redelete = useMutation({
     mutationFn: (items: { kind: "expense" | "category" | "group" | "request"; id: string }[]) =>
       redeleteDeletion({ data: { items } }),
@@ -285,6 +301,7 @@ export function useMasroufiMutations() {
     joinResolve,
     restore,
     redelete,
+    dismiss,
     invalidate,
   };
 }

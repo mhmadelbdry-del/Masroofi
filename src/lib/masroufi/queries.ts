@@ -1229,6 +1229,8 @@ export const listDeletions = createServerFn({ method: "POST" })
         from expenses e
         join categories c on c.id = e.category_id
         where e.household_id = ${hid} and e.deleted_at is not null
+          and not exists (select 1 from undo_dismissals d
+            where d.household_id = ${hid} and d.kind = 'expense' and d.item_id = e.id)
         order by e.deleted_at desc
         limit 40
       `,
@@ -1239,6 +1241,8 @@ export const listDeletions = createServerFn({ method: "POST" })
         join category_groups g on g.id = c.group_id
         where c.household_id = ${hid} and c.archived = true and c.archived_at is not null
           and coalesce(c.archived_by, 'user') = 'user'
+          and not exists (select 1 from undo_dismissals d
+            where d.household_id = ${hid} and d.kind = 'category' and d.item_id = c.id)
         order by c.archived_at desc
         limit 40
       `,
@@ -1247,6 +1251,8 @@ export const listDeletions = createServerFn({ method: "POST" })
         from category_groups
         where household_id = ${hid} and archived = true and archived_at is not null
           and coalesce(archived_by, 'user') = 'user'
+          and not exists (select 1 from undo_dismissals d
+            where d.household_id = ${hid} and d.kind = 'group' and d.item_id = category_groups.id)
         order by archived_at desc
         limit 40
       `,
@@ -1254,6 +1260,8 @@ export const listDeletions = createServerFn({ method: "POST" })
         select id, title, quantity, deleted_at
         from home_requests
         where household_id = ${hid} and deleted_at is not null
+          and not exists (select 1 from undo_dismissals d
+            where d.household_id = ${hid} and d.kind = 'request' and d.item_id = home_requests.id)
         order by deleted_at desc
         limit 40
       `,
@@ -1288,7 +1296,7 @@ export const listDeletions = createServerFn({ method: "POST" })
         kind: "request" as const,
         id: row.id,
         title: row.title,
-        detail: `طلب منزلي · ${row.quantity}`,
+        detail: `الكمية ${row.quantity}`,
         amount: null,
         deletedAt: asIso(row.deleted_at),
       })),
@@ -1350,6 +1358,29 @@ export const restoreDeletion = createServerFn({ method: "POST" })
     }
 
     return { restored };
+  });
+
+// Take an entry off the undo list for good. The soft-deleted row stays where it
+// is, so nothing is destroyed and an accidental delete can still be recovered
+// from the database; it just stops being offered back.
+export const dismissDeletions = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => restoreDeletionInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+    let cleared = 0;
+    for (const item of data.items) {
+      const rows = await sql<{ item_id: string }>`
+        insert into undo_dismissals (household_id, kind, item_id)
+        values (${mine.household_id}, ${item.kind}, ${item.id})
+        on conflict (household_id, kind, item_id) do nothing
+        returning item_id
+      `;
+      cleared += rows.length;
+    }
+    return { cleared };
   });
 
 export type CategoryDetail = {

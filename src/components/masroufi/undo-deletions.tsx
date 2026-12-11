@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { ChevronDown, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/masroufi/format";
 import { useDeletions, useMasroufiMutations } from "@/lib/masroufi/hooks";
@@ -60,6 +60,18 @@ export function UndoDeletions() {
     }
   }
 
+  // Clearing an entry only takes it off this list; it never restores anything.
+  async function clear(entries: PickedItem[], question: string) {
+    if (entries.length === 0) return;
+    if (!window.confirm(question)) return;
+    try {
+      await mut.dismiss.mutateAsync(entries);
+      setPicked((prev) => prev.filter((key) => !entries.some((entry) => itemKey(entry) === key)));
+    } catch {
+      // the mutation already reported the failure
+    }
+  }
+
   return (
     <section className="paper-card rounded-lg p-4">
       <div className="flex items-center justify-between gap-2">
@@ -93,7 +105,7 @@ export function UndoDeletions() {
             onClick={() => void redo()}
             className="grid size-9 place-items-center rounded-full border border-border text-muted disabled:opacity-40"
           >
-            <Redo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
+            <Redo2 aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
@@ -106,9 +118,7 @@ export function UndoDeletions() {
             }}
             className="grid size-9 place-items-center rounded-full border border-border text-primary disabled:opacity-40"
           >
-            {/* Mirrored for Arabic: undo points the way the eye reads, to the right.
-                A plain transform, not the CSS scale property, so old WebViews flip it too. */}
-            <Undo2 aria-hidden="true" className="size-4" style={{ transform: "scaleX(-1)" }} />
+            <Undo2 aria-hidden="true" className="size-4" />
           </button>
         </span>
       </div>
@@ -123,10 +133,10 @@ export function UndoDeletions() {
                 const key = itemKey(item);
                 const isPicked = picked.includes(key);
                 return (
-                  <li key={key}>
+                  <li key={key} className="flex items-center gap-2">
                     <label
                       className={cn(
-                        "flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-3 py-2",
+                        "flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md border px-3 py-2",
                         isPicked ? "border-primary bg-primary-soft/40" : "border-border",
                       )}
                     >
@@ -150,6 +160,21 @@ export function UndoDeletions() {
                         </span>
                       ) : null}
                     </label>
+                    <button
+                      type="button"
+                      aria-label={`مسح ${item.title} من قائمة التراجع`}
+                      title="مسح من القائمة"
+                      disabled={mut.dismiss.isPending}
+                      onClick={() =>
+                        void clear(
+                          [{ kind: item.kind, id: item.id }],
+                          `نمسح «${item.title}» من قائمة التراجع؟ مش هيتشال من حسابك، بس مش هيظهر في القائمة تاني.`,
+                        )
+                      }
+                      className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </button>
                   </li>
                 );
               })}
@@ -175,6 +200,22 @@ export function UndoDeletions() {
               >
                 {allPicked ? "إلغاء التحديد" : "تحديد الكل"}
               </Button>
+            </div>
+            <div className="mt-2 flex items-center justify-end">
+              <button
+                type="button"
+                disabled={mut.dismiss.isPending}
+                onClick={() =>
+                  void clear(
+                    items.map((item) => ({ kind: item.kind, id: item.id })),
+                    `نمسح كل ${items.length} عنصر من قائمة التراجع؟ القائمة هتفضى، والعناصر مش هتترجع تلقائيًا.`,
+                  )
+                }
+                className="flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-danger hover:bg-danger/10 disabled:opacity-40"
+              >
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                مسح الكل من القائمة
+              </button>
             </div>
           </>
         )
