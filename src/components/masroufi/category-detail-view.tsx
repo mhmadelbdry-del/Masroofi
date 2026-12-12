@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { useCategoryDetail } from "@/lib/masroufi/hooks";
-import { MoveExpenseToCategory } from "./move-expense";
+import { MoveExpenseButton, MoveExpensePanel } from "./move-expense";
 import { useMonth } from "@/lib/masroufi/month-store";
 import { cn } from "@/lib/utils";
 
@@ -92,32 +93,52 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
           </p>
         ) : (
           <ul className="space-y-2">
-            {expenses.map((expense) => {
-              const when = formatExpenseWhen(expense.occurredAt);
-              return (
-                <li key={expense.id} className="paper-card rounded-lg p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-fg">{expense.description}</p>
-                      <p className="mt-1 text-xs text-subtle">
-                        {when.date} ({when.time})
-                      </p>
-                    </div>
-                    <span className="num shrink-0 text-base font-semibold text-fg">
-                      {formatMoney(expense.amount, { fixed: true })}
-                    </span>
-                  </div>
-                  <MoveExpenseToCategory
-                    className="mt-2"
-                    expense={{ ...expense, categoryId: category.id }}
-                  />
-                </li>
-              );
-            })}
+            {expenses.map((expense) => (
+              <CategoryExpenseRow key={expense.id} expense={expense} categoryId={category.id} />
+            ))}
           </ul>
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * One expense on the category page: name and date on the right, the amount with
+ * «نقل إلى فئة» under it on the left, the button sitting on the date line.
+ */
+function CategoryExpenseRow({
+  expense,
+  categoryId,
+}: {
+  expense: { id: string; description: string; amount: number; occurredAt: string };
+  categoryId: string;
+}) {
+  const [moveOpen, setMoveOpen] = useState(false);
+  const when = formatExpenseWhen(expense.occurredAt);
+  return (
+    <li className="paper-card rounded-lg p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+        <p className="min-w-0 truncate font-medium text-fg">{expense.description}</p>
+        <span className="num justify-self-end text-base font-semibold text-fg">
+          {formatMoney(expense.amount, { fixed: true })}
+        </span>
+        <p className="text-xs text-subtle">
+          {when.date} ({when.time})
+        </p>
+        <MoveExpenseButton
+          open={moveOpen}
+          onToggle={() => setMoveOpen((current) => !current)}
+          className="justify-self-end"
+        />
+      </div>
+      {moveOpen ? (
+        <MoveExpensePanel
+          expense={{ ...expense, categoryId }}
+          onClose={() => setMoveOpen(false)}
+        />
+      ) : null}
+    </li>
   );
 }
 

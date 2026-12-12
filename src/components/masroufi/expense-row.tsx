@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Pencil, Trash2 } from "lucide-react";
-import { CategoryMoveList, useCurrentCategoryName } from "./move-expense";
+import { CategoryMoveList, MoveExpenseButton, MoveExpensePanel, useCurrentCategoryName } from "./move-expense";
 import { formatExpenseWhen, formatMoney } from "@/lib/masroufi/format";
 import type { Expense } from "@/lib/masroufi/types";
 
@@ -26,6 +26,7 @@ export function ExpenseRow({
   const edited = expense.updatedByMemberId !== expense.createdByMemberId;
   const [menuOpen, setMenuOpen] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const currentCategoryName = useCurrentCategoryName(expense.categoryId);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClick = useRef(false);
@@ -53,32 +54,43 @@ export function ExpenseRow({
 
   return (
     <div className="relative">
-      <button
-        type="button"
-        onClick={handleClick}
-        onPointerDown={startLongPress}
-        onPointerUp={clearLongPress}
-        onPointerLeave={clearLongPress}
-        onPointerCancel={clearLongPress}
-        onContextMenu={(event) => event.preventDefault()}
-        className="paper-card flex w-full items-start justify-between gap-3 rounded-lg p-4 text-right transition-[transform] duration-150 active:scale-[0.99]"
-        aria-label={`${expense.description}. اضغط مطولاً لعرض الإجراءات`}
-      >
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-fg">{expense.description}</p>
-          <p className="mt-1 text-xs text-subtle">
+      <div className="paper-card relative rounded-lg p-4 transition-[transform] duration-150 active:scale-[0.99]">
+        <button
+          type="button"
+          onClick={handleClick}
+          onPointerDown={startLongPress}
+          onPointerUp={clearLongPress}
+          onPointerLeave={clearLongPress}
+          onPointerCancel={clearLongPress}
+          onContextMenu={(event) => event.preventDefault()}
+          className="absolute inset-0 rounded-lg"
+          aria-label={`${expense.description}. اضغط مطولاً لعرض الإجراءات`}
+        />
+        <div className="pointer-events-none relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+          <p className="min-w-0 truncate font-medium text-fg">{expense.description}</p>
+          <span className="num justify-self-end text-base font-semibold text-fg">
+            {formatMoney(expense.amount, { fixed: true })}
+          </span>
+          <p className="text-xs text-subtle">
             {expense.categoryName} · {expense.categoryGroupName} · {when.date} ({when.time})
           </p>
-          <p className="mt-1 text-xs text-muted">
+          <MoveExpenseButton
+            open={moveOpen}
+            onToggle={() => {
+              setMenuOpen(false);
+              setMoveOpen((current) => !current);
+            }}
+            className="pointer-events-auto justify-self-end"
+          />
+          <p className="col-span-2 mt-1 text-xs text-muted">
             سجّله {expense.createdByName}
             {edited ? ` · آخر تعديل: ${expense.updatedByName}` : ""}
           </p>
         </div>
-        <span className="num shrink-0 text-base font-semibold text-fg">{formatMoney(expense.amount, { fixed: true })}</span>
-      </button>
+        {moveOpen ? <MoveExpensePanel expense={expense} onClose={() => setMoveOpen(false)} /> : null}
 
-      {menuOpen ? (
-        <div className="mt-2 rounded-lg border border-border bg-surface p-2 shadow-sm" role="menu" aria-label="إجراءات المصروف">
+        {menuOpen ? (
+        <div className="relative z-10 mt-2 rounded-lg border border-border bg-surface p-2 shadow-sm" role="menu" aria-label="إجراءات المصروف">
           {moving ? (
             <>
               <div className="flex items-center justify-between gap-2 px-1 pb-1">
@@ -166,6 +178,7 @@ export function ExpenseRow({
           )}
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

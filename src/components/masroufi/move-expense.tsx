@@ -12,6 +12,12 @@ export type MovableExpense = {
   categoryId: string;
 };
 
+/** The name of the category the expense sits in now, for the picker's header line. */
+export function useCurrentCategoryName(categoryId: string) {
+  const { data } = useSnapshot();
+  return data?.categories.find((category) => category.id === categoryId)?.name ?? "";
+}
+
 /**
  * Every category an expense can move to, under its main category. The category it
  * is already in stays visible but cannot be picked.
@@ -70,68 +76,83 @@ export function CategoryMoveList({
   );
 }
 
-/**
- * «نقل إلى فئة» on one expense row: the list opens inside the page, right under the
- * row, so a move never costs him a full screen.
- */
-/** The name of the category the expense sits in now, for the picker's header line. */
-export function useCurrentCategoryName(categoryId: string) {
-  const { data } = useSnapshot();
-  return data?.categories.find((category) => category.id === categoryId)?.name ?? "";
+/** The small trigger that sits under the amount, on the row's date line. */
+export function MoveExpenseButton({
+  open,
+  onToggle,
+  className,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className={cn(
+        "relative z-10 flex min-h-8 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium text-fg",
+        className,
+      )}
+    >
+      <ArrowLeftRight aria-hidden="true" className="size-3.5" />
+      نقل إلى فئة
+    </button>
+  );
 }
 
-export function MoveExpenseToCategory({
+/** The list itself, opened in place under the row: no full screen, one tap to move. */
+export function MoveExpensePanel({
   expense,
+  onClose,
   className,
-  onMoved,
 }: {
   expense: MovableExpense;
+  onClose: () => void;
   className?: string;
-  onMoved?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const mut = useMasroufiMutations();
   const currentName = useCurrentCategoryName(expense.categoryId);
   return (
+    <div className={cn("relative z-10 mt-2 rounded-lg border border-border bg-surface p-2", className)}>
+      <div className="flex items-center justify-between gap-2 px-1 pb-1">
+        <span className="min-w-0 truncate text-xs text-muted">
+          انقل «{expense.description}»{currentName ? ` من «${currentName}»` : ""} إلى
+        </span>
+        <button type="button" onClick={onClose} className="shrink-0 text-xs text-subtle">
+          إلغاء
+        </button>
+      </div>
+      <CategoryMoveList
+        expense={expense}
+        onPicked={(categoryId) => {
+          onClose();
+          mut.moveToCategory.mutate({
+            id: expense.id,
+            description: expense.description,
+            amount: expense.amount,
+            categoryId,
+          });
+        }}
+      />
+    </div>
+  );
+}
+
+/** Button plus panel for a row that has nothing else to lay out around them. */
+export function MoveExpenseToCategory({
+  expense,
+  className,
+}: {
+  expense: MovableExpense;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
     <div className={className}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className="flex min-h-9 items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-fg"
-      >
-        <ArrowLeftRight aria-hidden="true" className="size-3.5" />
-        نقل إلى فئة
-      </button>
-      {open ? (
-        <div className="mt-2 rounded-lg border border-border bg-surface p-2">
-          <div className="flex items-center justify-between gap-2 px-1 pb-1">
-            <span className="min-w-0 truncate text-xs text-muted">
-              انقل «{expense.description}»{currentName ? ` من «${currentName}»` : ""} إلى
-            </span>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="shrink-0 text-xs text-subtle"
-            >
-              إلغاء
-            </button>
-          </div>
-          <CategoryMoveList
-            expense={expense}
-            onPicked={(categoryId) => {
-              setOpen(false);
-              mut.moveToCategory.mutate({
-                id: expense.id,
-                description: expense.description,
-                amount: expense.amount,
-                categoryId,
-              });
-              onMoved?.();
-            }}
-          />
-        </div>
-      ) : null}
+      <MoveExpenseButton open={open} onToggle={() => setOpen((current) => !current)} />
+      {open ? <MoveExpensePanel expense={expense} onClose={() => setOpen(false)} /> : null}
     </div>
   );
 }
