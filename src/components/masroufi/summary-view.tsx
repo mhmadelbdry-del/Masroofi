@@ -117,7 +117,7 @@ export function SummaryView() {
           data.expenses.length === 0 ? (
             <p className="border-t border-border/70 p-6 text-center text-sm text-muted">لا مصروفات في هذا الشهر بعد.</p>
           ) : (
-            <div className="overflow-x-auto border-t border-border/70">
+            <div className="overflow-x-auto border-t border-border/70" style={{ touchAction: "pan-x" }}>
               <table className="w-full min-w-[620px] text-right text-xs">
                 <thead className="bg-bg-warm text-muted">
                   <tr>

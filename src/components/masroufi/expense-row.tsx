@@ -69,6 +69,9 @@ export function ExpenseRow({
         <div className="pointer-events-none relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
           <p className="min-w-0 truncate font-medium text-fg">{expense.description}</p>
           <span className="flex items-center gap-1 justify-self-end">
+            <span className="num text-base font-semibold text-fg">
+              {formatMoney(expense.amount, { fixed: true })}
+            </span>
             <button
               type="button"
               aria-label={`تعديل ${expense.description}`}
@@ -81,9 +84,6 @@ export function ExpenseRow({
             >
               <Pencil aria-hidden="true" className="size-4" />
             </button>
-            <span className="num text-base font-semibold text-fg">
-              {formatMoney(expense.amount, { fixed: true })}
-            </span>
           </span>
           <p className="text-xs text-subtle">
             {expense.categoryName} · {expense.categoryGroupName} · {when.date} ({when.time})

@@ -1,10 +1,11 @@
-import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
+import { installTabSwipe } from "@/lib/masroufi/tab-swipe";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
@@ -24,6 +25,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data } = useSnapshot();
   const me = data?.me;
   useEffect(() => installAndroidBackHandler(), []);
+
+  // Swiping sideways moves between the four tabs, the way they sit on screen.
+  const navigate = useNavigate();
+  const pageRef = useRef<HTMLElement>(null);
+  const tabIndex = TABS.findIndex((tab) => tab.to === pathname);
+  const tabIndexRef = useRef(tabIndex);
+  tabIndexRef.current = tabIndex;
+  useEffect(() => {
+    const element = pageRef.current;
+    if (!element) return;
+    return installTabSwipe({
+      element,
+      index: () => tabIndexRef.current,
+      count: TABS.length,
+      go: (next) => navigate({ to: TABS[next].to }),
+    });
+  }, [navigate]);
   const { setTheme, resolvedMode, toggleColorMode, theme } = useTheme();
 
   // Keep the phone's own bars in the colour of the surface that touches them.
@@ -88,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="flex-1 px-4 pt-4 pb-32">
+      <main ref={pageRef} className="flex-1 px-4 pt-4 pb-32" style={{ touchAction: "pan-y" }}>
         {me ? <PendingBankSms /> : null}
         {me ? <PendingBankExpense /> : null}
         {children}

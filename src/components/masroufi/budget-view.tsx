@@ -110,7 +110,7 @@ export function BudgetView() {
         </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1" style={{ touchAction: "pan-x" }}>
         {[
           { id: FILTER_ALL, label: "الكل" },
           ...data.groups.map((group) => ({ id: group.id, label: group.name })),
