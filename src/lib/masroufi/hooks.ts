@@ -98,6 +98,8 @@ export function useMasroufiMutations() {
     onSuccess: () => {
       toast.success("تم تعديل المصروف");
       void invalidate();
+      // The category page keeps its own list, so an edit made there has to refresh it too.
+      void qc.invalidateQueries({ queryKey: ["category-detail"] });
     },
     onError: (e) => fail(e, "تعذر التعديل"),
   });

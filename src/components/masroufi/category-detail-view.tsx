@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
-import { useCategoryDetail } from "@/lib/masroufi/hooks";
+import { useCategoryDetail, useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ExpenseForm } from "./expense-form";
 import { MoveExpenseButton, MoveExpensePanel } from "./move-expense";
 import { useMonth } from "@/lib/masroufi/month-store";
 import { cn } from "@/lib/utils";
@@ -115,13 +118,26 @@ function CategoryExpenseRow({
   categoryId: string;
 }) {
   const [moveOpen, setMoveOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const { data } = useSnapshot();
+  const mut = useMasroufiMutations();
   const when = formatExpenseWhen(expense.occurredAt);
   return (
     <li className="paper-card rounded-lg p-4">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
         <p className="min-w-0 truncate font-medium text-fg">{expense.description}</p>
-        <span className="num justify-self-end text-base font-semibold text-fg">
-          {formatMoney(expense.amount, { fixed: true })}
+        <span className="flex items-center gap-1 justify-self-end">
+          <button
+            type="button"
+            aria-label={`تعديل ${expense.description}`}
+            onClick={() => setEditing(true)}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-muted"
+          >
+            <Pencil aria-hidden="true" className="size-4" />
+          </button>
+          <span className="num text-base font-semibold text-fg">
+            {formatMoney(expense.amount, { fixed: true })}
+          </span>
         </span>
         <p className="text-xs text-subtle">
           {when.date} ({when.time})
@@ -138,6 +154,27 @@ function CategoryExpenseRow({
           onClose={() => setMoveOpen(false)}
         />
       ) : null}
+      <Dialog open={editing} onOpenChange={(open) => !open && setEditing(false)}>
+        <DialogContent title="تعديل المصروف">
+          {data?.me ? (
+            <ExpenseForm
+              categories={data.categories}
+              me={data.me}
+              initial={{
+                description: expense.description,
+                amount: expense.amount,
+                categoryId,
+              }}
+              pending={mut.update.isPending}
+              submitLabel="حفظ التعديل"
+              onSubmit={(payload) => {
+                mut.update.mutate({ id: expense.id, ...payload });
+                setEditing(false);
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }
