@@ -13,6 +13,8 @@
  */
 
 const COMMIT_RATIO = 0.22;
+/** How long the strip takes to finish the move after he lets go. */
+const COMMIT_MS = 220;
 const FLICK_PX = 26;
 const FLICK_SPEED = 0.3;
 const INTENT_PX = 4;
@@ -73,13 +75,18 @@ export function installTabPager({
   let lastT = 0;
   let live = false;
   let horizontal = false;
+  let committing = false;
+  let commitTimer = 0;
 
   const width = () => element.clientWidth || window.innerWidth;
+  // translate3d keeps the strip on the compositor: the pages are rasterised once
+  // and the phone only moves them, it does not repaint them every frame.
   const place = (offset: number) => {
-    track.style.transform = `translateX(${offset.toFixed(1)}px)`;
+    track.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
   };
 
   const onStart = (event: TouchEvent) => {
+    if (committing) return;
     if (event.touches.length !== 1) {
       live = false;
       return;
@@ -142,11 +149,28 @@ export function installTabPager({
     const dir = dx > 0 ? 1 : -1;
     const target = from + dir;
     if ((far || flicked) && target >= 0 && target < count) {
-      setStripFrom(from * w + dx);
-      go(target);
+      commit(target);
       return;
     }
     settle();
+  };
+
+  /**
+   * Finish the move on the strip that is already on screen, and only change the
+   * route once it has come to rest: the new route rebuilds the whole shell, and
+   * doing that in the middle of the movement is what makes it stutter.
+   */
+  const commit = (target: number) => {
+    const to = target * width();
+    committing = true;
+    track.style.transition = `transform ${COMMIT_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
+    place(to);
+    commitTimer = window.setTimeout(() => {
+      committing = false;
+      // The next shell paints the strip already at rest, so nothing jumps.
+      setStripFrom(to);
+      go(target);
+    }, COMMIT_MS + 16);
   };
 
   /** Back to the page he started on, with a short ease-out. */
@@ -160,6 +184,8 @@ export function installTabPager({
   document.addEventListener("touchend", onEnd, true);
   document.addEventListener("touchcancel", onEnd, true);
   return () => {
+    window.clearTimeout(commitTimer);
+    committing = false;
     document.removeEventListener("touchstart", onStart, true);
     document.removeEventListener("touchmove", onMove, true);
     document.removeEventListener("touchend", onEnd, true);
@@ -171,5 +197,5 @@ export function installTabPager({
 export function placeStrip(track: HTMLElement | null, width: number, index: number, animate: boolean) {
   if (!track) return;
   track.style.transition = animate ? "transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1)" : "none";
-  track.style.transform = `translateX(${(index * width).toFixed(1)}px)`;
+  track.style.transform = `translate3d(${(index * width).toFixed(1)}px, 0, 0)`;
 }

@@ -1,5 +1,5 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { memo, useEffect, useRef, useState } from "react";
 import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
@@ -24,8 +24,12 @@ const TABS = [
   { to: "/home-requests", label: "طلبات المنزل", icon: ClipboardList },
 ] as const;
 
-/** The four tabs, mounted together, in the order of the bottom bar. */
-const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView];
+/**
+ * The four tabs, mounted together, in the order of the bottom bar. They are built
+ * once when the app opens and never rebuilt again: changing tab only moves the
+ * strip, and a page whose own data has not changed is not rendered again.
+ */
+const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView].map((Page) => memo(Page));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -34,15 +38,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => installAndroidBackHandler(), []);
 
   // The four tabs sit side by side in one strip that follows his finger.
-  const navigate = useNavigate();
   const pageRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const tabIndex = TABS.findIndex((tab) => tab.to === pathname);
-  const [startFrom] = useState(() => takeStripFrom());
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  // Which tab is showing. It follows the route when the router moves (a link
+  // inside a page, the back button, opening the app on a tab), and changes on its
+  // own when he swipes or taps the bar: rebuilding the whole shell for a tab change
+  // is what made the swipe stutter, and the four pages are already on screen.
+  const routeTab = TABS.findIndex((tab) => tab.to === pathname);
+  const [tabIndex, setTabIndex] = useState(routeTab);
   const tabIndexRef = useRef(tabIndex);
   tabIndexRef.current = tabIndex;
+  const lastPath = useRef(pathname);
+
+  const goTab = (next: number) => {
+    if (next < 0 || next >= TABS.length || next === tabIndexRef.current) return;
+    tabIndexRef.current = next;
+    setTabIndex(next);
+    try {
+      // The address stays honest, without asking the router to render the page again.
+      window.history.pushState(window.history.state, "", TABS[next].to);
+    } catch {
+      /* the address is cosmetic; the tab has already changed */
+    }
+  };
+
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    if (routeTab < 0) return;
+    tabIndexRef.current = routeTab;
+    setTabIndex(routeTab);
+  }, [pathname, routeTab]);
+
+  const [startFrom] = useState(() => takeStripFrom());
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const element = stripRef.current;
@@ -53,9 +83,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       track,
       index: () => tabIndexRef.current,
       count: TABS.length,
-      go: (next) => navigate({ to: TABS[next].to }),
+      go: (next) => goTab(next),
     });
-  }, [navigate]);
+    // goTab is recreated each render but reads the live tab from a ref, so the
+    // pager is installed once and never re-attached mid-gesture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A swipe hands over the strip where his finger left it, and it finishes the move
   // from there. A tap on the bar is a straight switch, the way the tabs behave in
@@ -64,12 +97,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const track = trackRef.current;
     if (tabIndex < 0 || !track) return;
     const width = stripRef.current?.clientWidth ?? window.innerWidth;
-    if (startFrom === null) {
+    // Where his finger let go of the strip, read once per tab change.
+    const from = takeStripFrom() ?? startFrom;
+    // The strip comes back already at rest where the move ended, so it is placed
+    // in position with no work and no jump.
+    if (from === null || Math.abs(from - tabIndex * width) < 1) {
       placeStrip(track, width, tabIndex, false);
       return;
     }
     track.style.transition = "none";
-    track.style.transform = `translateX(${startFrom.toFixed(1)}px)`;
+    track.style.transform = `translate3d(${from.toFixed(1)}px, 0, 0)`;
     let second = 0;
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => placeStrip(track, width, tabIndex, true));
@@ -180,7 +217,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div
               ref={trackRef}
               className="flex items-start"
-              style={startFrom === null ? undefined : { transform: `translateX(${startFrom.toFixed(1)}px)`, transition: "none" }}
+              style={{
+                willChange: "transform",
+                ...(startFrom === null
+                  ? null
+                  : { transform: `translate3d(${startFrom.toFixed(1)}px, 0, 0)`, transition: "none" }),
+              }}
             >
               {PAGES.map((Page, i) => (
                 <div
@@ -191,6 +233,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   data-page-layer={TABS[i].to}
                   className="w-full shrink-0 px-4"
                   aria-hidden={i !== tabIndex}
+                  style={{ contain: "layout paint" }}
                 >
                   <Page />
                 </div>
@@ -206,14 +249,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div
           className="nav-float pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl px-2 py-2"
         >
-          {TABS.map((tab) => {
-            const active = pathname === tab.to;
+          {TABS.map((tab, i) => {
+            const active = tabIndex === i;
             const Icon = tab.icon;
             return (
               <Link
                 key={tab.to}
                 to={tab.to}
                 data-tab={tab.to}
+                onClick={(event) => {
+                  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  goTab(i);
+                }}
                 preload="viewport"
                 className={cn(
                   "flex min-h-11 min-w-20 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-xs font-medium transition-colors duration-150",
