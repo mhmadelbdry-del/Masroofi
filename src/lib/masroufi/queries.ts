@@ -1223,7 +1223,9 @@ export const listDeletions = createServerFn({ method: "POST" })
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
     const hid = mine.household_id;
 
-    const [expenseRows, categoryRows, groupRows, requestRows] = await Promise.all([
+    // A deleted home request is not offered back here: he does not want it in the
+    // undo list at all. The row stays soft-deleted in the database as before.
+    const [expenseRows, categoryRows, groupRows] = await Promise.all([
       sql<{ id: string; description: string; amount: string | number; category_name: string; deleted_at: unknown }>`
         select e.id, e.description, e.amount, c.name as category_name, e.deleted_at
         from expenses e
@@ -1256,15 +1258,6 @@ export const listDeletions = createServerFn({ method: "POST" })
         order by archived_at desc
         limit 40
       `,
-      sql<{ id: string; title: string; quantity: string; deleted_at: unknown }>`
-        select id, title, quantity, deleted_at
-        from home_requests
-        where household_id = ${hid} and deleted_at is not null
-          and not exists (select 1 from undo_dismissals d
-            where d.household_id = ${hid} and d.kind = 'request' and d.item_id = home_requests.id)
-        order by deleted_at desc
-        limit 40
-      `,
     ]);
 
     const items: DeletionItem[] = [
@@ -1291,14 +1284,6 @@ export const listDeletions = createServerFn({ method: "POST" })
         detail: "",
         amount: null,
         deletedAt: asIso(row.archived_at),
-      })),
-      ...requestRows.map((row) => ({
-        kind: "request" as const,
-        id: row.id,
-        title: row.title,
-        detail: `الكمية ${row.quantity}`,
-        amount: null,
-        deletedAt: asIso(row.deleted_at),
       })),
     ].sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 
