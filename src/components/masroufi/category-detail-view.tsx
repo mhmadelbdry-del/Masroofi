@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { useCategoryDetail } from "@/lib/masroufi/hooks";
+import { MoveExpenseToCategory } from "./move-expense";
 import { useMonth } from "@/lib/masroufi/month-store";
 import { cn } from "@/lib/utils";
 
@@ -94,16 +95,22 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
             {expenses.map((expense) => {
               const when = formatExpenseWhen(expense.occurredAt);
               return (
-                <li key={expense.id} className="paper-card flex items-start justify-between gap-3 rounded-lg p-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-fg">{expense.description}</p>
-                    <p className="mt-1 text-xs text-subtle">
-                      {when.date} ({when.time})
-                    </p>
+                <li key={expense.id} className="paper-card rounded-lg p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-fg">{expense.description}</p>
+                      <p className="mt-1 text-xs text-subtle">
+                        {when.date} ({when.time})
+                      </p>
+                    </div>
+                    <span className="num shrink-0 text-base font-semibold text-fg">
+                      {formatMoney(expense.amount, { fixed: true })}
+                    </span>
                   </div>
-                  <span className="num shrink-0 text-base font-semibold text-fg">
-                    {formatMoney(expense.amount, { fixed: true })}
-                  </span>
+                  <MoveExpenseToCategory
+                    className="mt-2"
+                    expense={{ ...expense, categoryId: category.id }}
+                  />
                 </li>
               );
             })}

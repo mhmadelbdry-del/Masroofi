@@ -31,6 +31,7 @@ import {
   upsertCategory,
 } from "./queries";
 import type { DeletionKind } from "./queries";
+import type { MonthSnapshot } from "./types";
 
 function fail(error: unknown, fallback: string) {
   if (isUnauthorized(error)) {
@@ -55,6 +56,7 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
 
 export function useMasroufiMutations() {
   const qc = useQueryClient();
+  const { year, month } = useMonth();
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["snapshot"] });
     // The undo list is its own query. Without this it only refreshed on window
@@ -98,6 +100,61 @@ export function useMasroufiMutations() {
       void invalidate();
     },
     onError: (e) => fail(e, "تعذر التعديل"),
+  });
+
+  /**
+   * «نقل إلى فئة»: the row changes category immediately, and the two categories'
+   * spend totals move with it. If the server refuses, the previous snapshot comes
+   * back untouched and he sees the error instead of a lie.
+   */
+  const moveToCategory = useMutation({
+    mutationFn: (data: { id: string; description: string; amount: number; categoryId: string }) =>
+      updateExpense({
+        data: { id: data.id, description: data.description, amount: data.amount, categoryId: data.categoryId },
+      }),
+    onMutate: async (data) => {
+      const key = ["snapshot", year, month];
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<MonthSnapshot>(key);
+      const target = previous?.categories.find((category) => category.id === data.categoryId);
+      const source = previous?.expenses.find((expense) => expense.id === data.id);
+      if (previous && target) {
+        qc.setQueryData<MonthSnapshot>(key, {
+          ...previous,
+          expenses: previous.expenses.map((expense) =>
+            expense.id === data.id
+              ? {
+                  ...expense,
+                  categoryId: target.id,
+                  categoryName: target.name,
+                  categoryGroupName: target.groupName,
+                }
+              : expense,
+          ),
+          categories: previous.categories.map((category) => {
+            if (category.id === target.id) return { ...category, spent: category.spent + data.amount };
+            if (source && category.id === source.categoryId)
+              return { ...category, spent: Math.max(0, category.spent - data.amount) };
+            return category;
+          }),
+        });
+      }
+      return { previous, key };
+    },
+    onError: (error, _data, context) => {
+      if (context?.previous) qc.setQueryData(context.key, context.previous);
+      fail(error, "تعذر نقل المصروف");
+    },
+    onSuccess: (_result, data) => {
+      const target = qc
+        .getQueryData<MonthSnapshot>(["snapshot", year, month])
+        ?.categories.find((category) => category.id === data.categoryId);
+      toast.success(target ? `تم نقل المصروف إلى «${target.name}»` : "تم نقل المصروف");
+    },
+    onSettled: () => {
+      void invalidate();
+      void qc.invalidateQueries({ queryKey: ["category-detail"] });
+    },
   });
 
   const remove = useMutation({
@@ -284,6 +341,7 @@ export function useMasroufiMutations() {
     add,
     move,
     update,
+    moveToCategory,
     remove,
     saveCat,
     hideCat,

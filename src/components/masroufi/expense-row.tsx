@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { CategoryMoveList, useCurrentCategoryName } from "./move-expense";
 import { formatExpenseWhen, formatMoney } from "@/lib/masroufi/format";
 import type { Expense } from "@/lib/masroufi/types";
 
@@ -9,6 +10,7 @@ export function ExpenseRow({
   onMovePrevious,
   onMoveNext,
   onDelete,
+  onMoveToCategory,
   busy = false,
 }: {
   expense: Expense;
@@ -16,11 +18,15 @@ export function ExpenseRow({
   onMovePrevious?: () => void;
   onMoveNext?: () => void;
   onDelete?: () => void;
+  /** Sends the expense to another category; the picker lives in this row's menu. */
+  onMoveToCategory?: (categoryId: string) => void;
   busy?: boolean;
 }) {
   const when = formatExpenseWhen(expense.occurredAt);
   const edited = expense.updatedByMemberId !== expense.createdByMemberId;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const currentCategoryName = useCurrentCategoryName(expense.categoryId);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClick = useRef(false);
 
@@ -72,7 +78,28 @@ export function ExpenseRow({
       </button>
 
       {menuOpen ? (
-        <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface p-2 shadow-sm" role="menu" aria-label="إجراءات المصروف">
+        <div className="mt-2 rounded-lg border border-border bg-surface p-2 shadow-sm" role="menu" aria-label="إجراءات المصروف">
+          {moving ? (
+            <>
+              <div className="flex items-center justify-between gap-2 px-1 pb-1">
+                <span className="min-w-0 truncate text-xs text-muted">
+                  انقل «{expense.description}»{currentCategoryName ? ` من «${currentCategoryName}»` : ""} إلى
+                </span>
+                <button type="button" onClick={() => setMoving(false)} className="shrink-0 text-xs text-subtle">
+                  رجوع
+                </button>
+              </div>
+              <CategoryMoveList
+                expense={expense}
+                onPicked={(categoryId) => {
+                  setMoving(false);
+                  setMenuOpen(false);
+                  onMoveToCategory?.(categoryId);
+                }}
+              />
+            </>
+          ) : (
+          <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={busy || !onMoveNext}
@@ -125,6 +152,18 @@ export function ExpenseRow({
             <Trash2 className="size-3.5" />
             حذف
           </button>
+          <button
+            type="button"
+            disabled={busy || !onMoveToCategory}
+            onClick={() => setMoving(true)}
+            className="col-span-2 flex items-center justify-center gap-1 rounded-md border border-border px-2 py-2 text-xs font-medium text-fg disabled:opacity-50"
+            role="menuitem"
+          >
+            <ArrowLeftRight className="size-3.5" />
+            نقل إلى فئة
+          </button>
+          </div>
+          )}
         </div>
       ) : null}
     </div>

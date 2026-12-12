@@ -79,7 +79,15 @@ export function ExpensesView() {
               onDelete={() => {
                 if (window.confirm(`حذف مصروف «${e.description}»؟`)) mut.remove.mutate(e.id);
               }}
-              busy={mut.move.isPending || mut.remove.isPending}
+              onMoveToCategory={(categoryId) =>
+                mut.moveToCategory.mutate({
+                  id: e.id,
+                  description: e.description,
+                  amount: e.amount,
+                  categoryId,
+                })
+              }
+              busy={mut.move.isPending || mut.remove.isPending || mut.moveToCategory.isPending}
             />
           ))
         )}
