@@ -3,6 +3,11 @@
  * tabs actually sit on the screen: in RTL, a swipe to the left lands on the tab
  * to the left, and a swipe to the right on the tab to the right.
  *
+ * The page follows the finger, so the tab that comes in is the one that was
+ * waiting on that side of the screen: dragging left brings in the tab that sits
+ * to the right of this one in the bottom bar, and dragging right brings in the
+ * tab that sits to its left.
+ *
  * Touch events, not pointer events: the WebView on his phone does not deliver a
  * usable pointer stream for a drag, and touch events are what every WebView has
  * supported for a decade. The first sideways move cancels the page's own scroll
@@ -47,7 +52,8 @@ export function installTabSwipe({
   index: () => number;
   /** How many tabs there are. */
   count: number;
-  go: (index: number) => void;
+  /** `enterFrom` is the side the new page should come in from: 1 right, -1 left. */
+  go: (index: number, enterFrom: 1 | -1) => void;
 }) {
   let startX = 0;
   let startY = 0;
@@ -105,7 +111,7 @@ export function installTabSwipe({
       horizontal = true;
     }
     if (event.cancelable) event.preventDefault();
-    const target = index() + (dx < 0 ? 1 : -1);
+    const target = index() + (dx < 0 ? -1 : 1);
     const edge = target < 0 || target >= count;
     element.style.transform = `translateX(${(dx * (edge ? EDGE_RESIST : RESIST)).toFixed(1)}px)`;
   };
@@ -119,7 +125,7 @@ export function installTabSwipe({
     }
     horizontal = false;
     const from = index();
-    const target = from + (dx < 0 ? 1 : -1);
+    const target = from + (dx < 0 ? -1 : 1);
     // A short, quick flick counts too: that is how a thumb actually swipes.
     const speed = lastT > startT ? Math.abs(lastX - startX) / (lastT - startT) : 0;
     const flicked = Math.abs(dx) >= FLICK_PX && speed >= FLICK_SPEED;
@@ -133,15 +139,8 @@ export function installTabSwipe({
     element.style.opacity = "0.35";
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      go(target);
-      element.style.transition = "none";
-      element.style.transform = `translateX(${side * 26}px)`;
-      element.style.opacity = "0.35";
-      window.requestAnimationFrame(() => {
-        element.style.transition = "transform 170ms ease-out, opacity 170ms ease-out";
-        element.style.transform = "";
-        element.style.opacity = "";
-      });
+      // The page that comes in enters from the side it was waiting on.
+      go(target, side > 0 ? 1 : -1);
     }, 150);
   };
 
