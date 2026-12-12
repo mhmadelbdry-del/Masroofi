@@ -23,8 +23,9 @@ const COMMIT_PX = 56;
 const FLICK_PX = 22;
 const FLICK_SPEED = 0.3;
 const INTENT_PX = 10;
-const RESIST = 0.38;
-const EDGE_RESIST = 0.12;
+const RESIST = 0.16;
+const EDGE_RESIST = 0.08;
+const FOLLOW_MAX = 22;
 
 const OPEN_ANYWHERE = '[role="dialog"], [role="menu"], [data-inline-select-open="true"]';
 
@@ -113,7 +114,10 @@ export function installTabSwipe({
     if (event.cancelable) event.preventDefault();
     const target = index() + (dx < 0 ? -1 : 1);
     const edge = target < 0 || target >= count;
-    element.style.transform = `translateX(${(dx * (edge ? EDGE_RESIST : RESIST)).toFixed(1)}px)`;
+    // A hint of movement under the finger; the real travel happens on release,
+    // when both pages can move together.
+    const follow = Math.max(-FOLLOW_MAX, Math.min(FOLLOW_MAX, dx * (edge ? EDGE_RESIST : RESIST)));
+    element.style.transform = `translateX(${follow.toFixed(1)}px)`;
   };
 
   const onEnd = () => {
@@ -134,14 +138,13 @@ export function installTabSwipe({
       return;
     }
     const side = dx < 0 ? 1 : -1;
-    element.style.transition = "transform 150ms ease-out, opacity 150ms ease-out";
-    element.style.transform = `translateX(${-side * 26}px)`;
-    element.style.opacity = "0.35";
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      // The page that comes in enters from the side it was waiting on.
-      go(target, side > 0 ? 1 : -1);
-    }, 150);
+    // Put the page back where it belongs before the strip measures it, so the two
+    // pages start touching instead of overlapping.
+    element.style.transition = "none";
+    element.style.transform = "";
+    // No fade and no gap: the shell slides the two pages across each other, and it
+    // starts from exactly where the finger left the page.
+    go(target, side > 0 ? 1 : -1);
   };
 
   // Captured on the document so nothing inside the page can swallow the gesture.

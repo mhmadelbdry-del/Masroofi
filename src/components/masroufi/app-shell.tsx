@@ -6,7 +6,8 @@ import { useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { installTabSwipe } from "@/lib/masroufi/tab-swipe";
-import { setEnterFrom, takeTabOffset } from "@/lib/masroufi/tab-transition";
+import { setEnterFrom, takeTabSide } from "@/lib/masroufi/tab-transition";
+import { runStripFor, takePageSnapshot } from "@/lib/masroufi/tab-strip";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
@@ -30,48 +31,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // Swiping sideways moves between the four tabs, the way they sit on screen.
   const navigate = useNavigate();
   const pageRef = useRef<HTMLElement>(null);
-  const leaveTimer = useRef(0);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
   const tabIndex = TABS.findIndex((tab) => tab.to === pathname);
   const tabIndexRef = useRef(tabIndex);
   tabIndexRef.current = tabIndex;
   /**
-   * Tapping a tab: the page he is leaving slides out to the side he is heading
-   * away from, then the new one comes in from its own side, the way Telegram does
-   * it. Transform and opacity only, and short.
+   * Keeps a still copy of the page he is on, so it can travel out of the way while
+   * the next one comes in beside it. Called before the route changes.
    */
-  const leaveThenEnter = (to: string, enterFrom: 1 | -1) => {
-    const element = pageRef.current;
-    if (!element) {
-      setEnterFrom(enterFrom * 24);
-      navigate({ to });
-      return;
-    }
-    element.style.transition = "transform 100ms ease-in, opacity 100ms ease-in";
-    element.style.transform = `translateX(${-enterFrom * 20}px)`;
-    element.style.opacity = "0.1";
-    window.clearTimeout(leaveTimer.current);
-    leaveTimer.current = window.setTimeout(() => {
-      setEnterFrom(enterFrom * 24);
-      try {
-        navigate({ to });
-      } catch {
-        // Never leave the page faded if the move did not happen.
-        element.style.transition = "transform 150ms ease-out, opacity 150ms ease-out";
-        element.style.transform = "";
-        element.style.opacity = "";
-      }
-    }, 100);
+  const takeSnapshot = () => {
+    const layer = contentRef.current;
+    if (!layer) return;
+    takePageSnapshot(layer);
   };
 
   useEffect(() => {
-    const element = pageRef.current;
+    const element = contentRef.current;
     if (!element) return;
     return installTabSwipe({
       element,
       index: () => tabIndexRef.current,
       count: TABS.length,
       go: (next, enterFrom) => {
-        setEnterFrom(enterFrom * 22);
+        takeSnapshot();
+        setEnterFrom(enterFrom);
         navigate({ to: TABS[next].to });
       },
     });
@@ -81,19 +66,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // from, whether he swiped or tapped the bottom bar. Transform and opacity only,
   // and short, so the old WebView keeps up.
   useEffect(() => {
-    const element = pageRef.current;
-    const offset = takeTabOffset(tabIndex);
-    if (!element || !offset) return;
-    element.style.transition = "none";
-    element.style.transform = `translateX(${offset}px)`;
-    element.style.opacity = "0.4";
-    // Reading the height makes the browser take the starting position before the
-    // transition is switched on, which is what actually animates on the old WebView.
-    void element.offsetHeight;
-    element.style.transition = "transform 170ms ease-out, opacity 170ms ease-out";
-    element.style.transform = "";
-    element.style.opacity = "";
-  }, [tabIndex]);
+    const incoming = contentRef.current;
+    const side = takeTabSide(tabIndex);
+    if (!side || tabIndex < 0) return;
+    // The pages are found by route inside the strip, so it does not matter which
+    // instance of the shell is asking.
+    runStripFor(pathname, side);
+  }, [tabIndex, pathname]);
   const { setTheme, resolvedMode, toggleColorMode, theme } = useTheme();
 
   // Keep the phone's own bars in the colour of the surface that touches them.
@@ -159,9 +138,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main ref={pageRef} className="flex-1 px-4 pt-4 pb-32" style={{ touchAction: "pan-y" }}>
-        {me ? <PendingBankSms /> : null}
-        {me ? <PendingBankExpense /> : null}
-        {children}
+        <div ref={stripRef} className="relative">
+          <div ref={contentRef} data-page-layer={pathname}>
+            {me ? <PendingBankSms /> : null}
+            {me ? <PendingBankExpense /> : null}
+            {children}
+          </div>
+        </div>
       </main>
 
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
@@ -173,11 +156,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             if (!to || to === pathname) return;
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
             const next = TABS.findIndex((tab) => tab.to === to);
-            if (next < 0 || tabIndex < 0) return;
-            event.preventDefault();
-            event.stopPropagation();
-            // A tab further left in the bar comes in from the left.
-            leaveThenEnter(to, next > tabIndex ? -1 : 1);
+            // Snapshot now, while the page he is on is still the page on screen;
+            // the link then navigates and the two travel together.
+            takeSnapshot();
           }}
         >
           {TABS.map((tab) => {
