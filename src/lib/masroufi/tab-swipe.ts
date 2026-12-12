@@ -1,31 +1,22 @@
 /**
- * Swiping the page sideways moves between the bottom tabs, in the direction the
- * tabs actually sit on the screen: in RTL, a swipe to the left lands on the tab
- * to the left, and a swipe to the right on the tab to the right.
+ * The four tabs live side by side in one strip and the strip follows his finger
+ * from the first pixel, the way Telegram's tabs do: the page he is on moves under
+ * his thumb and the next one is already there, touching it, with no gap and no fade.
  *
- * The page follows the finger, so the tab that comes in is the one that was
- * waiting on that side of the screen: dragging left brings in the tab that sits
- * to the right of this one in the bottom bar, and dragging right brings in the
- * tab that sits to its left.
+ * The pages sit right to left, in the order of the bottom bar, so the strip's
+ * position for tab i is i * width, and dragging right (a positive dx) brings in the
+ * tab that sits to the left.
  *
  * Touch events, not pointer events: the WebView on his phone does not deliver a
- * usable pointer stream for a drag, and touch events are what every WebView has
- * supported for a decade. The first sideways move cancels the page's own scroll
- * for that gesture, so nothing fights the drag; a mostly up/down drag is never
- * touched and scrolls normally.
- *
- * Gestures that start inside a dialog, an open dropdown, an open action menu, a
- * form field or a horizontally scrolling strip are left alone, and no swipe runs
- * while any of those is open.
+ * usable pointer stream for a drag. A mostly up/down drag is never touched and
+ * scrolls the page normally.
  */
 
-const COMMIT_PX = 56;
-const FLICK_PX = 22;
+const COMMIT_RATIO = 0.22;
+const FLICK_PX = 26;
 const FLICK_SPEED = 0.3;
-const INTENT_PX = 10;
-const RESIST = 0.16;
-const EDGE_RESIST = 0.08;
-const FOLLOW_MAX = 22;
+const INTENT_PX = 4;
+const EDGE_GIVE = 34;
 
 const OPEN_ANYWHERE = '[role="dialog"], [role="menu"], [data-inline-select-open="true"]';
 
@@ -42,34 +33,50 @@ const IGNORE = [
   "select",
 ].join(", ");
 
-export function installTabSwipe({
+/**
+ * The shell is rebuilt on every route change, so the strip's position at the moment
+ * his finger lifts is handed to the next shell through here: the new strip paints
+ * first exactly where he left it, then finishes the move from there.
+ */
+let stripFrom: number | null = null;
+
+export function setStripFrom(px: number | null) {
+  stripFrom = px;
+}
+
+export function takeStripFrom() {
+  const from = stripFrom;
+  stripFrom = null;
+  return from;
+}
+
+export function installTabPager({
   element,
+  track,
   index,
   count,
   go,
 }: {
+  /** The strip container: the area his finger can drag. */
   element: HTMLElement;
-  /** Which tab is showing right now. */
+  /** The row of pages that actually moves. */
+  track: HTMLElement;
   index: () => number;
-  /** How many tabs there are. */
   count: number;
-  /** `enterFrom` is the side the new page should come in from: 1 right, -1 left. */
-  go: (index: number, enterFrom: 1 | -1) => void;
+  go: (next: number) => void;
 }) {
   let startX = 0;
   let startY = 0;
   let dx = 0;
+  let lastX = 0;
+  let startT = 0;
+  let lastT = 0;
   let live = false;
   let horizontal = false;
-  let timer = 0;
-  let lastX = 0;
-  let lastT = 0;
-  let startT = 0;
 
-  const reset = () => {
-    element.style.transition = "transform 140ms ease-out, opacity 140ms ease-out";
-    element.style.transform = "";
-    element.style.opacity = "";
+  const width = () => element.clientWidth || window.innerWidth;
+  const place = (offset: number) => {
+    track.style.transform = `translateX(${offset.toFixed(1)}px)`;
   };
 
   const onStart = (event: TouchEvent) => {
@@ -78,7 +85,7 @@ export function installTabSwipe({
       return;
     }
     const target = event.target as Element | null;
-    if (!target || !target.closest("main")) return;
+    if (!target || !element.contains(target)) return;
     if (target.closest(IGNORE)) return;
     if (document.querySelector(OPEN_ANYWHERE)) return;
     const touch = event.touches[0];
@@ -90,7 +97,7 @@ export function installTabSwipe({
     dx = 0;
     live = true;
     horizontal = false;
-    element.style.transition = "none";
+    track.style.transition = "none";
   };
 
   const onMove = (event: TouchEvent) => {
@@ -102,64 +109,67 @@ export function installTabSwipe({
     lastT = event.timeStamp;
     const dy = touch.clientY - startY;
     if (!horizontal) {
-      // Going mostly up or down: this is a scroll, hands off.
       if (Math.abs(dy) > INTENT_PX && Math.abs(dy) >= Math.abs(dx)) {
         live = false;
-        element.style.transition = "";
         return;
       }
       if (Math.abs(dx) < INTENT_PX || Math.abs(dx) < Math.abs(dy) * 1.2) return;
       horizontal = true;
     }
     if (event.cancelable) event.preventDefault();
-    const target = index() + (dx < 0 ? -1 : 1);
-    const edge = target < 0 || target >= count;
-    // A hint of movement under the finger; the real travel happens on release,
-    // when both pages can move together.
-    const follow = Math.max(-FOLLOW_MAX, Math.min(FOLLOW_MAX, dx * (edge ? EDGE_RESIST : RESIST)));
-    element.style.transform = `translateX(${follow.toFixed(1)}px)`;
+    const base = index() * width();
+    let offset = base + dx;
+    const max = (count - 1) * width();
+    // Past the first and the last page the strip only leans, it does not travel.
+    if (offset > max) offset = max + (offset - max) * 0.25;
+    if (offset < 0) offset = offset * 0.25;
+    place(offset);
   };
 
   const onEnd = () => {
     if (!live) return;
     live = false;
     if (!horizontal) {
-      reset();
+      settle();
       return;
     }
     horizontal = false;
     const from = index();
-    const target = from + (dx < 0 ? -1 : 1);
-    // A short, quick flick counts too: that is how a thumb actually swipes.
-    const speed = lastT > startT ? Math.abs(lastX - startX) / (lastT - startT) : 0;
-    const flicked = Math.abs(dx) >= FLICK_PX && speed >= FLICK_SPEED;
-    if ((Math.abs(dx) < COMMIT_PX && !flicked) || target < 0 || target >= count) {
-      reset();
+    const w = width();
+    const speed = lastT > startT ? (lastX - startX) / (lastT - startT) : 0;
+    const flicked = Math.abs(dx) >= FLICK_PX && Math.abs(speed) >= FLICK_SPEED;
+    const far = Math.abs(dx) >= w * COMMIT_RATIO;
+    const dir = dx > 0 ? 1 : -1;
+    const target = from + dir;
+    if ((far || flicked) && target >= 0 && target < count) {
+      setStripFrom(from * w + dx);
+      go(target);
       return;
     }
-    const side = dx < 0 ? 1 : -1;
-    // Put the page back where it belongs before the strip measures it, so the two
-    // pages start touching instead of overlapping.
-    element.style.transition = "none";
-    element.style.transform = "";
-    // No fade and no gap: the shell slides the two pages across each other, and it
-    // starts from exactly where the finger left the page.
-    go(target, side > 0 ? 1 : -1);
+    settle();
   };
 
-  // Captured on the document so nothing inside the page can swallow the gesture.
+  /** Back to the page he started on, with a short ease-out. */
+  const settle = () => {
+    track.style.transition = "transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1)";
+    place(index() * width());
+  };
+
   document.addEventListener("touchstart", onStart, { passive: true, capture: true });
   document.addEventListener("touchmove", onMove, { passive: false, capture: true });
   document.addEventListener("touchend", onEnd, true);
   document.addEventListener("touchcancel", onEnd, true);
   return () => {
-    window.clearTimeout(timer);
     document.removeEventListener("touchstart", onStart, true);
     document.removeEventListener("touchmove", onMove, true);
     document.removeEventListener("touchend", onEnd, true);
     document.removeEventListener("touchcancel", onEnd, true);
-    element.style.transform = "";
-    element.style.opacity = "";
-    element.style.transition = "";
   };
+}
+
+/** Put the strip where tab `index` lives, optionally gliding there. */
+export function placeStrip(track: HTMLElement | null, width: number, index: number, animate: boolean) {
+  if (!track) return;
+  track.style.transition = animate ? "transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1)" : "none";
+  track.style.transform = `translateX(${(index * width).toFixed(1)}px)`;
 }

@@ -1,13 +1,15 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
-import { installTabSwipe } from "@/lib/masroufi/tab-swipe";
-import { setEnterFrom, takeTabSide } from "@/lib/masroufi/tab-transition";
-import { runStripFor, takePageSnapshot } from "@/lib/masroufi/tab-strip";
+import { installTabPager, placeStrip, takeStripFrom } from "@/lib/masroufi/tab-swipe";
+import { SummaryView } from "./summary-view";
+import { ExpensesView } from "./expenses-view";
+import { BudgetView } from "./budget-view";
+import { HomeRequestsView } from "./home-requests-view";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
@@ -22,57 +24,88 @@ const TABS = [
   { to: "/home-requests", label: "طلبات المنزل", icon: ClipboardList },
 ] as const;
 
+/** The four tabs, mounted together, in the order of the bottom bar. */
+const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data } = useSnapshot();
   const me = data?.me;
   useEffect(() => installAndroidBackHandler(), []);
 
-  // Swiping sideways moves between the four tabs, the way they sit on screen.
+  // The four tabs sit side by side in one strip that follows his finger.
   const navigate = useNavigate();
   const pageRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-
+  const trackRef = useRef<HTMLDivElement>(null);
   const tabIndex = TABS.findIndex((tab) => tab.to === pathname);
+  const [startFrom] = useState(() => takeStripFrom());
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const tabIndexRef = useRef(tabIndex);
   tabIndexRef.current = tabIndex;
-  /**
-   * Keeps a still copy of the page he is on, so it can travel out of the way while
-   * the next one comes in beside it. Called before the route changes.
-   */
-  const takeSnapshot = () => {
-    const layer = contentRef.current;
-    if (!layer) return;
-    takePageSnapshot(layer);
-  };
 
   useEffect(() => {
-    const element = contentRef.current;
-    if (!element) return;
-    return installTabSwipe({
+    const element = stripRef.current;
+    const track = trackRef.current;
+    if (!element || !track) return;
+    return installTabPager({
       element,
+      track,
       index: () => tabIndexRef.current,
       count: TABS.length,
-      go: (next, enterFrom) => {
-        takeSnapshot();
-        setEnterFrom(enterFrom);
-        navigate({ to: TABS[next].to });
-      },
+      go: (next) => navigate({ to: TABS[next].to }),
     });
   }, [navigate]);
 
-  // Every tab change slides the new page in from the side of the tab it came
-  // from, whether he swiped or tapped the bottom bar. Transform and opacity only,
-  // and short, so the old WebView keeps up.
+  // A swipe hands over the strip where his finger left it, and it finishes the move
+  // from there. A tap on the bar is a straight switch, the way the tabs behave in
+  // Telegram: no page slides through another one just because he tapped.
   useEffect(() => {
-    const incoming = contentRef.current;
-    const side = takeTabSide(tabIndex);
-    if (!side || tabIndex < 0) return;
-    // The pages are found by route inside the strip, so it does not matter which
-    // instance of the shell is asking.
-    runStripFor(pathname, side);
-  }, [tabIndex, pathname]);
+    const track = trackRef.current;
+    if (tabIndex < 0 || !track) return;
+    const width = stripRef.current?.clientWidth ?? window.innerWidth;
+    if (startFrom === null) {
+      placeStrip(track, width, tabIndex, false);
+      return;
+    }
+    track.style.transition = "none";
+    track.style.transform = `translateX(${startFrom.toFixed(1)}px)`;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => placeStrip(track, width, tabIndex, true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [tabIndex, startFrom]);
+
+  // Only the tab he is on sets the height, so a short page does not leave empty
+  // space below it just because a longer one is mounted beside it.
+  useEffect(() => {
+    const track = trackRef.current;
+    const page = pageRefs.current[tabIndex];
+    if (!track || !page) return;
+    const apply = () => {
+      track.style.height = `${page.offsetHeight}px`;
+    };
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(page);
+    return () => observer.disconnect();
+  }, [tabIndex]);
+
+  useEffect(() => {
+    const onResize = () => {
+      if (tabIndexRef.current < 0) return;
+      const width = stripRef.current?.clientWidth ?? window.innerWidth;
+      placeStrip(trackRef.current, width, tabIndexRef.current, false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   const { setTheme, resolvedMode, toggleColorMode, theme } = useTheme();
 
   // Keep the phone's own bars in the colour of the surface that touches them.
@@ -137,29 +170,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main ref={pageRef} className="flex-1 px-4 pt-4 pb-32" style={{ touchAction: "pan-y" }}>
-        <div ref={stripRef} className="relative">
-          <div ref={contentRef} data-page-layer={pathname}>
-            {me ? <PendingBankSms /> : null}
-            {me ? <PendingBankExpense /> : null}
-            {children}
-          </div>
+      <main ref={pageRef} className="flex-1 pt-4 pb-32" style={{ touchAction: "pan-y" }}>
+        <div className="px-4">
+          {me ? <PendingBankSms /> : null}
+          {me ? <PendingBankExpense /> : null}
         </div>
+        {tabIndex >= 0 ? (
+          <div ref={stripRef} className="overflow-hidden">
+            <div
+              ref={trackRef}
+              className="flex items-start"
+              style={startFrom === null ? undefined : { transform: `translateX(${startFrom.toFixed(1)}px)`, transition: "none" }}
+            >
+              {PAGES.map((Page, i) => (
+                <div
+                  key={TABS[i].to}
+                  ref={(node) => {
+                    pageRefs.current[i] = node;
+                  }}
+                  data-page-layer={TABS[i].to}
+                  className="w-full shrink-0 px-4"
+                  aria-hidden={i !== tabIndex}
+                >
+                  <Page />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="px-4">{children}</div>
+        )}
       </main>
 
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
         <div
           className="nav-float pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl px-2 py-2"
-          onClickCapture={(event) => {
-            const link = (event.target as Element | null)?.closest("a[data-tab]");
-            const to = link?.getAttribute("data-tab");
-            if (!to || to === pathname) return;
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-            const next = TABS.findIndex((tab) => tab.to === to);
-            // Snapshot now, while the page he is on is still the page on screen;
-            // the link then navigates and the two travel together.
-            takeSnapshot();
-          }}
         >
           {TABS.map((tab) => {
             const active = pathname === tab.to;
