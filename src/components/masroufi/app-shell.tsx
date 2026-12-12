@@ -73,6 +73,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [startFrom] = useState(() => takeStripFrom());
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const navRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * Moves the mark on the bottom bar to the tab the strip is closest to, while the
+   * finger is still down. It writes the same classes React would write, so nothing
+   * re-renders mid-gesture and the bar never lags behind the page.
+   */
+  const highlightTab = (next: number) => {
+    const nav = navRef.current;
+    if (!nav) return;
+    nav.querySelectorAll<HTMLElement>("[data-tab]").forEach((item, i) => {
+      const on = i === next;
+      item.classList.toggle("bg-primary-soft", on);
+      item.classList.toggle("text-primary", on);
+      item.classList.toggle("text-subtle", !on);
+      item.querySelector("svg")?.setAttribute("stroke-width", on ? "2.2" : "1.8");
+    });
+  };
 
   useEffect(() => {
     const element = stripRef.current;
@@ -84,6 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       index: () => tabIndexRef.current,
       count: TABS.length,
       go: (next) => goTab(next),
+      highlight: (next) => highlightTab(next),
     });
     // goTab is recreated each render but reads the live tab from a ref, so the
     // pager is installed once and never re-attached mid-gesture.
@@ -247,6 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
         <div
+          ref={navRef}
           className="nav-float pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl px-2 py-2"
         >
           {TABS.map((tab, i) => {

@@ -58,6 +58,7 @@ export function installTabPager({
   index,
   count,
   go,
+  highlight,
 }: {
   /** The strip container: the area his finger can drag. */
   element: HTMLElement;
@@ -66,6 +67,12 @@ export function installTabPager({
   index: () => number;
   count: number;
   go: (next: number) => void;
+  /**
+   * Marks the tab the strip is closest to while he drags, so the bar under his
+   * thumb follows the pages instead of waiting for the move to finish. Touches the
+   * DOM directly: nothing re-renders in the middle of a gesture.
+   */
+  highlight?: (next: number) => void;
 }) {
   let startX = 0;
   let startY = 0;
@@ -77,6 +84,7 @@ export function installTabPager({
   let horizontal = false;
   let committing = false;
   let commitTimer = 0;
+  let marked = -1;
 
   const width = () => element.clientWidth || window.innerWidth;
   // translate3d keeps the strip on the compositor: the pages are rasterised once
@@ -104,6 +112,7 @@ export function installTabPager({
     dx = 0;
     live = true;
     horizontal = false;
+    marked = index();
     track.style.transition = "none";
   };
 
@@ -125,6 +134,13 @@ export function installTabPager({
     }
     if (event.cancelable) event.preventDefault();
     const base = index() * width();
+    const w = width();
+    // The bar under his thumb marks the tab whose page is closer than half a screen.
+    const nearest = Math.max(0, Math.min(count - 1, Math.round((base + dx) / w)));
+    if (nearest !== marked) {
+      marked = nearest;
+      highlight?.(nearest);
+    }
     let offset = base + dx;
     const max = (count - 1) * width();
     // Past the first and the last page the strip only leans, it does not travel.
@@ -177,6 +193,10 @@ export function installTabPager({
   const settle = () => {
     track.style.transition = "transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1)";
     place(index() * width());
+    if (marked !== index()) {
+      marked = index();
+      highlight?.(marked);
+    }
   };
 
   document.addEventListener("touchstart", onStart, { passive: true, capture: true });
