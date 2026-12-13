@@ -7,6 +7,7 @@ import {
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
 import type { Category } from "@/lib/masroufi/types";
+import { readAppVersion } from "@/lib/masroufi/app-version";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineSelect } from "@/components/ui/inline-select";
@@ -72,6 +73,9 @@ export function BankSmsSettings({
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
   const [newestSms, setNewestSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean; allowed?: boolean } | null>(null);
+  // The app loads its screens from the deployed site, so a screen can be newer than
+  // the APK that is installed. Native work is only offered when the APK has it.
+  const [appCode, setAppCode] = useState(0);
   const [latestResult, setLatestResult] = useState<{ outcome: string; sender?: string; preview?: string; amount?: string; at?: number } | null>(null);
   const [pickedSms, setPickedSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,6 +110,10 @@ export function BankSmsSettings({
       setSenderFilter((next.senders ?? []).join(", "));
     }
   }
+  useEffect(() => {
+    void readAppVersion().then((version) => setAppCode(version.native ? version.code : 0)).catch(() => setAppCode(0));
+  }, []);
+
   useEffect(() => {
     const available = bankSmsSupported();
     setSupported(available);
@@ -293,7 +301,7 @@ export function BankSmsSettings({
           <Button
             variant="outline"
             className="w-full"
-            disabled={busy}
+            disabled={busy || appCode < 38}
             onClick={() =>
               void run(async () => {
                 const result = await BankSms.processLatest();
@@ -303,6 +311,11 @@ export function BankSmsSettings({
           >
             اقرأ آخر رسالة الآن
           </Button>
+          {appCode > 0 && appCode < 38 ? (
+            <p className="text-xs leading-5 text-danger">
+              الزرار ده محتاج نسخة التطبيق ٣.١٥ أو أحدث. النسخة المثبتة عندك {appCode}.
+            </p>
+          ) : null}
           {latestResult ? (
             <p className="rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
               النتيجة:{" "}
@@ -318,7 +331,9 @@ export function BankSmsSettings({
                         ? "الميزة متوقفة — شغّلها الأول"
                         : latestResult.outcome === "none"
                           ? "مفيش رسالة من المرسلين المعلّمين"
-                          : latestResult.outcome}
+                          : latestResult.outcome === "stale"
+                            ? "النسخة المثبتة على التليفون أقدم من الموقع — نزّل آخر APK عشان الزرار ده يشتغل"
+                            : latestResult.outcome}
             </p>
           ) : null}
           {scannedOnce && pickedSms?.at ? (

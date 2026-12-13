@@ -111,10 +111,12 @@ public class BankSmsPlugin extends Plugin {
     }
     private void runScan(final PluginCall call) {
         final int days = scanDays(call);
+        final boolean apply = Boolean.TRUE.equals(call.getBoolean("apply"));
         new Thread(() -> {
             try {
                 JSObject out = new JSObject();
                 out.put("senders", scanSenders(days));
+                if (apply) out.put("applied", applyPicked(getContext(), pickedSender, pickedPreview, pickedNewest));
                 out.put("scanned", lastScanned);
                 JSObject newest = new JSObject();
                 newest.put("at", lastNewest);
@@ -156,6 +158,49 @@ public class BankSmsPlugin extends Plugin {
     private String pickedSender = "";
     private String pickedPreview = "";
     private boolean pickedParsed = false;
+    private String latestBody = null;
+    /** Runs the newest picked message through the receiver's rules and says what happened. */
+    private JSObject applyPicked(android.content.Context context, String sender, String preview, long stamp) {
+        JSObject out = new JSObject();
+        try {
+            String body = latestBody;
+            if (sender == null || sender.isEmpty() || stamp == 0 || body == null) { out.put("outcome", "none"); return out; }
+            JSONObject config = BankSmsStore.config(context);
+            BigDecimal amount = BankSmsParser.parse(body);
+            String outcome;
+            if (!config.optBoolean("enabled")) outcome = "off";
+            else if (amount == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
+            else if (stamp + 15L * 60L * 1000L < config.optLong("enabledAt")) outcome = "old";
+            else {
+                JSONObject entry = new JSONObject();
+                entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + stamp + "|" + body));
+                entry.put("amount", amount == null ? "" : amount.toPlainString());
+                entry.put("sender", sender);
+                String merchant = BankSmsParser.merchant(body);
+                if (merchant != null) entry.put("merchant", merchant);
+                entry.put("review", amount == null);
+                if (amount == null) entry.put("preview", BankSmsParser.redact(body));
+                java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.ROOT);
+                format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                entry.put("occurredAt", format.format(new java.util.Date(stamp)));
+                entry.put("categoryId", config.optString("categoryId"));
+                entry.put("ownerKey", config.optString("ownerKey"));
+                boolean stored = BankSmsStore.enqueue(context, entry);
+                outcome = stored ? "saved" : "duplicate";
+                if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"));
+            }
+            BankSmsStore.event(context, sender, outcome, "manual");
+            out.put("outcome", outcome);
+            out.put("sender", sender);
+            out.put("amount", amount == null ? "" : amount.toPlainString());
+            out.put("at", stamp);
+            out.put("preview", preview == null ? "" : preview);
+        } catch (Exception e) {
+            out.put("outcome", "failed");
+        }
+        return out;
+    }
+
     /** Is this address one of the senders saved on the device? */
     private boolean isPicked(String address) {
         try {
@@ -195,6 +240,7 @@ public class BankSmsPlugin extends Plugin {
                     pickedSender = address.trim();
                     pickedPreview = BankSmsParser.preview(body);
                     pickedParsed = BankSmsParser.parse(body) != null;
+                    latestBody = body;
                 }
                 String key = address.trim().toUpperCase(Locale.ROOT);
                 if (key.isEmpty()) continue;
