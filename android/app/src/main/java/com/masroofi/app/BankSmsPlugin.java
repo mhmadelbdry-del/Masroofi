@@ -116,6 +116,7 @@ public class BankSmsPlugin extends Plugin {
             try {
                 JSObject out = new JSObject();
                 out.put("senders", scanSenders(days));
+                out.put("recent", recentJson());
                 if (apply) out.put("applied", applyPicked(getContext(), pickedSender, pickedPreview, pickedNewest));
                 out.put("scanned", lastScanned);
                 JSObject newest = new JSObject();
@@ -130,6 +131,7 @@ public class BankSmsPlugin extends Plugin {
                 picked.put("sender", pickedSender);
                 picked.put("preview", pickedPreview);
                 picked.put("parsed", pickedParsed);
+                picked.put("kind", pickedKind);
                 out.put("picked", picked);
                 call.resolve(out);
             } catch (Exception e) {
@@ -158,7 +160,16 @@ public class BankSmsPlugin extends Plugin {
     private String pickedSender = "";
     private String pickedPreview = "";
     private boolean pickedParsed = false;
+    private String pickedKind = "";
     private String latestBody = null;
+    /** The last bank messages the scan read, newest first: the screen shows them in one list. */
+    private final List<JSObject> recent = new ArrayList<>();
+    private static final int RECENT_LIMIT = 10;
+    private JSArray recentJson() {
+        JSArray out = new JSArray();
+        for (JSObject item : recent) out.put(item);
+        return out;
+    }
     /** Runs the newest picked message through the receiver's rules and says what happened. */
     private JSObject applyPicked(android.content.Context context, String sender, String preview, long stamp) {
         JSObject out = new JSObject();
@@ -166,15 +177,18 @@ public class BankSmsPlugin extends Plugin {
             String body = latestBody;
             if (sender == null || sender.isEmpty() || stamp == 0 || body == null) { out.put("outcome", "none"); return out; }
             JSONObject config = BankSmsStore.config(context);
-            BigDecimal amount = BankSmsParser.parse(body);
+            BankSmsParser.Result read = BankSmsParser.analyze(body);
+            BigDecimal amount = read == null ? null : read.amount;
+            String kind = read == null ? "" : read.kindId();
             String outcome;
             if (!config.optBoolean("enabled")) outcome = "off";
-            else if (amount == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
+            else if (read == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
             else if (stamp + 15L * 60L * 1000L < config.optLong("enabledAt")) outcome = "old";
             else {
                 JSONObject entry = new JSONObject();
                 entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + stamp + "|" + body));
                 entry.put("amount", amount == null ? "" : amount.toPlainString());
+                entry.put("kind", kind);
                 entry.put("sender", sender);
                 String merchant = BankSmsParser.merchant(body);
                 if (merchant != null) entry.put("merchant", merchant);
@@ -187,12 +201,13 @@ public class BankSmsPlugin extends Plugin {
                 entry.put("ownerKey", config.optString("ownerKey"));
                 boolean stored = BankSmsStore.enqueue(context, entry);
                 outcome = stored ? "saved" : "duplicate";
-                if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"));
+                if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"), kind);
             }
             BankSmsStore.event(context, sender, outcome, "manual");
             out.put("outcome", outcome);
             out.put("sender", sender);
             out.put("amount", amount == null ? "" : amount.toPlainString());
+            out.put("kind", kind);
             out.put("at", stamp);
             out.put("preview", preview == null ? "" : preview);
         } catch (Exception e) {
@@ -204,15 +219,30 @@ public class BankSmsPlugin extends Plugin {
     /** Is this address one of the senders saved on the device? */
     private boolean isPicked(String address) {
         try {
-            JSONArray allowed = BankSmsStore.config(getContext()).optJSONArray("senders");
-            if (allowed == null) return false;
-            for (int i = 0; i < allowed.length(); i++) if (BankSmsReceiver.sameSender(address, allowed.getString(i))) return true;
+            return isPicked(address, BankSmsStore.config(getContext()).optJSONArray("senders"));
         } catch (Exception ignored) { }
         return false;
+    }
+    /** The same question against a sender list already read, so one scan reads the list once. */
+    private static boolean isPicked(String address, JSONArray allowed) {
+        if (allowed == null || address == null) return false;
+        for (int i = 0; i < allowed.length(); i++) {
+            try { if (BankSmsReceiver.sameSender(address, allowed.getString(i))) return true; }
+            catch (JSONException ignored) { }
+        }
+        return false;
+    }
+    /** Which way a message moves money, as the screen's short code. */
+    private static String pickedKind(String body) {
+        BankSmsParser.Result read = BankSmsParser.analyze(body);
+        return read == null ? "" : read.kindId();
     }
 
     private JSArray scanSenders(int days) throws JSONException {
         Map<String, Candidate> bySender = new LinkedHashMap<>();
+        recent.clear();
+        JSONArray allowed = null;
+        try { allowed = BankSmsStore.config(getContext()).optJSONArray("senders"); } catch (Exception ignored) { }
         long since = System.currentTimeMillis() - days * 24L * 3600L * 1000L;
         Cursor cursor = null;
         int scanned = 0;
@@ -235,12 +265,25 @@ public class BankSmsPlugin extends Plugin {
                     newestPreview = BankSmsParser.preview(body);
                     newestParsed = BankSmsParser.parse(body) != null;
                 }
-                if (pickedPreview.isEmpty() && isPicked(address)) {
+                if (pickedPreview.isEmpty() && isPicked(address, allowed)) {
                     pickedNewest = stamp;
                     pickedSender = address.trim();
                     pickedPreview = BankSmsParser.preview(body);
-                    pickedParsed = BankSmsParser.parse(body) != null;
+                    pickedParsed = BankSmsParser.analyze(body) != null;
+                    pickedKind = pickedKind(body);
                     latestBody = body;
+                }
+                // The screen lists the newest bank messages so every message can be seen at once.
+                if (recent.size() < RECENT_LIMIT && isPicked(address, allowed)) {
+                    BankSmsParser.Result read = BankSmsParser.analyze(body);
+                    JSObject item = new JSObject();
+                    item.put("at", stamp);
+                    item.put("sender", address.trim());
+                    item.put("preview", BankSmsParser.preview(body, 60));
+                    item.put("amount", read == null ? "" : read.amount.toPlainString());
+                    item.put("kind", read == null ? "" : read.kindId());
+                    item.put("key", BankSmsStore.hash(address.trim().toUpperCase(Locale.ROOT) + "|" + stamp + "|" + body));
+                    recent.add(item);
                 }
                 String key = address.trim().toUpperCase(Locale.ROOT);
                 if (key.isEmpty()) continue;
@@ -357,14 +400,17 @@ public class BankSmsPlugin extends Plugin {
                     return;
                 }
                 String outcome;
-                BigDecimal amount = BankSmsParser.parse(body);
+                BankSmsParser.Result read = BankSmsParser.analyze(body);
+                BigDecimal amount = read == null ? null : read.amount;
+                String kind = read == null ? "" : read.kindId();
                 if (!config.optBoolean("enabled")) outcome = "off";
-                else if (amount == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
+                else if (read == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
                 else if (stamp + 15L * 60L * 1000L < config.optLong("enabledAt")) outcome = "old";
                 else {
                     JSONObject entry = new JSONObject();
                     entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + stamp + "|" + body));
                     entry.put("amount", amount == null ? "" : amount.toPlainString());
+                    entry.put("kind", kind);
                     entry.put("sender", sender);
                     String merchant = BankSmsParser.merchant(body);
                     if (merchant != null) entry.put("merchant", merchant);
@@ -377,13 +423,14 @@ public class BankSmsPlugin extends Plugin {
                     entry.put("ownerKey", config.optString("ownerKey"));
                     boolean stored = BankSmsStore.enqueue(context, entry);
                     outcome = stored ? "saved" : "duplicate";
-                    if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"));
+                    if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"), kind);
                 }
                 BankSmsStore.event(context, sender, outcome, "manual");
                 out.put("outcome", outcome);
                 out.put("sender", sender);
                 out.put("preview", BankSmsParser.preview(body));
                 out.put("amount", amount == null ? "" : amount.toPlainString());
+                out.put("kind", kind);
                 out.put("at", stamp);
                 call.resolve(out);
             } catch (Exception e) {

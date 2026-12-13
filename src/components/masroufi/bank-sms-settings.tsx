@@ -3,9 +3,12 @@ import { toast } from "sonner";
 import {
   BankSms,
   bankSmsSupported,
+  type BankSmsRecent,
   type BankSmsSender,
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
+import { bankSmsRecordedKeys } from "@/lib/masroufi/queries";
+import { formatMoney } from "@/lib/masroufi/format";
 import type { Category } from "@/lib/masroufi/types";
 import { readAppVersion } from "@/lib/masroufi/app-version";
 import { Button } from "@/components/ui/button";
@@ -56,6 +59,11 @@ const outcomeText = (event?: BankSmsStatus["lastEvent"]) => {
   return [day, clock, event.sender, OUTCOMES[event.outcome] ?? event.outcome].filter(Boolean).join(" · ");
 };
 
+/** A phone timestamp as day, month, hour and minute. */
+const clock = (at: number) =>
+  new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+const money = (v: string | number) => formatMoney(Number(v));
+
 export function BankSmsSettings({
   ownerKey,
 }: {
@@ -76,8 +84,12 @@ export function BankSmsSettings({
   // The app loads its screens from the deployed site, so a screen can be newer than
   // the APK that is installed. Native work is only offered when the APK has it.
   const [appCode, setAppCode] = useState(0);
-  const [latestResult, setLatestResult] = useState<{ outcome: string; sender?: string; preview?: string; amount?: string; at?: number } | null>(null);
-  const [pickedSms, setPickedSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean } | null>(null);
+  const [latestResult, setLatestResult] = useState<{ outcome: string; sender?: string; preview?: string; amount?: string; at?: number; kind?: "debit" | "credit" | "" } | null>(null);
+  const [pickedSms, setPickedSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean; kind?: "debit" | "credit" | "" } | null>(null);
+  // The newest bank messages the phone read, and what the app already did with each.
+  const [recent, setRecent] = useState<BankSmsRecent[]>([]);
+  const [recorded, setRecorded] = useState<Set<string>>(new Set());
+  const [queued, setQueued] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   // The read period is a preference on this phone: remembered per account, so the
@@ -114,6 +126,41 @@ export function BankSmsSettings({
     void readAppVersion().then((version) => setAppCode(version.native ? version.code : 0)).catch(() => setAppCode(0));
   }, []);
 
+  // Which of the listed messages the app already recorded, and which are still waiting
+  // in its queue. The phone only knows the message keys; the record lives here.
+  useEffect(() => {
+    if (recent.length === 0) return;
+    let alive = true;
+    const keys = recent.map((message) => message.key).filter(Boolean);
+    void (async () => {
+      try {
+        const [found, waiting] = await Promise.all([
+          bankSmsRecordedKeys({ data: { ownerKey, keys } }),
+          BankSms.getPending({ ownerKey }).catch(() => ({ entries: [] })),
+        ]);
+        if (!alive) return;
+        setRecorded(new Set(found.keys));
+        setQueued(new Set((waiting.entries ?? []).map((entry) => entry.id)));
+      } catch {
+        if (!alive) return;
+        setRecorded(new Set());
+        setQueued(new Set());
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [recent, ownerKey]);
+
+  /** What the app did with one of those messages, in the same words the card uses. */
+  function verdict(message: BankSmsRecent) {
+    if (recorded.has(message.key)) return { label: "اتسجلت", tone: "text-primary" };
+    if (queued.has(message.key)) return { label: "مكررة", tone: "text-subtle" };
+    if (message.kind === "credit") return { label: "وارد", tone: "text-primary" };
+    if (!message.amount) return { label: "مفيش مبلغ", tone: "text-danger" };
+    return { label: "مش متسجلة", tone: "text-danger" };
+  }
+
   useEffect(() => {
     const available = bankSmsSupported();
     setSupported(available);
@@ -141,6 +188,7 @@ export function BankSmsSettings({
       setScanned(result.scanned);
       setNewestSms(result.newest ?? null);
       setPickedSms(result.picked ?? null);
+      setRecent(result.recent ?? []);
       await reload();
       setScannedOnce(true);
       if (result.senders.length === 0)
@@ -312,6 +360,7 @@ export function BankSmsSettings({
                 setScanned(result.scanned);
                 setNewestSms(result.newest ?? null);
                 setPickedSms(result.picked ?? null);
+                setRecent(result.recent ?? []);
                 setScannedOnce(true);
                 setLatestResult(result.applied ?? { outcome: "stale" });
               })
@@ -324,11 +373,16 @@ export function BankSmsSettings({
               الزرار ده محتاج نسخة التطبيق ٣.١٥ أو أحدث. النسخة المثبتة عندك {appCode}.
             </p>
           ) : null}
+          {scannedOnce && appCode > 0 && appCode < 39 ? (
+            <p className="text-xs leading-5 text-muted">
+              قائمة «آخر ١٠ رسائل بنك» محتاجة نسخة التطبيق ٣.١٧ أو أحدث. النسخة المثبتة عندك {appCode}.
+            </p>
+          ) : null}
           {latestResult ? (
             <p className="rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
               النتيجة:{" "}
               {latestResult.outcome === "saved"
-                ? `اتسجلت${latestResult.amount ? ` — ${latestResult.amount} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
+                ? `${latestResult.kind === "credit" ? "وارد" : "اتسجلت"}${latestResult.amount ? ` — ${money(latestResult.amount)} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
                 : latestResult.outcome === "duplicate"
                   ? "مكررة — اتسجلت قبل كده"
                   : latestResult.outcome === "unparsed"
@@ -353,7 +407,9 @@ export function BankSmsSettings({
               <p className="text-muted" dir="auto">«{(pickedSms.preview ?? "").slice(0, 60)}»</p>
               <p className={pickedSms.parsed ? "text-primary" : "text-danger"}>
                 {pickedSms.parsed
-                  ? "المبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
+                  ? pickedSms.kind === "credit"
+                    ? "المبلغ مفهوم وهو وارد — هيتسجل كدخل، مش كمصروف"
+                    : "المبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
                   : "مفيش مبلغ مفهوم في الرسالة (مشكلة في قراءة صيغة الرسالة)"}
               </p>
             </div>
@@ -375,6 +431,29 @@ export function BankSmsSettings({
                     ? "المرسل مسموح والمبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
                     : "المرسل مسموح، بس مفيش مبلغ مفهوم في الرسالة (دي مشكلة في قراءة صيغة الرسالة)"}
               </p>
+            </div>
+          ) : null}
+          {recent.length ? (
+            <div className="space-y-1.5 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
+              <p className="font-medium">آخر {recent.length.toLocaleString("ar-EG")} رسائل بنك</p>
+              <ul className="space-y-1.5">
+                {recent.map((message) => {
+                  const state = verdict(message);
+                  return (
+                    <li key={message.key || String(message.at)} className="border-t border-border/60 pt-1.5 first:border-0 first:pt-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="shrink-0 text-muted">{clock(message.at)}</span>
+                        <span className={`shrink-0 font-medium ${state.tone}`}>{state.label}</span>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span dir="ltr" className="min-w-0 truncate text-subtle">{message.sender}</span>
+                        {message.amount ? <span className="num shrink-0">{money(message.amount)} جنيه</span> : null}
+                      </div>
+                      <p dir="auto" className="break-words text-subtle">{message.preview.slice(0, 60)}</p>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           ) : null}
           {status.lastEvent?.outcome ? (

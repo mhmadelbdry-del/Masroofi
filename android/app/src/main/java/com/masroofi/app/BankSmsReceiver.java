@@ -37,8 +37,10 @@ public class BankSmsReceiver extends BroadcastReceiver {
                 if (!sameSender(sender, part.getOriginatingAddress())) { record(context, sender, "sender", "mixed parts"); return; }
                 body.append(part.getMessageBody());
             }
-            BigDecimal amount = BankSmsParser.parse(body.toString());
-            if (amount == null && !BankSmsParser.needsReview(body.toString())) {
+            BankSmsParser.Result read = BankSmsParser.analyze(body.toString());
+            BigDecimal amount = read == null ? null : read.amount;
+            String kind = read == null ? "" : read.kindId();
+            if (read == null && !BankSmsParser.needsReview(body.toString())) {
                 record(context, sender, "unparsed", BankSmsParser.preview(body.toString()));
                 return;
             }
@@ -50,6 +52,7 @@ public class BankSmsReceiver extends BroadcastReceiver {
             JSONObject entry = new JSONObject();
             entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + timestamp + "|" + body));
             entry.put("amount", amount == null ? "" : amount.toPlainString());
+            entry.put("kind", kind);
             entry.put("sender", sender.trim());
             String merchant = BankSmsParser.merchant(body.toString());
             if (merchant != null) entry.put("merchant", merchant);
@@ -62,7 +65,7 @@ public class BankSmsReceiver extends BroadcastReceiver {
             entry.put("ownerKey", config.optString("ownerKey"));
             boolean stored = BankSmsStore.enqueue(context, entry);
             record(context, sender, stored ? "saved" : "duplicate", null);
-            if (stored) notifySaved(context, amount, sender, entry.getString("id"));
+            if (stored) notifySaved(context, amount, sender, entry.getString("id"), kind);
         } catch (Exception e) {
             BankSmsStore.error(context);
             record(context, sender, "failed", e.getClass().getSimpleName());
@@ -101,9 +104,9 @@ public class BankSmsReceiver extends BroadcastReceiver {
     }
 
     /** The same notification, reachable from the «read it now» button. */
-    static void notifyLatest(Context context, BigDecimal amount, String sender, String entryId) { notifySaved(context, amount, sender, entryId); }
+    static void notifyLatest(Context context, BigDecimal amount, String sender, String entryId, String kind) { notifySaved(context, amount, sender, entryId, kind); }
 
-    private static void notifySaved(Context context, BigDecimal amount, String sender, String entryId) {
+    private static void notifySaved(Context context, BigDecimal amount, String sender, String entryId, String kind) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel("bank_sms", "رسائل البنك", NotificationManager.IMPORTANCE_HIGH));
@@ -113,7 +116,9 @@ public class BankSmsReceiver extends BroadcastReceiver {
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, "bank_sms") : new Notification.Builder(context);
         String title = amount == null
             ? "مصاريف: رسالة بنك تحتاج مراجعة"
-            : "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
+            : BankSmsParser.Kind.CREDIT.id.equals(kind)
+                ? "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه وارد من " + (sender == null ? "البنك" : sender.trim())
+                : "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
         String text = amount == null
             ? "هل ترغب في تسجيلها؟"
             : "هل ترغب في تسجيلها؟ اضغط «سجّلها» أو افتح مصاريف لتكتب الاسم والفئة.";

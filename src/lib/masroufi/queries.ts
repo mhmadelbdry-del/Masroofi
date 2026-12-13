@@ -1199,6 +1199,65 @@ export const importBankExpense = createServerFn({ method: "POST" })
     throw new Error("الفئة المحفوظة لم تعد متاحة. أعد تفعيلها من إدارة الفئات ثم حاول المزامنة");
   });
 
+// Money that came in from a bank message goes here, never into expenses: it is
+// recorded as income, it adds nothing to spending or to the month's totals, and
+// the same message can only be recorded once.
+export const importBankIncome = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => z.object({
+    key: z.string().regex(/^[a-f0-9]{64}$/),
+    amount: z.number().positive().max(1_000_000).refine(v => Math.abs(v * 100 - Math.round(v * 100)) < 0.00001),
+    occurredAt: z.string().datetime(), ownerKey: z.string().min(1).max(300),
+    description: z.string().trim().min(1).max(120).optional(),
+    sender: z.string().trim().max(40).optional(),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine || data.ownerKey !== JSON.stringify([context.userId, mine.household_id, mine.member_id])) throw new Error("تغير الحساب أو الأسرة. راجع إعدادات رسائل البنك");
+    const occurredAt = new Date(data.occurredAt);
+    if (occurredAt.getTime() > Date.now() + 300_000 || occurredAt.getUTCFullYear() < 2020) throw new Error("تاريخ العملية غير صالح");
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", year: "numeric", month: "numeric" }).formatToParts(occurredAt);
+    const year = Number(parts.find(p => p.type === "year")?.value);
+    const month = Number(parts.find(p => p.type === "month")?.value);
+    const rows = await sql<{ id: string }>`
+      insert into bank_incomes (id, household_id, owner_user_id, created_by_member_id, amount, occurred_at,
+        accounting_year, accounting_month, description, sender, bank_sms_key)
+      values (${crypto.randomUUID()}, ${mine.household_id}, ${context.userId}, ${mine.member_id}, ${data.amount},
+        ${data.occurredAt}::timestamptz, ${year}, ${month}, ${data.description ?? "وارد من رسالة بنك"},
+        ${data.sender ?? null}, ${data.key})
+      on conflict (owner_user_id, bank_sms_key) do nothing
+      returning id
+    `;
+    if (rows[0]) return { id: rows[0].id, duplicate: false };
+    const existing = await sql<{ id: string }>`select id from bank_incomes where owner_user_id = ${context.userId} and bank_sms_key = ${data.key} limit 1`;
+    if (existing[0]) return { id: existing[0].id, duplicate: true };
+    throw new Error("تعذر تسجيل الوارد");
+  });
+
+/** Which of these bank messages are already recorded, as an expense or as income. */
+export const bankSmsRecordedKeys = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => z.object({
+    ownerKey: z.string().min(1).max(300),
+    keys: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(50),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine || data.ownerKey !== JSON.stringify([context.userId, mine.household_id, mine.member_id])) throw new Error("تغير الحساب أو الأسرة");
+    if (data.keys.length === 0) return { keys: [] as string[] };
+    const list = data.keys.join(",");
+    const rows = await sql<{ key: string }>`
+      select sms_key as key from bank_sms_receipts
+        where owner_user_id = ${context.userId} and sms_key = any(string_to_array(${list}, ','))
+      union
+      select bank_sms_key as key from bank_incomes
+        where owner_user_id = ${context.userId} and bank_sms_key = any(string_to_array(${list}, ','))
+    `;
+    return { keys: rows.map((row) => row.key) };
+  });
+
 export type DeletionKind = "expense" | "category" | "group" | "request";
 
 export type DeletionItem = {

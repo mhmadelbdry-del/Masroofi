@@ -20,6 +20,8 @@ export interface BankSmsStatus {
 export interface BankSmsEntry {
   id: string;
   amount: string;
+  /** «debit» when the money left the account, «credit» when it came in. Empty when unreadable. */
+  kind?: "debit" | "credit" | "";
   occurredAt: string;
   categoryId: string;
   ownerKey: string;
@@ -29,6 +31,17 @@ export interface BankSmsEntry {
   preview?: string;
   /** He already tapped «سجّلها» on the notification while the app was closed. */
   accepted?: boolean;
+}
+export interface BankSmsRecent {
+  /** When the phone received it. */
+  at: number;
+  sender: string;
+  /** The first 60 characters, with long numbers masked. */
+  preview: string;
+  amount: string;
+  kind: "debit" | "credit" | "";
+  /** The same key the phone uses for this message, so the app can tell if it was already recorded. */
+  key: string;
 }
 /** A sender found by reading the inbox on the device: how much it writes, and what one of its messages looks like. */
 export interface BankSmsSender {
@@ -55,9 +68,11 @@ interface BankSmsApi {
     scanned: number;
     newest?: { at?: number; sender?: string; preview?: string; parsed?: boolean; allowed?: boolean };
     /** The newest message from a sender he actually picked. */
-    picked?: { at?: number; sender?: string; preview?: string; parsed?: boolean };
+    picked?: { at?: number; sender?: string; preview?: string; parsed?: boolean; kind?: "debit" | "credit" | "" };
     /** Present when the scan was asked to process the newest picked message. */
-    applied?: { outcome: string; sender?: string; amount?: string; at?: number; preview?: string };
+    applied?: { outcome: string; sender?: string; amount?: string; at?: number; preview?: string; kind?: "debit" | "credit" | "" };
+    /** The newest bank messages the scan read: the screen lists them together. */
+    recent?: BankSmsRecent[];
   }>;
   getPending(options: { ownerKey: string }): Promise<{ entries: BankSmsEntry[] }>;
   acknowledge(options: { ownerKey: string; id: string }): Promise<void>;

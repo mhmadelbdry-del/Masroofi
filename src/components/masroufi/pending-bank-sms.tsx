@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing } from "lucide-react";
+import { BellRing, ArrowDownLeft } from "lucide-react";
 import { toast } from "sonner";
 import { BankSms, bankSmsSupported, listPendingBankSms, type BankSmsEntry } from "@/lib/masroufi/bank-sms";
-import { importBankExpense } from "@/lib/masroufi/queries";
+import { importBankExpense, importBankIncome } from "@/lib/masroufi/queries";
 import { useSnapshot } from "@/lib/masroufi/hooks";
+import { formatMoney } from "@/lib/masroufi/format";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { CategoryPicker } from "./category-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const money = (v: number | string) =>
-  Number(v).toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (v: number | string) => formatMoney(Number(v));
 const when = (v: string) => new Date(v).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" });
 
 /**
- * Asks about each transaction the phone read from a bank message: the amount and the bank,
- * then he types the expense name and picks the category. Nothing is recorded without his yes.
+ * Asks about each transaction the phone read from a bank message. Money going
+ * out asks for a name and a category; money coming in is recorded as income and
+ * never touches the expense totals. Nothing is recorded without his yes.
  */
 export function PendingBankSms() {
   const qc = useQueryClient();
@@ -38,6 +39,7 @@ export function PendingBankSms() {
   const [categoryId, setCategoryId] = useState("");
   const items = pending.data ?? [];
   const item: BankSmsEntry | undefined = items[0];
+  const incoming = item?.kind === "credit";
 
   useEffect(() => {
     if (!item) return;
@@ -52,20 +54,34 @@ export function PendingBankSms() {
   };
   const save = useMutation({
     mutationFn: async (entry: BankSmsEntry) => {
-      await importBankExpense({
-        data: {
-          key: entry.id,
-          amount: Number(amount),
-          categoryId,
-          occurredAt: entry.occurredAt,
-          ownerKey: ownerKey as string,
-          description: description.trim(),
-        },
-      });
+      if (entry.kind === "credit") {
+        // Money in: recorded as income, apart from the expenses.
+        await importBankIncome({
+          data: {
+            key: entry.id,
+            amount: Number(amount),
+            occurredAt: entry.occurredAt,
+            ownerKey: ownerKey as string,
+            description: description.trim() || "وارد من رسالة بنك",
+            sender: entry.sender?.trim() || undefined,
+          },
+        });
+      } else {
+        await importBankExpense({
+          data: {
+            key: entry.id,
+            amount: Number(amount),
+            categoryId,
+            occurredAt: entry.occurredAt,
+            ownerKey: ownerKey as string,
+            description: description.trim(),
+          },
+        });
+      }
       await BankSms.acknowledge({ ownerKey: ownerKey as string, id: entry.id });
     },
-    onSuccess: () => {
-      toast.success("تم تسجيل المصروف");
+    onSuccess: (_result, entry) => {
+      toast.success(entry.kind === "credit" ? "اتسجل كدخل، مش في المصروفات" : "تم تسجيل المصروف");
       setDescription("");
       setAmount("");
       refresh();
@@ -82,30 +98,48 @@ export function PendingBankSms() {
   });
 
   // «سجّلها» on the notification already said yes while the app was closed. Record those
-  // without asking again, as soon as the app is open, when the entry knows its category.
+  // without asking again, as soon as the app is open. An expense still needs its category;
+  // money that came in needs nothing else.
   const autoDone = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!ownerKey) return;
     const ready = items.filter(
-      (entry) => entry.accepted && entry.categoryId && entry.amount && !autoDone.current.has(entry.id),
+      (entry) =>
+        entry.accepted &&
+        entry.amount &&
+        (entry.kind === "credit" || entry.categoryId) &&
+        !autoDone.current.has(entry.id),
     );
     if (ready.length === 0) return;
     void (async () => {
       for (const entry of ready) {
         autoDone.current.add(entry.id);
         try {
-          await importBankExpense({
-            data: {
-              key: entry.id,
-              amount: Number(entry.amount),
-              categoryId: entry.categoryId,
-              occurredAt: entry.occurredAt,
-              ownerKey,
-              description: entry.merchant?.trim() || "مصروف من رسالة بنك",
-            },
-          });
+          if (entry.kind === "credit") {
+            await importBankIncome({
+              data: {
+                key: entry.id,
+                amount: Number(entry.amount),
+                occurredAt: entry.occurredAt,
+                ownerKey,
+                description: "وارد من رسالة بنك",
+                sender: entry.sender?.trim() || undefined,
+              },
+            });
+          } else {
+            await importBankExpense({
+              data: {
+                key: entry.id,
+                amount: Number(entry.amount),
+                categoryId: entry.categoryId,
+                occurredAt: entry.occurredAt,
+                ownerKey,
+                description: entry.merchant?.trim() || "مصروف من رسالة بنك",
+              },
+            });
+          }
           await BankSms.acknowledge({ ownerKey, id: entry.id });
-          toast.success("تم تسجيل العملية اللي وافقت عليها");
+          toast.success(entry.kind === "credit" ? "اتسجل الوارد اللي وافقت عليه" : "تم تسجيل العملية اللي وافقت عليها");
         } catch {
           autoDone.current.delete(entry.id);
         }
@@ -119,19 +153,23 @@ export function PendingBankSms() {
   const parsedAmount = Number(amount);
   const validAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= 1_000_000;
   return (
-    <section role="alert" aria-label="مصروف جديد من رسالة البنك" className="paper-card mb-4 space-y-3 rounded-lg border-2 border-primary/40 p-4">
+    <section role="alert" aria-label={incoming ? "وارد جديد من رسالة البنك" : "مصروف جديد من رسالة البنك"} className="paper-card mb-4 space-y-3 rounded-lg border-2 border-primary/40 p-4">
       <h2 className="flex items-center gap-2 font-semibold">
-        <BellRing className="size-4 text-primary" aria-hidden />
-        مصروف جديد من رسالة البنك{items.length > 1 ? ` (${items.length - 1} بعده)` : ""}
+        {incoming ? <ArrowDownLeft className="size-4 text-primary" aria-hidden /> : <BellRing className="size-4 text-primary" aria-hidden />}
+        {incoming ? "وارد جديد من رسالة البنك" : "مصروف جديد من رسالة البنك"}
+        {items.length > 1 ? ` (${items.length - 1} بعده)` : ""}
       </h2>
       <p className="text-sm">
         {item.amount ? <span className="num text-lg font-semibold">{money(item.amount)}</span> : <span className="text-muted">مبلغ غير واضح</span>}
         {item.amount ? " جنيه" : ""}
+        {incoming ? <span className="text-primary"> وارد</span> : null}
         {item.sender ? <> · <span dir="ltr">{item.sender}</span></> : null}
         {" · "}
         <span className="text-muted">{when(item.occurredAt)}</span>
       </p>
-      <p className="text-sm font-medium">تسجّلها؟ اكتب اسم المصروف واختار فئته.</p>
+      <p className="text-sm font-medium">
+        {incoming ? "تسجّله كدخل؟ مش هيتحسب في المصروفات ولا في إجمالي الشهر." : "تسجّلها؟ اكتب اسم المصروف واختار فئته."}
+      </p>
       {item.review ? (
         <Input
           aria-label="مبلغ العملية بالجنيه"
@@ -145,21 +183,21 @@ export function PendingBankSms() {
         />
       ) : null}
       <Input
-        aria-label="اسم المصروف"
-        placeholder="اسم المصروف، مثال: تموينات"
+        aria-label={incoming ? "وصف الوارد" : "اسم المصروف"}
+        placeholder={incoming ? "وصف الوارد (اختياري)، مثال: تحويل من أحمد" : "اسم المصروف، مثال: تموينات"}
         maxLength={80}
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
-      <CategoryPicker categories={data.categories} value={categoryId} onChange={setCategoryId} />
+      {incoming ? null : <CategoryPicker categories={data.categories} value={categoryId} onChange={setCategoryId} />}
       <div className="flex gap-2">
         <Button
           type="button"
           className="flex-1"
-          disabled={busy || !categoryId || !validAmount || description.trim().length === 0}
+          disabled={busy || !validAmount || (incoming ? false : !categoryId || description.trim().length === 0)}
           onClick={() => save.mutate(item)}
         >
-          سجّل
+          {incoming ? "سجّله كدخل" : "سجّل"}
         </Button>
         <Button
           type="button"
