@@ -100,6 +100,9 @@ public class BankSmsReceiver extends BroadcastReceiver {
         return 4100 + Math.abs(entryId.hashCode() % 100000);
     }
 
+    /** The same notification, reachable from the «read it now» button. */
+    static void notifyLatest(Context context, BigDecimal amount, String sender, String entryId) { notifySaved(context, amount, sender, entryId); }
+
     private static void notifySaved(Context context, BigDecimal amount, String sender, String entryId) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);

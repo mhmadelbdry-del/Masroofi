@@ -46,6 +46,7 @@ interface BankSmsApi {
   requestNotifications(): Promise<void>;
   requestReadAccess(): Promise<{ granted: boolean }>;
   openSettings(): Promise<void>;
+  processLatest(): Promise<{ outcome: string; sender?: string; preview?: string; amount?: string; at?: number }>;
   getStatus(): Promise<BankSmsStatus>;
   configure(options: { packages?: string[]; captureMode?: "sms" | "notifications"; senders: string[]; categoryId?: string; ownerKey: string }): Promise<{ saved?: number }>;
   /** Reads the inbox on the device. `days` is the period picked on the screen (default 30). */

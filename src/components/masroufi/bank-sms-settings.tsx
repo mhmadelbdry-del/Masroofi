@@ -72,6 +72,7 @@ export function BankSmsSettings({
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
   const [newestSms, setNewestSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean; allowed?: boolean } | null>(null);
+  const [latestResult, setLatestResult] = useState<{ outcome: string; sender?: string; preview?: string; amount?: string; at?: number } | null>(null);
   const [pickedSms, setPickedSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -289,6 +290,37 @@ export function BankSmsSettings({
             {status.readGranted ? "ممنوح" : "غير ممنوح"}
             {scannedOnce ? ` · اتقرأ ${scanned.toLocaleString("ar-EG")} رسالة` : ""}
           </p>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const result = await BankSms.processLatest();
+                setLatestResult(result);
+              })
+            }
+          >
+            اقرأ آخر رسالة الآن
+          </Button>
+          {latestResult ? (
+            <p className="rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
+              النتيجة:{" "}
+              {latestResult.outcome === "saved"
+                ? `اتسجلت${latestResult.amount ? ` — ${latestResult.amount} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
+                : latestResult.outcome === "duplicate"
+                  ? "مكررة — اتسجلت قبل كده"
+                  : latestResult.outcome === "unparsed"
+                    ? "مفيش مبلغ مفهوم في الرسالة"
+                    : latestResult.outcome === "old"
+                      ? "قديمة قبل التفعيل"
+                      : latestResult.outcome === "off"
+                        ? "الميزة متوقفة — شغّلها الأول"
+                        : latestResult.outcome === "none"
+                          ? "مفيش رسالة من المرسلين المعلّمين"
+                          : latestResult.outcome}
+            </p>
+          ) : null}
           {scannedOnce && pickedSms?.at ? (
             <div className="space-y-1 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
               <p className="font-medium">

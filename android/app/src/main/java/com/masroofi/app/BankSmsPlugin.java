@@ -283,6 +283,69 @@ public class BankSmsPlugin extends Plugin {
         } catch (Exception e) { call.reject("Cannot clear stored messages"); }
     }
 
+    /** Reads the newest message from a saved sender and runs it through the same rules as a live one. */
+    @PluginMethod public void processLatest(PluginCall call) {
+        new Thread(() -> {
+            try {
+                JSObject out = new JSObject();
+                android.content.Context context = getContext();
+                JSONObject config = BankSmsStore.config(context);
+                Cursor cursor = context.getContentResolver().query(
+                    Telephony.Sms.Inbox.CONTENT_URI,
+                    new String[]{ Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE },
+                    null, null, Telephony.Sms.DATE + " DESC");
+                String sender = null, body = null;
+                long stamp = 0;
+                while (cursor != null && cursor.moveToNext()) {
+                    String address = cursor.getString(0);
+                    if (address == null || !isPicked(address)) continue;
+                    sender = address.trim();
+                    body = cursor.getString(1);
+                    stamp = cursor.getLong(2);
+                    break;
+                }
+                if (cursor != null) cursor.close();
+                if (sender == null || body == null) {
+                    out.put("outcome", "none");
+                    call.resolve(out);
+                    return;
+                }
+                String outcome;
+                BigDecimal amount = BankSmsParser.parse(body);
+                if (!config.optBoolean("enabled")) outcome = "off";
+                else if (amount == null && !BankSmsParser.needsReview(body)) outcome = "unparsed";
+                else if (stamp + 15L * 60L * 1000L < config.optLong("enabledAt")) outcome = "old";
+                else {
+                    JSONObject entry = new JSONObject();
+                    entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + stamp + "|" + body));
+                    entry.put("amount", amount == null ? "" : amount.toPlainString());
+                    entry.put("sender", sender);
+                    String merchant = BankSmsParser.merchant(body);
+                    if (merchant != null) entry.put("merchant", merchant);
+                    entry.put("review", amount == null);
+                    if (amount == null) entry.put("preview", BankSmsParser.redact(body));
+                    java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.ROOT);
+                    format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    entry.put("occurredAt", format.format(new java.util.Date(stamp)));
+                    entry.put("categoryId", config.optString("categoryId"));
+                    entry.put("ownerKey", config.optString("ownerKey"));
+                    boolean stored = BankSmsStore.enqueue(context, entry);
+                    outcome = stored ? "saved" : "duplicate";
+                    if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"));
+                }
+                BankSmsStore.event(context, sender, outcome, "manual");
+                out.put("outcome", outcome);
+                out.put("sender", sender);
+                out.put("preview", BankSmsParser.preview(body));
+                out.put("amount", amount == null ? "" : amount.toPlainString());
+                out.put("at", stamp);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject("LATEST_FAILED");
+            }
+        }).start();
+    }
+
     @PluginMethod public void disable(PluginCall call) {
         try { BankSmsStore.disable(getContext()); call.resolve(); }
         catch (Exception e) { call.reject("Cannot clear SMS data"); }
