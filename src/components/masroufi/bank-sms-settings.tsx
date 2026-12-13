@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   BankSms,
@@ -53,10 +53,6 @@ export function BankSmsSettings({
   const [candidates, setCandidates] = useState<BankSmsSender[]>([]);
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
-  const [consent, setConsent] = useState(false);
-  // He already agreed when he turned it on; the box comes back ticked after a restart
-  // unless he unticks it himself in this session.
-  const consentTouched = useRef(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [period, setPeriod] = useState("30");
@@ -69,7 +65,6 @@ export function BankSmsSettings({
       setPackages(next.packages ?? []);
       setSelected(next.senders ?? []);
       setSenderFilter((next.senders ?? []).join(", "));
-      if (next.enabled && !consentTouched.current) setConsent(true);
     }
   }
   useEffect(() => {
@@ -254,25 +249,14 @@ export function BankSmsSettings({
                 </div>
               )}
 
-              <label className="flex items-start gap-2 text-sm leading-6">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => {
-                    consentTouched.current = true;
-                    setConsent(e.target.checked);
-                  }}
-                  className="mt-1 size-4"
-                />
-                <span>
-                  أوافق على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً
-                </span>
-              </label>
+              <p className="text-xs leading-5 text-muted">
+                الضغط على «تشغيل» هو موافقتك على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً.
+              </p>
               <Button
                 className="w-full"
                 disabled={
                   busy ||
-                  !consent ||
+                  status.enabled ||
                   (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
                 }
                 onClick={() =>
@@ -296,27 +280,25 @@ export function BankSmsSettings({
                   })
                 }
               >
-                {busy ? "جارٍ التنفيذ…" : status.enabled ? "حفظ التعديلات" : "فعّل التسجيل التلقائي"}
+                {busy ? "جارٍ التنفيذ…" : "تشغيل الميزة"}
               </Button>
             </>
           )}
-          {status.enabled || status.pending ? (
-            <Button
-              variant="outline"
-              className="w-full"
-              disabled={busy}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
-                  )
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={busy || !status.enabled}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
                 )
-                  void run(() => BankSms.disable());
-              }}
-            >
-              إيقاف الميزة ومسح الطابور المحلي
-            </Button>
-          ) : null}
+              )
+                void run(() => BankSms.disable());
+            }}
+          >
+            إيقاف الميزة
+          </Button>
         </>
       )}
       <p className="text-xs leading-5 text-muted">راجع المصروفات فالقراءة التلقائية قد تخطئ</p>
