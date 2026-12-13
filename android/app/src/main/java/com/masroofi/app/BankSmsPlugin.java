@@ -346,6 +346,30 @@ public class BankSmsPlugin extends Plugin {
         String merchant;
         Candidate(String address) { this.address = address; }
     }
+    /** The transaction the notification opened the app for, with what the screen needs to fill it in. */
+    @PluginMethod public void takeLaunch(PluginCall call) {
+        JSObject out = new JSObject();
+        try {
+            String id = BankSmsStore.takeLaunch(getContext());
+            out.put("id", id == null ? "" : id);
+            if (id == null || id.isEmpty()) { call.resolve(out); return; }
+            JSONArray queue = BankSmsStore.queue(getContext());
+            for (int i = 0; i < queue.length(); i++) {
+                JSONObject entry = queue.getJSONObject(i);
+                if (!entry.getString("id").equals(id)) continue;
+                out.put("amount", entry.optString("amount"));
+                out.put("kind", entry.optString("kind"));
+                out.put("sender", entry.optString("sender"));
+                out.put("merchant", entry.optString("merchant"));
+                out.put("occurredAt", entry.optString("occurredAt"));
+                out.put("accepted", entry.optBoolean("accepted"));
+                break;
+            }
+            call.resolve(out);
+        } catch (Exception e) {
+            call.reject("LAUNCH_FAILED");
+        }
+    }
     @PluginMethod public void getPending(PluginCall call) {
         try {
             String owner = call.getString("ownerKey", "");

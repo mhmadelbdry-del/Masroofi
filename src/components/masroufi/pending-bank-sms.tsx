@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, ArrowDownLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -38,7 +38,28 @@ export function PendingBankSms() {
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const items = pending.data ?? [];
-  const item: BankSmsEntry | undefined = items[0];
+  // The app can be opened from the notification's «سجّلها» button: that transaction
+  // goes first and is scrolled to, so it is ready without hunting for it.
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onLaunch = (event: Event) => {
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (id) setFocusId(id);
+    };
+    window.addEventListener("masroufi:bank-sms-launch", onLaunch);
+    return () => window.removeEventListener("masroufi:bank-sms-launch", onLaunch);
+  }, []);
+  const ordered = useMemo(() => {
+    if (!focusId) return items;
+    const first = items.find((entry) => entry.id === focusId);
+    return first ? [first, ...items.filter((entry) => entry.id !== focusId)] : items;
+  }, [items, focusId]);
+  const item: BankSmsEntry | undefined = ordered[0];
+  useEffect(() => {
+    if (!focusId || !item) return;
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusId, item?.id]);
   const incoming = item?.kind === "credit";
 
   useEffect(() => {
@@ -153,7 +174,7 @@ export function PendingBankSms() {
   const parsedAmount = Number(amount);
   const validAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= 1_000_000;
   return (
-    <section role="alert" aria-label={incoming ? "وارد جديد من رسالة البنك" : "مصروف جديد من رسالة البنك"} className="paper-card mb-4 space-y-3 rounded-lg border-2 border-primary/40 p-4">
+    <section ref={sectionRef} role="alert" aria-label={incoming ? "وارد جديد من رسالة البنك" : "مصروف جديد من رسالة البنك"} className="paper-card mb-4 space-y-3 rounded-lg border-2 border-primary/40 p-4">
       <h2 className="flex items-center gap-2 font-semibold">
         {incoming ? <ArrowDownLeft className="size-4 text-primary" aria-hidden /> : <BellRing className="size-4 text-primary" aria-hidden />}
         {incoming ? "وارد جديد من رسالة البنك" : "مصروف جديد من رسالة البنك"}

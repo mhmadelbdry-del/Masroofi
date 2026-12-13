@@ -74,6 +74,8 @@ interface BankSmsApi {
     /** The newest bank messages the scan read: the screen lists them together. */
     recent?: BankSmsRecent[];
   }>;
+  /** The transaction the notification opened the app for, handed over once. */
+  takeLaunch(): Promise<{ id: string; amount?: string; kind?: "debit" | "credit" | ""; sender?: string; merchant?: string; occurredAt?: string; accepted?: boolean }>;
   getPending(options: { ownerKey: string }): Promise<{ entries: BankSmsEntry[] }>;
   acknowledge(options: { ownerKey: string; id: string }): Promise<void>;
   clearQueue(): Promise<{ cleared: number }>;
@@ -82,6 +84,20 @@ interface BankSmsApi {
 export const BankSms = registerPlugin<BankSmsApi>("BankSms");
 export function bankSmsSupported() {
   return Capacitor.getPlatform() === "android" && Capacitor.isPluginAvailable("BankSms");
+}
+
+/**
+ * The transaction «سجّلها» on the notification opened the app for, or null when there
+ * is none, this is the browser, or the installed build does not know the method yet.
+ */
+export async function takeLaunchTarget(): Promise<{ id: string; amount?: string; kind?: string } | null> {
+  if (!bankSmsSupported()) return null;
+  try {
+    const target = await BankSms.takeLaunch();
+    return target && target.id ? target : null;
+  } catch {
+    return null;
+  }
 }
 
 /** «امسح رسائلي»: clears what the app stored on the phone. Recorded expenses are untouched. */

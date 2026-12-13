@@ -246,79 +246,81 @@ export function BankSmsSettings({
   const chosen = selected.filter(Boolean);
   return (
     <section className="paper-card space-y-3 rounded-lg p-4" aria-label="رسائل البنك أو المحفظة">
-      <h2 className="font-semibold">تسجيل مصروفات البنك أو المحفظة تلقائياً</h2>
-      <p className="text-sm leading-6 text-muted">
-        كل عملية تظهر لك بالسؤال «هل ترغب في تسجيلها؟»
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">رسائل البنك أو المحفظة</h2>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+            status.enabled && status.granted ? "bg-primary-soft text-primary" : "bg-bg-warm text-muted"
+          }`}
+        >
+          {status.enabled ? (status.granted ? "مفعّل" : "الإذن ناقص") : "متوقف"}
+        </span>
+      </div>
+
       {!supported ? (
-        <p className="rounded-md bg-primary-soft p-3 text-sm text-primary">
-          متاح في نسخة أندرويد التي تتضمن إضافة رسائل البنك أو المحفظة، وليس في المتصفح أو الآيفون.
-        </p>
+        <p className="rounded-md bg-primary-soft p-3 text-sm text-primary">متاح في نسخة أندرويد فقط.</p>
       ) : (
         <>
-          <p role="status" className="text-sm">
-            الحالة: {status.enabled ? (status.granted ? "مفعّل" : status.captureMode==="notifications" ? "إذن الإشعارات غير متاح" : "إذن الرسائل غير متاح") : "متوقف"}{" "}
-            · عمليات تنتظر المزامنة: {status.pending ?? 0}
-          </p>
           {sameOwner ? (
             <div className="space-y-2">
-                <p className="text-xs leading-5 text-muted">
-                  الضغط على «تشغيل» هو موافقتك على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً.
-                </p>
-                <Button
-                  className="w-full"
-                  disabled={
-                    busy ||
-                    status.enabled ||
-                    (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
-                  }
-                  onClick={() =>
-                    void run(async () => {
-                      const list = captureMode === "sms"
-                        ? chosen
-                        : [...new Set(senderFilter.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean))];
-                      if (captureMode === "sms" && list.length === 0)
-                        throw new Error("اختار مرسل واحد على الأقل من نتيجة المسح");
-                      if (list.length > 20 || list.some((s) => s.length > 40 || s.includes("*")))
-                        throw new Error("أسماء المرسلين غير صالحة");
-                      if (!(await BankSms.requestAccess({captureMode})).granted)
-                        throw new Error(
-                          captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
-                        );
-                      if (!(await BankSms.requestReadAccess()).granted)
-                        throw new Error("لازم إذن قراءة الرسائل الأول. اضغط «امنح إذن قراءة الرسائل» وجرب تاني.");
-                      const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
-                      if (typeof result?.saved === "number" && result.saved !== list.length)
-                        throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);
-                      await BankSms.requestNotifications();
-                      toast.success(`تم التفعيل على ${list.length} مرسل. كل عملية جديدة هتسألك عنها`);
-                    })
-                  }
-                >
-                  {busy ? "جارٍ التنفيذ…" : status.enabled ? "الميزة تعمل" : "تشغيل الميزة"}
-                </Button>
-            <Button
-              variant="outline"
-              className="w-full border-danger/50 text-danger hover:bg-danger/10"
-              disabled={busy || !status.enabled}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
+              <Button
+                className="w-full"
+                disabled={
+                  busy ||
+                  status.enabled ||
+                  (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
+                }
+                onClick={() =>
+                  void run(async () => {
+                    const list = captureMode === "sms"
+                      ? chosen
+                      : [...new Set(senderFilter.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean))];
+                    if (captureMode === "sms" && list.length === 0)
+                      throw new Error("اختار مرسل واحد على الأقل من نتيجة المسح");
+                    if (list.length > 20 || list.some((s) => s.length > 40 || s.includes("*")))
+                      throw new Error("أسماء المرسلين غير صالحة");
+                    if (!(await BankSms.requestAccess({captureMode})).granted)
+                      throw new Error(
+                        captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
+                      );
+                    if (!(await BankSms.requestReadAccess()).granted)
+                      throw new Error("لازم إذن قراءة الرسائل الأول. اضغط «امنح إذن قراءة الرسائل» وجرب تاني.");
+                    const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
+                    if (typeof result?.saved === "number" && result.saved !== list.length)
+                      throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);
+                    await BankSms.requestNotifications();
+                    toast.success(`تم التفعيل على ${list.length} مرسل. كل عملية جديدة هتسألك عنها`);
+                  })
+                }
+              >
+                {busy ? "جارٍ التنفيذ…" : status.enabled ? "الميزة تعمل" : "تشغيل الميزة"}
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full border-danger/50 text-danger hover:bg-danger/10"
+                disabled={busy || !status.enabled}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
+                    )
                   )
-                )
-                  void run(() => BankSms.disable());
-              }}
-            >
-              إيقاف الميزة
-            </Button>
+                    void run(() => BankSms.disable());
+                }}
+              >
+                إيقاف الميزة
+              </Button>
+              <p className="text-xs leading-5 text-muted">«تشغيل» معناها موافقتك على قراءة الرسائل وتسجيلها.</p>
             </div>
-          ) : null}
+          ) : (
+            <p role="alert" className="text-sm text-red-600">
+              الإعدادات مرتبطة بحساب آخر. أوقف الميزة وامسح الطابور قبل التفعيل هنا.
+            </p>
+          )}
+
           {!status.readGranted ? (
             <div className="space-y-2 rounded-md border border-danger/40 p-3">
-              <p className="text-sm text-danger">
-                إذن قراءة الرسائل مرفوض — من غيره التطبيق مش قادر يقرا رسايل البنك على تليفونه.
-              </p>
+              <p className="text-sm text-danger">إذن قراءة الرسائل مرفوض، ومن غيره مفيش قراءة.</p>
               <div className="flex gap-2">
                 <Button
                   size="sm"
@@ -327,13 +329,11 @@ export function BankSmsSettings({
                     void run(async () => {
                       const result = await BankSms.requestReadAccess();
                       if (!result.granted)
-                        throw new Error(
-                          "الإذن لسه مرفوض. لو أندرويد مبقاش بيسأل، اضغط «إعدادات التطبيق» وامنح «الرسائل» من هناك.",
-                        );
+                        throw new Error("الإذن لسه مرفوض. من «إعدادات التطبيق» امنح «الرسائل» وجرب تاني.");
                     })
                   }
                 >
-                  امنح إذن قراءة الرسائل
+                  امنح الإذن
                 </Button>
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void BankSms.openSettings()}>
                   إعدادات التطبيق
@@ -341,98 +341,79 @@ export function BankSmsSettings({
               </div>
             </div>
           ) : null}
-          <p className="text-xs leading-5 text-subtle">
-            التشخيص: إذن استقبال الرسائل {status.granted ? "ممنوح" : "غير ممنوح"} · إذن قراءة الرسائل{" "}
-            {status.readGranted ? "ممنوح" : "غير ممنوح"}
-            {scannedOnce ? ` · اتقرأ ${scanned.toLocaleString("ar-EG")} رسالة` : ""}
-          </p>
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={busy || appCode < 38}
-            onClick={() =>
-              void run(async () => {
-                // The processing rides on scanInbox, a method every installed build
-                // already answers, instead of a brand new native method.
-                const chosenPeriod = SCAN_PERIODS.find((item) => item.value === period) ?? SCAN_PERIODS[1];
-                const result = await BankSms.scanInbox({ days: chosenPeriod.days, apply: true });
-                setCandidates(result.senders);
-                setScanned(result.scanned);
-                setNewestSms(result.newest ?? null);
-                setPickedSms(result.picked ?? null);
-                setRecent(result.recent ?? []);
-                setScannedOnce(true);
-                setLatestResult(result.applied ?? { outcome: "stale" });
-              })
-            }
-          >
-            اقرأ آخر رسالة الآن
-          </Button>
-          {appCode > 0 && appCode < 38 ? (
-            <p className="text-xs leading-5 text-danger">
-              الزرار ده محتاج نسخة التطبيق ٣.١٥ أو أحدث. النسخة المثبتة عندك {appCode}.
-            </p>
-          ) : null}
-          {scannedOnce && appCode > 0 && appCode < 39 ? (
-            <p className="text-xs leading-5 text-muted">
-              قائمة «آخر ١٠ رسائل بنك» محتاجة نسخة التطبيق ٣.١٧ أو أحدث. النسخة المثبتة عندك {appCode}.
-            </p>
-          ) : null}
-          {latestResult ? (
-            <p className="rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
-              النتيجة:{" "}
-              {latestResult.outcome === "saved"
-                ? `${latestResult.kind === "credit" ? "وارد" : "اتسجلت"}${latestResult.amount ? ` — ${money(latestResult.amount)} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
-                : latestResult.outcome === "duplicate"
-                  ? "مكررة — اتسجلت قبل كده"
-                  : latestResult.outcome === "unparsed"
-                    ? "مفيش مبلغ مفهوم في الرسالة"
-                    : latestResult.outcome === "old"
-                      ? "قديمة قبل التفعيل"
-                      : latestResult.outcome === "off"
-                        ? "الميزة متوقفة — شغّلها الأول"
-                        : latestResult.outcome === "none"
-                          ? "مفيش رسالة من المرسلين المعلّمين"
-                          : latestResult.outcome === "stale"
-                            ? "النسخة المثبتة على التليفون أقدم من الموقع — نزّل آخر APK عشان الزرار ده يشتغل"
-                            : latestResult.outcome}
-            </p>
-          ) : null}
-          {scannedOnce && pickedSms?.at ? (
-            <div className="space-y-1 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
-              <p className="font-medium">
-                آخر رسالة من {pickedSms.sender || "المرسلين المعلّمين"}:{" "}
-                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(pickedSms.at))}
-              </p>
-              <p className="text-muted" dir="auto">«{(pickedSms.preview ?? "").slice(0, 60)}»</p>
-              <p className={pickedSms.parsed ? "text-primary" : "text-danger"}>
-                {pickedSms.parsed
-                  ? pickedSms.kind === "credit"
-                    ? "المبلغ مفهوم وهو وارد — هيتسجل كدخل، مش كمصروف"
-                    : "المبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
-                  : "مفيش مبلغ مفهوم في الرسالة (مشكلة في قراءة صيغة الرسالة)"}
-              </p>
+
+          {captureMode === "sms" ? (
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label>مرسلو العمليات</Label>
+                <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
+                  {scanning ? "جارٍ الفحص…" : "افحص رسائلي"}
+                </Button>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="bank-scan-period">فترة القراءة</Label>
+                <InlineSelect
+                  id="bank-scan-period"
+                  value={period}
+                  onChange={choosePeriod}
+                  ariaLabel="فترة قراءة الرسائل"
+                  options={SCAN_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
+                />
+              </div>
+              {scannedOnce ? (
+                <p className="text-xs text-muted">
+                  {scanned.toLocaleString("ar-EG")} رسالة · {chosen.length.toLocaleString("ar-EG")} مرسل مختار
+                </p>
+              ) : null}
+              {status.enabled && (status.senders?.length ?? 0) > 0 && !candidates.length ? (
+                <p className="rounded-md bg-primary-soft/40 p-2 text-xs leading-5">
+                  محفوظ: {(status.senders ?? []).join("، ")}
+                </p>
+              ) : null}
+              {candidates.length ? (
+                <ul className="space-y-1.5">
+                  {candidates.map((candidate) => {
+                    const on = chosen.some((s) => s.toLowerCase() === candidate.address.toLowerCase());
+                    return (
+                      <li key={candidate.address}>
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggle(candidate.address)}
+                          className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-right ${on ? "border-primary bg-primary-soft/40" : "border-border"}`}
+                        >
+                          <span
+                            aria-hidden
+                            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-xs ${on ? "border-primary bg-primary text-primary-fg" : "border-border-strong text-transparent"}`}
+                          >
+                            ✓
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="truncate font-medium" dir="ltr">{candidate.address}</span>
+                              <span className="shrink-0 text-xs text-muted">
+                                {candidate.count.toLocaleString("ar-EG")} رسالة
+                              </span>
+                            </span>
+                            {candidate.sample ? (
+                              <span dir="auto" className="mt-0.5 block truncate text-xs text-subtle">{candidate.sample}</span>
+                            ) : null}
+                            {candidate.amount ? (
+                              <span className="mt-0.5 block text-xs text-primary">
+                                آخر عملية: {money(candidate.amount)} جنيه
+                                {candidate.merchant ? ` · ${candidate.merchant}` : ""}
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
             </div>
           ) : null}
-          {scannedOnce && !pickedSms?.at && newestSms?.at ? (
-            <div className="space-y-1 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
-              <p className="font-medium">
-                أحدث رسالة في الجوال:{" "}
-                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(newestSms.at))}
-                {newestSms.sender ? ` · من ${newestSms.sender}` : ""}
-              </p>
-              <p className="text-muted" dir="auto">
-                «{(newestSms.preview ?? "").slice(0, 60)}»
-              </p>
-              <p className={newestSms.parsed && newestSms.allowed ? "text-primary" : "text-danger"}>
-                {!newestSms.allowed
-                  ? "المرسل مش في القائمة المسموح بها"
-                  : newestSms.parsed
-                    ? "المرسل مسموح والمبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
-                    : "المرسل مسموح، بس مفيش مبلغ مفهوم في الرسالة (دي مشكلة في قراءة صيغة الرسالة)"}
-              </p>
-            </div>
-          ) : null}
+
           {recent.length ? (
             <div className="space-y-1.5 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
               <p className="font-medium">آخر {recent.length.toLocaleString("ar-EG")} رسائل بنك</p>
@@ -456,132 +437,157 @@ export function BankSmsSettings({
               </ul>
             </div>
           ) : null}
-          {status.lastEvent?.outcome ? (
-            <p className="text-xs leading-5 text-subtle">آخر رسالة بنك: {outcomeText(status.lastEvent)}</p>
-          ) : null}
-          {status.storageWarning ? (
-            <p role="alert" className="text-sm text-red-600">
-              تعذر حفظ بعض العمليات. راجع مصروفاتك يدوياً.
-            </p>
-          ) : null}
-          {!sameOwner ? (
-            <p role="alert" className="text-sm text-red-600">
-              الإعدادات مرتبطة بحساب آخر. أوقف الميزة وامسح الطابور قبل التفعيل هنا.
-            </p>
-          ) : (
-            <>
-              {status.captureModes?.includes("notifications") ? <div className="space-y-2 rounded-md border border-border p-3">
-                <Label htmlFor="bank-capture-mode">طريقة التقاط الرسائل الجديدة</Label>
-                <InlineSelect
-                  id="bank-capture-mode"
-                  value={captureMode}
-                  onChange={(value) => setCaptureMode(value as "sms" | "notifications")}
-                  listClassName="max-h-40"
-                  options={[
-                    { value: "sms", label: "استقبال SMS بالإذن المخصص" },
-                    { value: "notifications", label: "إشعارات التطبيقات المحددة" },
-                  ]}
-                />
-                {captureMode==="notifications" ? <>
-                  <p className="text-sm leading-6">مصاريف يقرأ إشعارات التطبيقات المختارة فقط، ولا يحفظ نصها.</p>
-                  <fieldset className="max-h-48 space-y-2 overflow-y-auto"><legend className="text-sm font-medium">اختر التطبيقات المسموح بها فقط</legend>{status.notificationApps?.map(app=><label key={app.packageName} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={packages.includes(app.packageName)} onChange={e=>setPackages(e.target.checked?[...packages,app.packageName]:packages.filter(p=>p!==app.packageName))}/><span>{app.label}<span className="block break-all text-xs text-muted" dir="ltr">{app.packageName}</span></span></label>)}</fieldset>
-                </> : null}
-              </div> : null}
 
-              {captureMode === "sms" ? (
-                <div className="space-y-2 rounded-md border border-border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Label>مرسلو العمليات</Label>
-                    <Button type="button" variant="outline" size="sm" disabled={busy || scanning} onClick={() => void scan()}>
-                      {scanning ? "جارٍ الفحص…" : "افحص رسائلي"}
-                    </Button>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="bank-scan-period">فترة القراءة</Label>
-                    <InlineSelect
-                      id="bank-scan-period"
-                      value={period}
-                      onChange={choosePeriod}
-                      ariaLabel="فترة قراءة الرسائل"
-                      options={SCAN_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
-                    />
-                  </div>
-                  <p className="text-xs leading-5 text-muted">
-                    قم بتحديد رسائل البنك أو المحفظة المراد قراءتها وعدد الأشهر السابقة المراد فحصها
-                    وتسجيلها
-                  </p>
-                  {scannedOnce ? (
-                    <p className="text-xs text-muted">
-                      اتراجع {scanned.toLocaleString("ar-EG")} رسالة، و{chosen.length} مرسل مختار.
-                    </p>
-                  ) : null}
-                  {status.enabled && (status.senders?.length ?? 0) > 0 && !candidates.length ? (
-                    <p className="rounded-md bg-primary-soft/40 p-2 text-xs leading-5">
-                      محفوظ على الجهاز: {(status.senders ?? []).join("، ")}
-                    </p>
-                  ) : null}
-                  {candidates.length ? (
-                    <ul className="space-y-1.5">
-                      {candidates.map((candidate) => {
-                        const on = chosen.some((s) => s.toLowerCase() === candidate.address.toLowerCase());
-                        return (
-                          <li key={candidate.address}>
-                            <button
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggle(candidate.address)}
-                              className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-right ${on ? "border-primary bg-primary-soft/40" : "border-border"}`}
-                            >
-                              <span
-                                aria-hidden
-                                className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border text-xs ${on ? "border-primary bg-primary text-primary-fg" : "border-border-strong text-transparent"}`}
-                              >
-                                ✓
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-baseline justify-between gap-2">
-                                  <span className="truncate font-medium" dir="ltr">{candidate.address}</span>
-                                  <span className="shrink-0 text-xs text-muted">
-                                    {candidate.count.toLocaleString("ar-EG")} رسالة
-                                  </span>
-                                </span>
-                                {candidate.sample ? (
-                                  <span dir="auto" className="mt-0.5 block truncate text-xs text-subtle">{candidate.sample}</span>
-                                ) : null}
-                                {candidate.amount ? (
-                                  <span className="mt-0.5 block text-xs text-primary">
-                                    آخر عملية: {Number(candidate.amount).toLocaleString("ar-EG", { maximumFractionDigits: 2 })} جنيه
-                                    {candidate.merchant ? ` · ${candidate.merchant}` : ""}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="bank-senders">تصفية باسم المرسل أو عنوان الإشعار (اختياري)</Label>
-                  <Input
-                    id="bank-senders"
-                    value={senderFilter}
-                    onChange={(e) => setSenderFilter(e.target.value)}
-                    placeholder="اسم المرسل بالضبط، وافصل بين الأسماء بفاصلة"
+          <details className="rounded-md border border-border/70">
+            <summary className="cursor-pointer px-3 py-2 text-sm text-muted">تفاصيل</summary>
+            <div className="space-y-2 px-3 pb-3 text-xs leading-5">
+              <p>
+                آخر قراءة:{" "}
+                {scannedOnce
+                  ? `${clock(newestSms?.at ?? status.lastEvent?.at ?? Date.now())} · ${scanned.toLocaleString("ar-EG")} رسالة`
+                  : "لسه ما اقرأتش"}
+              </p>
+              <p>
+                عمليات تنتظر: {(status.pending ?? 0).toLocaleString("ar-EG")} · إذن الاستقبال:{" "}
+                {status.granted ? "ممنوح" : "غير ممنوح"} · إذن القراءة: {status.readGranted ? "ممنوح" : "غير ممنوح"}
+              </p>
+              {status.captureModes?.includes("notifications") ? (
+                <div className="space-y-2 rounded-md border border-border p-2">
+                  <Label htmlFor="bank-capture-mode">طريقة الالتقاط</Label>
+                  <InlineSelect
+                    id="bank-capture-mode"
+                    value={captureMode}
+                    onChange={(value) => setCaptureMode(value as "sms" | "notifications")}
+                    listClassName="max-h-40"
+                    options={[
+                      { value: "sms", label: "استقبال SMS" },
+                      { value: "notifications", label: "إشعارات التطبيقات" },
+                    ]}
                   />
-                  <p className="text-xs text-muted">
-                    مطابقة تامة، بدون نجمة. اتركه فاضياً لمعالجة التطبيقات المختارة فقط.
+                  {captureMode === "notifications" ? (
+                    <>
+                      <fieldset className="max-h-40 space-y-2 overflow-y-auto">
+                        <legend className="text-xs font-medium">التطبيقات المسموح بها</legend>
+                        {status.notificationApps?.map((app) => (
+                          <label key={app.packageName} className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={packages.includes(app.packageName)}
+                              onChange={(e) =>
+                                setPackages(
+                                  e.target.checked
+                                    ? [...packages, app.packageName]
+                                    : packages.filter((p) => p !== app.packageName),
+                                )
+                              }
+                            />
+                            <span>
+                              {app.label}
+                              <span className="block break-all text-subtle" dir="ltr">{app.packageName}</span>
+                            </span>
+                          </label>
+                        ))}
+                      </fieldset>
+                      <Input
+                        id="bank-senders"
+                        value={senderFilter}
+                        onChange={(e) => setSenderFilter(e.target.value)}
+                        placeholder="اسم المرسل بالضبط، مفصول بفاصلة"
+                      />
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={busy || appCode < 38}
+                onClick={() =>
+                  void run(async () => {
+                    // The processing rides on scanInbox, a method every installed build
+                    // already answers, instead of a brand new native method.
+                    const chosenPeriod = SCAN_PERIODS.find((item) => item.value === period) ?? SCAN_PERIODS[1];
+                    const result = await BankSms.scanInbox({ days: chosenPeriod.days, apply: true });
+                    setCandidates(result.senders);
+                    setScanned(result.scanned);
+                    setNewestSms(result.newest ?? null);
+                    setPickedSms(result.picked ?? null);
+                    setRecent(result.recent ?? []);
+                    setScannedOnce(true);
+                    setLatestResult(result.applied ?? { outcome: "stale" });
+                  })
+                }
+              >
+                اقرأ آخر رسالة الآن
+              </Button>
+              {appCode > 0 && appCode < 38 ? (
+                <p className="text-danger">الزرار ده محتاج نسخة التطبيق ٣.١٥ أو أحدث. المثبتة عندك {appCode}.</p>
+              ) : null}
+              {scannedOnce && appCode > 0 && appCode < 39 ? (
+                <p className="text-muted">قائمة آخر ١٠ رسائل محتاجة نسخة ٣.١٧ أو أحدث. المثبتة عندك {appCode}.</p>
+              ) : null}
+              {latestResult ? (
+                <p className="rounded-md bg-bg-warm/60 p-2">
+                  النتيجة:{" "}
+                  {latestResult.outcome === "saved"
+                    ? `${latestResult.kind === "credit" ? "وارد" : "اتسجلت"}${latestResult.amount ? ` — ${money(latestResult.amount)} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
+                    : latestResult.outcome === "duplicate"
+                      ? "مكررة — اتسجلت قبل كده"
+                      : latestResult.outcome === "unparsed"
+                        ? "مفيش مبلغ مفهوم في الرسالة"
+                        : latestResult.outcome === "old"
+                          ? "قديمة قبل التفعيل"
+                          : latestResult.outcome === "off"
+                            ? "الميزة متوقفة"
+                            : latestResult.outcome === "none"
+                              ? "مفيش رسالة من المرسلين المعلّمين"
+                              : latestResult.outcome === "stale"
+                                ? "النسخة المثبتة أقدم من الموقع — نزّل آخر APK"
+                                : latestResult.outcome}
+                </p>
+              ) : null}
+              {scannedOnce && pickedSms?.at ? (
+                <div className="space-y-1 rounded-md bg-bg-warm/60 p-2">
+                  <p className="font-medium">
+                    آخر رسالة من {pickedSms.sender || "المرسلين المعلّمين"}: {clock(pickedSms.at)}
+                  </p>
+                  <p className="text-muted" dir="auto">«{(pickedSms.preview ?? "").slice(0, 60)}»</p>
+                  <p className={pickedSms.parsed ? "text-primary" : "text-danger"}>
+                    {pickedSms.parsed
+                      ? pickedSms.kind === "credit"
+                        ? "وارد مفهوم — هيتسجل كدخل مش كمصروف"
+                        : "المبلغ مفهوم — المفروض تتسجل"
+                      : "مفيش مبلغ مفهوم في الرسالة"}
                   </p>
                 </div>
-              )}
-
-            </>
-          )}
+              ) : null}
+              {scannedOnce && !pickedSms?.at && newestSms?.at ? (
+                <div className="space-y-1 rounded-md bg-bg-warm/60 p-2">
+                  <p className="font-medium">
+                    أحدث رسالة في الجوال: {clock(newestSms.at)}
+                    {newestSms.sender ? ` · من ${newestSms.sender}` : ""}
+                  </p>
+                  <p className="text-muted" dir="auto">«{(newestSms.preview ?? "").slice(0, 60)}»</p>
+                  <p className={newestSms.parsed && newestSms.allowed ? "text-primary" : "text-danger"}>
+                    {!newestSms.allowed
+                      ? "المرسل مش في القائمة المسموح بها"
+                      : newestSms.parsed
+                        ? "المرسل مسموح والمبلغ مفهوم"
+                        : "المرسل مسموح، بس مفيش مبلغ مفهوم"}
+                  </p>
+                </div>
+              ) : null}
+              {status.lastEvent?.outcome ? (
+                <p className="text-subtle">آخر رسالة بنك: {outcomeText(status.lastEvent)}</p>
+              ) : null}
+              {status.storageWarning ? (
+                <p role="alert" className="text-sm text-red-600">تعذر حفظ بعض العمليات. راجع مصروفاتك يدوياً.</p>
+              ) : null}
+              <p className="text-subtle">راجع المصروفات، القراءة التلقائية قد تخطئ.</p>
+            </div>
+          </details>
         </>
       )}
-      <p className="text-xs leading-5 text-muted">راجع المصروفات فالقراءة التلقائية قد تخطئ</p>
       {error ? (
         <p role="alert" className="text-sm text-red-600">
           {error}

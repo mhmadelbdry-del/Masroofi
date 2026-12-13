@@ -83,6 +83,17 @@ final class BankSmsStore {
     }
     static synchronized void error(Context c) { prefs(c).edit().putBoolean("error", true).commit(); }
 
+    /** Which queued transaction the notification asked the app to open on. */
+    static synchronized void launch(Context c, String id) {
+        prefs(c).edit().putString("launch", id == null ? "" : id).commit();
+    }
+    /** That transaction's id, handed over once: the screen opens on it and the mark is cleared. */
+    static synchronized String takeLaunch(Context c) {
+        String id = prefs(c).getString("launch", "");
+        if (!id.isEmpty()) prefs(c).edit().putString("launch", "").commit();
+        return id;
+    }
+
     /** What happened to the last bank message the phone received, for the screen to show. */
     static synchronized void event(Context c, String sender, String outcome, String detail) {
         try {

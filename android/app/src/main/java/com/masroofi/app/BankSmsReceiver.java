@@ -15,6 +15,9 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 public class BankSmsReceiver extends BroadcastReceiver {
+    /** «سجّلها» carries the queued transaction it wants the app to open on. */
+    static final String EXTRA_ACCEPT_ID = "accept_entry_id";
+    static final String EXTRA_ACCEPT = "accept_entry";
     /** A carrier timestamp can sit a little behind the phone's clock. */
     private static final long CLOCK_GRACE_MS = 15L * 60L * 1000L;
     private static final String TAG = "MasroofiSms";
@@ -125,15 +128,18 @@ public class BankSmsReceiver extends BroadcastReceiver {
         builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title).setContentText(text)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending).setAutoCancel(true);
-        // Two actions that work with the app closed. No activity is started from here.
-        Intent accept = new Intent(context, BankSmsActionReceiver.class)
-            .setAction(BankSmsActionReceiver.ACTION_ACCEPT)
-            .putExtra(BankSmsActionReceiver.EXTRA_ID, entryId);
+        // «سجّلها» opens the app on this transaction. The activity itself does the accepting:
+        // Android 12+ forbids a notification from starting an activity through a receiver.
+        Intent accept = new Intent(context, MainActivity.class)
+            .setAction(Intent.ACTION_VIEW)
+            .putExtra(EXTRA_ACCEPT_ID, entryId)
+            .putExtra(EXTRA_ACCEPT, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Intent dismiss = new Intent(context, BankSmsActionReceiver.class)
             .setAction(BankSmsActionReceiver.ACTION_DISMISS)
             .putExtra(BankSmsActionReceiver.EXTRA_ID, entryId);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        builder.addAction(new Notification.Action.Builder(null, "سجّلها", PendingIntent.getBroadcast(context, notificationId(entryId) + 1, accept, flags)).build());
+        builder.addAction(new Notification.Action.Builder(null, "سجّلها", PendingIntent.getActivity(context, notificationId(entryId) + 1, accept, flags)).build());
         builder.addAction(new Notification.Action.Builder(null, "تجاهلها", PendingIntent.getBroadcast(context, notificationId(entryId) + 2, dismiss, flags)).build());
         manager.notify(notificationId(entryId), builder.build());
     }

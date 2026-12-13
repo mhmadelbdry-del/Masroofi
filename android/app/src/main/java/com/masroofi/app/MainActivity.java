@@ -1,5 +1,6 @@
 package com.masroofi.app;
 
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -45,6 +46,35 @@ public class MainActivity extends BridgeActivity {
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
         paintShellBackground();
+        acceptFromNotification(getIntent());
+    }
+
+    /** A warm start (the app was already open) arrives here instead of onCreate. */
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        acceptFromNotification(intent);
+    }
+
+    /**
+     * «سجّلها» on the notification opens this activity with the queued transaction.
+     * The tap is his yes: the entry is marked accepted, the notification goes, and the
+     * page is told which transaction to open on when it asks for it.
+     */
+    private void acceptFromNotification(Intent intent) {
+        try {
+            if (intent == null || !intent.getBooleanExtra(BankSmsReceiver.EXTRA_ACCEPT, false)) return;
+            String id = intent.getStringExtra(BankSmsReceiver.EXTRA_ACCEPT_ID);
+            if (id == null || id.isEmpty()) return;
+            BankSmsStore.markAccepted(this, id);
+            BankSmsReceiver.cancel(this, id);
+            BankSmsStore.launch(this, id);
+            // Handled once: a rotation or a resume must not open the same transaction again.
+            intent.removeExtra(BankSmsReceiver.EXTRA_ACCEPT);
+        } catch (Throwable ignored) {
+            // Never take the app down because of a notification tap.
+        }
     }
 
     /** Matches the page's own background so a dark phone never flashes a white sheet while loading. */

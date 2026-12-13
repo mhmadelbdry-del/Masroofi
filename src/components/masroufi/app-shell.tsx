@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,7 @@ import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
 import { PendingBankSms } from "./pending-bank-sms";
+import { takeLaunchTarget } from "@/lib/masroufi/bank-sms";
 import { MemberDot } from "./member-dot";
 import { useTheme } from "./theme";
 
@@ -62,6 +63,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       /* the address is cosmetic; the tab has already changed */
     }
   };
+
+  // «سجّلها» on the bank notification opens the app: land on the month tab with that
+  // transaction first, whether the app was closed or only in the background.
+  const goTabRef = useRef(goTab);
+  goTabRef.current = goTab;
+  const router = useRouter();
+  useEffect(() => {
+    let stopped = false;
+    const check = async () => {
+      const target = await takeLaunchTarget();
+      if (stopped || !target) return;
+      if (window.location.pathname !== "/") void router.navigate({ to: "/" });
+      goTabRef.current(0);
+      window.dispatchEvent(new CustomEvent("masroufi:bank-sms-launch", { detail: target }));
+    };
+    void check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [router]);
 
   useEffect(() => {
     if (lastPath.current === pathname) return;
