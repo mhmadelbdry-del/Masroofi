@@ -280,13 +280,13 @@ export function BankSmsSettings({
                   })
                 }
               >
-                {busy ? "جارٍ التنفيذ…" : "تشغيل الميزة"}
+                {busy ? "جارٍ التنفيذ…" : status.enabled ? "الميزة تعمل" : "تشغيل الميزة"}
               </Button>
             </>
           )}
           <Button
             variant="outline"
-            className="w-full"
+            className="w-full border-danger/50 text-danger hover:bg-danger/10"
             disabled={busy || !status.enabled}
             onClick={() => {
               if (

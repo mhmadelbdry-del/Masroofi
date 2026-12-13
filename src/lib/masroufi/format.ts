@@ -125,5 +125,7 @@ export function usageTone(spent: number, limit: number): "ok" | "warn" | "over" 
 
 export function usagePct(spent: number, limit: number): number {
   if (limit <= 0) return spent > 0 ? 100 : 0;
-  return Math.min(100, Math.round((spent / limit) * 100));
+  // The real figure: 4,205 spent of a 2,000 limit is 210%. The bar is what gets
+  // clamped to a full width, never the number he reads.
+  return Math.round((spent / limit) * 100);
 }

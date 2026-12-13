@@ -60,7 +60,7 @@ export function CategoryBar({
             tone === "warn" && "bg-warn",
             tone === "over" && "bg-danger",
           )}
-          style={{ width: `${pct}%` }}
+          style={{ width: `${Math.min(100, pct)}%` }}
         />
       </div>
       <div className="relative z-10 mt-2 flex items-center justify-between gap-2 whitespace-nowrap">

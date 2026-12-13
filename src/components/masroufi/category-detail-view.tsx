@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
@@ -79,7 +79,7 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
               tone === "warn" && "bg-warn",
               tone === "over" && "bg-danger",
             )}
-            style={{ width: `${pct}%` }}
+            style={{ width: `${Math.min(100, pct)}%` }}
           />
         </div>
         <p className="mt-2 text-xs text-subtle">استهلاك {pct}%</p>
@@ -137,6 +137,17 @@ function CategoryExpenseRow({
             className="grid size-8 shrink-0 place-items-center rounded-full text-muted"
           >
             <Pencil aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`حذف ${expense.description}`}
+            disabled={mut.remove.isPending}
+            onClick={() => {
+              if (window.confirm(`حذف مصروف «${expense.description}»؟`)) mut.remove.mutate(expense.id);
+            }}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-muted disabled:opacity-40"
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
           </button>
         </span>
         <p className="text-xs text-subtle">

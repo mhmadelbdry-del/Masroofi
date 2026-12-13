@@ -192,7 +192,7 @@ export function BudgetView() {
                       group.tone === "warn" && "bg-warn",
                       group.tone === "over" && "bg-danger",
                     )}
-                    style={{ width: `${group.pct}%` }}
+                    style={{ width: `${Math.min(100, group.pct)}%` }}
                   />
                 </div>
                 <div id={`group-${group.id}`} className={cn("mt-4 space-y-3", !group.open && "hidden")}>
