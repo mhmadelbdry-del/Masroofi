@@ -304,8 +304,16 @@ export function BankSmsSettings({
             disabled={busy || appCode < 38}
             onClick={() =>
               void run(async () => {
-                const result = await BankSms.processLatest();
-                setLatestResult(result);
+                // The processing rides on scanInbox, a method every installed build
+                // already answers, instead of a brand new native method.
+                const chosenPeriod = SCAN_PERIODS.find((item) => item.value === period) ?? SCAN_PERIODS[1];
+                const result = await BankSms.scanInbox({ days: chosenPeriod.days, apply: true });
+                setCandidates(result.senders);
+                setScanned(result.scanned);
+                setNewestSms(result.newest ?? null);
+                setPickedSms(result.picked ?? null);
+                setScannedOnce(true);
+                setLatestResult(result.applied ?? { outcome: "stale" });
               })
             }
           >
