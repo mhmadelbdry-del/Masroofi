@@ -44,6 +44,7 @@ public class BankSmsPlugin extends Plugin {
             try { out = new JSObject(cfg.toString()); } catch (JSONException ignored) { }
         } catch (Exception ignored) { }
         out.put("granted", getPermissionState("sms") == PermissionState.GRANTED);
+        out.put("readGranted", getPermissionState("readSms") == PermissionState.GRANTED);
         int pending = 0; boolean queueError = false;
         try { pending = BankSmsStore.queue(getContext()).length(); } catch (Exception e) { queueError = true; }
         out.put("pending", pending);
@@ -98,6 +99,7 @@ public class BankSmsPlugin extends Plugin {
                 JSObject out = new JSObject();
                 out.put("senders", scanSenders(days));
                 out.put("scanned", lastScanned);
+                out.put("newest", lastNewest);
                 call.resolve(out);
             } catch (Exception e) {
                 call.reject("Cannot read the SMS inbox");
@@ -114,6 +116,8 @@ public class BankSmsPlugin extends Plugin {
         return Math.max(1, Math.min(MAX_SCAN_DAYS, requested));
     }
     private int lastScanned = 0;
+    /** Timestamp of the newest message the scan actually saw, so the screen can say it. */
+    private long lastNewest = 0;
     private JSArray scanSenders(int days) throws JSONException {
         Map<String, Candidate> bySender = new LinkedHashMap<>();
         long since = System.currentTimeMillis() - days * 24L * 3600L * 1000L;
@@ -128,6 +132,8 @@ public class BankSmsPlugin extends Plugin {
                 Telephony.Sms.DATE + " DESC");
             while (cursor != null && cursor.moveToNext() && scanned < MAX_MESSAGES) {
                 scanned++;
+                long stamp = cursor.getLong(2);
+                if (stamp > lastNewest) lastNewest = stamp;
                 String address = cursor.getString(0);
                 String body = cursor.getString(1);
                 if (address == null || body == null) continue;

@@ -71,6 +71,7 @@ export function BankSmsSettings({
   const [candidates, setCandidates] = useState<BankSmsSender[]>([]);
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
+  const [newestSms, setNewestSms] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   // The read period is a preference on this phone: remembered per account, so the
@@ -128,6 +129,7 @@ export function BankSmsSettings({
       const result = await BankSms.scanInbox({ days: chosenPeriod.days });
       setCandidates(result.senders);
       setScanned(result.scanned);
+      setNewestSms(result.newest ?? null);
       setScannedOnce(true);
       if (result.senders.length === 0)
         setError(`مفيش رسائل شكلها عمليات بنك في ${chosenPeriod.label} على الجهاز.`);
@@ -197,6 +199,17 @@ export function BankSmsSettings({
           <p role="status" className="text-sm">
             الحالة: {status.enabled ? (status.granted ? "مفعّل" : status.captureMode==="notifications" ? "إذن الإشعارات غير متاح" : "إذن الرسائل غير متاح") : "متوقف"}{" "}
             · عمليات تنتظر المزامنة: {status.pending ?? 0}
+          </p>
+          <p className="text-xs leading-5 text-subtle">
+            التشخيص: إذن استقبال الرسائل {status.granted ? "ممنوح" : "غير ممنوح"} · إذن قراءة الرسائل{" "}
+            {status.readGranted ? "ممنوح" : "غير ممنوح"}
+            {scannedOnce
+              ? ` · اتقرأ ${scanned.toLocaleString("ar-EG")} رسالة${
+                  newestSms
+                    ? ` · أحدث رسالة في الجوال ${new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(newestSms))}`
+                    : ""
+                }`
+              : ""}
           </p>
           {status.lastEvent?.outcome ? (
             <p className="text-xs leading-5 text-subtle">آخر رسالة بنك: {outcomeText(status.lastEvent)}</p>
