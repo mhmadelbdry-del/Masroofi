@@ -282,7 +282,8 @@ public class BankSmsPlugin extends Plugin {
                     item.put("preview", BankSmsParser.preview(body, 60));
                     item.put("amount", read == null ? "" : read.amount.toPlainString());
                     item.put("kind", read == null ? "" : read.kindId());
-                    item.put("key", BankSmsStore.hash(address.trim().toUpperCase(Locale.ROOT) + "|" + stamp + "|" + body));
+                    try { item.put("key", BankSmsStore.hash(address.trim().toUpperCase(Locale.ROOT) + "|" + stamp + "|" + body)); }
+                    catch (Exception ignored) { item.put("key", ""); }
                     recent.add(item);
                 }
                 String key = address.trim().toUpperCase(Locale.ROOT);
@@ -310,15 +311,7 @@ public class BankSmsPlugin extends Plugin {
             if (cursor != null) cursor.close();
         }
         lastScanned = scanned;
-        try {
-            JSONArray allowed = BankSmsStore.config(getContext()).optJSONArray("senders");
-            newestAllowed = false;
-            if (allowed != null) {
-                for (int i = 0; i < allowed.length(); i++) {
-                    if (BankSmsReceiver.sameSender(newestSender, allowed.getString(i))) newestAllowed = true;
-                }
-            }
-        } catch (Exception ignored) { }
+        newestAllowed = isPicked(newestSender, allowed);
         List<Candidate> ranked = new ArrayList<>();
         for (Candidate candidate : bySender.values()) {
             candidate.score = candidate.debitCount * 20 + candidate.bankCount * 5;
