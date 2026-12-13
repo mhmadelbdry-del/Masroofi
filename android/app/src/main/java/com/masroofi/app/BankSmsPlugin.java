@@ -33,14 +33,23 @@ public class BankSmsPlugin extends Plugin {
         requestPermissionForAlias("notifications", call, "notificationsResult");
     }
     @PermissionCallback private void notificationsResult(PluginCall call) { call.resolve(); }
+    /**
+     * The saved activation is what the screen needs first, so nothing else is allowed
+     * to fail this call: an unreadable queue is reported beside it, never instead of it.
+     */
     @PluginMethod public void getStatus(PluginCall call) {
+        JSObject out = new JSObject();
         try {
             JSONObject cfg = BankSmsStore.config(getContext());
-            JSObject out = new JSObject(cfg.toString());
-            out.put("granted", getPermissionState("sms") == PermissionState.GRANTED);
-            out.put("pending", BankSmsStore.queue(getContext()).length());
-            out.put("storageWarning", BankSmsStore.hasError(getContext())); call.resolve(out);
-        } catch (Exception e) { call.reject("Cannot read bank SMS settings or queue"); }
+            try { out = new JSObject(cfg.toString()); } catch (JSONException ignored) { }
+        } catch (Exception ignored) { }
+        out.put("granted", getPermissionState("sms") == PermissionState.GRANTED);
+        int pending = 0; boolean queueError = false;
+        try { pending = BankSmsStore.queue(getContext()).length(); } catch (Exception e) { queueError = true; }
+        out.put("pending", pending);
+        out.put("queueError", queueError);
+        out.put("storageWarning", BankSmsStore.hasError(getContext()));
+        call.resolve(out);
     }
     @PluginMethod public void configure(PluginCall call) {
         try {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BankSms,
@@ -54,6 +54,9 @@ export function BankSmsSettings({
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
   const [consent, setConsent] = useState(false);
+  // He already agreed when he turned it on; the box comes back ticked after a restart
+  // unless he unticks it himself in this session.
+  const consentTouched = useRef(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [period, setPeriod] = useState("30");
@@ -66,6 +69,7 @@ export function BankSmsSettings({
       setPackages(next.packages ?? []);
       setSelected(next.senders ?? []);
       setSenderFilter((next.senders ?? []).join(", "));
+      if (next.enabled && !consentTouched.current) setConsent(true);
     }
   }
   useEffect(() => {
@@ -188,6 +192,11 @@ export function BankSmsSettings({
                       اتراجع {scanned.toLocaleString("ar-EG")} رسالة، و{chosen.length} مرسل مختار.
                     </p>
                   ) : null}
+                  {status.enabled && (status.senders?.length ?? 0) > 0 && !candidates.length ? (
+                    <p className="rounded-md bg-primary-soft/40 p-2 text-xs leading-5">
+                      محفوظ على الجهاز: {(status.senders ?? []).join("، ")}
+                    </p>
+                  ) : null}
                   {candidates.length ? (
                     <ul className="space-y-1.5">
                       {candidates.map((candidate) => {
@@ -249,7 +258,10 @@ export function BankSmsSettings({
                 <input
                   type="checkbox"
                   checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
+                  onChange={(e) => {
+                    consentTouched.current = true;
+                    setConsent(e.target.checked);
+                  }}
                   className="mt-1 size-4"
                 />
                 <span>
