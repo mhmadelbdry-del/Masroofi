@@ -108,12 +108,13 @@ final class BankSmsStore {
     }
 
     /** What happened to the last bank message the phone received, for the screen to show. */
-    static synchronized void event(Context c, String sender, String outcome, String detail) {
+    static synchronized void event(Context c, String sender, String outcome, String detail, String source) {
         try {
             JSONObject e = new JSONObject();
             e.put("at", System.currentTimeMillis());
             if (sender != null) e.put("sender", sender.trim());
             e.put("outcome", outcome);
+            if (source != null) e.put("source", source);
             if (detail != null) e.put("detail", detail);
             prefs(c).edit().putString("lastEvent", e.toString()).commit();
         } catch (Exception ignored) { }

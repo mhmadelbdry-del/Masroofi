@@ -199,11 +199,12 @@ public class BankSmsPlugin extends Plugin {
                 entry.put("occurredAt", format.format(new java.util.Date(stamp)));
                 entry.put("categoryId", config.optString("categoryId"));
                 entry.put("ownerKey", config.optString("ownerKey"));
-                boolean stored = BankSmsStore.enqueue(context, entry);
-                outcome = stored ? "saved" : "duplicate";
-                if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"), kind);
+                // A read he asked for inside the app never raises a notification: the
+                // screen already tells him what happened, and the phone cannot know
+                // whether the server recorded this message long ago.
+                outcome = BankSmsStore.enqueue(context, entry) ? "saved" : "duplicate";
             }
-            BankSmsStore.event(context, sender, outcome, "manual");
+            BankSmsStore.event(context, sender, outcome, "manual", "manual");
             out.put("outcome", outcome);
             out.put("sender", sender);
             out.put("amount", amount == null ? "" : amount.toPlainString());
@@ -438,11 +439,9 @@ public class BankSmsPlugin extends Plugin {
                     entry.put("occurredAt", format.format(new java.util.Date(stamp)));
                     entry.put("categoryId", config.optString("categoryId"));
                     entry.put("ownerKey", config.optString("ownerKey"));
-                    boolean stored = BankSmsStore.enqueue(context, entry);
-                    outcome = stored ? "saved" : "duplicate";
-                    if (stored) BankSmsReceiver.notifyLatest(context, amount, sender, entry.getString("id"), kind);
+                    outcome = BankSmsStore.enqueue(context, entry) ? "saved" : "duplicate";
                 }
-                BankSmsStore.event(context, sender, outcome, "manual");
+                BankSmsStore.event(context, sender, outcome, "manual", "manual");
                 out.put("outcome", outcome);
                 out.put("sender", sender);
                 out.put("preview", BankSmsParser.preview(body));

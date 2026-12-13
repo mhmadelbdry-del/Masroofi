@@ -15,8 +15,8 @@ export interface BankSmsStatus {
   readGranted?: boolean;
   pending?: number;
   storageWarning?: boolean;
-  /** What the phone did with the last bank message it received. */
-  lastEvent?: { at?: number; sender?: string; outcome?: string; detail?: string };
+  /** What the phone did with the last bank message it received, and where it came from. */
+  lastEvent?: { at?: number; sender?: string; outcome?: string; detail?: string; source?: string };
 }
 export interface BankSmsEntry {
   id: string;
@@ -120,7 +120,16 @@ export async function listPendingBankSms(ownerKey: string): Promise<BankSmsEntry
   const mine = entries.filter((entry) => entry.ownerKey === ownerKey);
   if (mine.length === 0) return mine;
   try {
-    const { keys } = await bankSmsRecordedKeys({ data: { ownerKey, keys: mine.map((entry) => entry.id) } });
+    const { keys } = await bankSmsRecordedKeys({
+      data: {
+        ownerKey,
+        entries: mine.map((entry) => ({
+          key: entry.id,
+          amount: entry.amount ? Number(entry.amount) : undefined,
+          occurredAt: entry.occurredAt || undefined,
+        })),
+      },
+    });
     const done = new Set(keys);
     if (done.size === 0) return mine;
     for (const entry of mine) if (done.has(entry.id)) void BankSms.acknowledge({ ownerKey, id: entry.id });

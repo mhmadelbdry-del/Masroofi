@@ -1235,27 +1235,48 @@ export const importBankIncome = createServerFn({ method: "POST" })
     throw new Error("تعذر تسجيل الوارد");
   });
 
-/** Which of these bank messages are already recorded, as an expense or as income. */
+/**
+ * Which of these bank messages are already recorded, as an expense or as income.
+ * Matched on the message key, and — when the phone's key for a message differs by a
+ * character — on the amount and the moment, so a recorded transaction is never offered twice.
+ */
 export const bankSmsRecordedKeys = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((d: unknown) => z.object({
     ownerKey: z.string().min(1).max(300),
-    keys: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(50),
+    entries: z.array(z.object({
+      key: z.string().regex(/^[a-f0-9]{64}$/),
+      amount: z.number().min(0).max(1_000_000).optional(),
+      occurredAt: z.string().datetime().optional(),
+    })).max(50),
   }).parse(d))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const mine = await membership(sql, context.userId);
     if (!mine || data.ownerKey !== JSON.stringify([context.userId, mine.household_id, mine.member_id])) throw new Error("تغير الحساب أو الأسرة");
-    if (data.keys.length === 0) return { keys: [] as string[] };
-    const list = data.keys.join(",");
-    const rows = await sql<{ key: string }>`
-      select sms_key as key from bank_sms_receipts
-        where owner_user_id = ${context.userId} and sms_key = any(string_to_array(${list}, ','))
-      union
-      select bank_sms_key as key from bank_incomes
-        where owner_user_id = ${context.userId} and bank_sms_key = any(string_to_array(${list}, ','))
+    if (data.entries.length === 0) return { keys: [] as string[] };
+    const rows = await sql<{ key: string | null; amount: string; at: string }>`
+      select bank_sms_key as key, amount, occurred_at as at from expenses
+        where bank_sms_owner = ${context.userId} and bank_sms_key is not null
+          and occurred_at >= now() - interval '400 days'
+      union all
+      select bank_sms_key as key, amount, occurred_at as at from bank_incomes
+        where owner_user_id = ${context.userId} and occurred_at >= now() - interval '400 days'
     `;
-    return { keys: rows.map((row) => row.key) };
+    const recorded = new Set(rows.map((row) => row.key).filter((key): key is string => Boolean(key)));
+    const moments = rows.map((row) => ({ amount: Number(row.amount), at: new Date(row.at).getTime() }));
+    const matched: string[] = [];
+    for (const entry of data.entries) {
+      if (recorded.has(entry.key)) {
+        matched.push(entry.key);
+        continue;
+      }
+      if (entry.amount == null || !entry.occurredAt) continue;
+      const at = new Date(entry.occurredAt).getTime();
+      const same = moments.some((row) => Math.abs(row.amount - entry.amount!) < 0.005 && Math.abs(row.at - at) <= 120_000);
+      if (same) matched.push(entry.key);
+    }
+    return { keys: matched };
   });
 
 export type DeletionKind = "expense" | "category" | "group" | "request";

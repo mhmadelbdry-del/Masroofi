@@ -89,7 +89,7 @@ public class BankSmsReceiver extends BroadcastReceiver {
     }
 
     private static void record(Context context, String sender, String outcome, String detail) {
-        BankSmsStore.event(context, sender, outcome, detail);
+        BankSmsStore.event(context, sender, outcome, detail, "live");
         android.util.Log.i(TAG, outcome + (sender == null ? "" : " from " + sender) + (detail == null ? "" : " (" + detail + ")"));
     }
 
