@@ -532,7 +532,7 @@ export function BankSmsSettings({
                   {latestResult.outcome === "saved"
                     ? `${latestResult.kind === "credit" ? "وارد" : "اتسجلت"}${latestResult.amount ? ` — ${money(latestResult.amount)} جنيه` : ""}${latestResult.sender ? ` من ${latestResult.sender}` : ""}`
                     : latestResult.outcome === "duplicate"
-                      ? "مكررة — اتسجلت قبل كده"
+                      ? "متسجلة قبل كده — مفيش إشعار"
                       : latestResult.outcome === "unparsed"
                         ? "مفيش مبلغ مفهوم في الرسالة"
                         : latestResult.outcome === "old"

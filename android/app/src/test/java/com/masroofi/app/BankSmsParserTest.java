@@ -29,6 +29,12 @@ public final class BankSmsParserTest {
         else { fail++; System.out.println("FAIL  " + label + " -> review=" + got + " (want " + want + ")"); }
     }
 
+    static void checkSeen(String label, String list, String key, boolean want) {
+        boolean got = BankSmsSeen.has(list, key);
+        if (got == want) { pass++; System.out.println("PASS  " + label + " -> " + got); }
+        else { fail++; System.out.println("FAIL  " + label + " -> " + got + " (want " + want + ")"); }
+    }
+
     public static void main(String[] args) {
         // The message that stopped the app on the phone.
         check("CA-Egypt credited (the one that failed)",
@@ -94,6 +100,19 @@ public final class BankSmsParserTest {
 
         checkReview("Arabic debit with no amount", "تم خصم مبلغ غير معروف", true);
         checkReview("transfer with no direction", "تم تحويل 20 جم", false);
+
+        // The key of a message never changes, so a recorded one is never offered again.
+        String key = "a".repeat(64);
+        checkSeen("nothing remembered yet", "", key, false);
+        String list = BankSmsSeen.add("", key);
+        checkSeen("remembered after recording", list, key, true);
+        checkSeen("adding it again does not duplicate", BankSmsSeen.add(list, key), key, true);
+        if (BankSmsSeen.add(list, key).split(",").length != 1) { fail++; System.out.println("FAIL  duplicate key stored twice"); } else pass++;
+        StringBuilder full = new StringBuilder();
+        for (int i = 0; i < BankSmsSeen.MAX + 5; i++) full = new StringBuilder(BankSmsSeen.add(full.toString(), String.format("%064d", i)));
+        if (full.toString().split(",").length == BankSmsSeen.MAX) pass++; else { fail++; System.out.println("FAIL  seen list not capped"); }
+        checkSeen("oldest key dropped once full", full.toString(), String.format("%064d", 0), false);
+        checkSeen("newest key kept", full.toString(), String.format("%064d", BankSmsSeen.MAX + 4), true);
 
         String preview = BankSmsParser.preview(
             "Your card/account 7499 was credited by EGP2,000.00 on 13/12", 60);

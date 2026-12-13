@@ -42,6 +42,8 @@ final class BankSmsStore {
         if (!prefs(c).edit().putString("config", config.toString()).commit()) throw new Exception("Storage unavailable");
     }
     static synchronized boolean enqueue(Context c, JSONObject entry) throws Exception {
+        // Recorded or dismissed before: this message must never ask again.
+        if (seen(c, entry.getString("id"))) return false;
         JSONArray q = queue(c);
         for (int i = 0; i < q.length(); i++) if (q.getJSONObject(i).getString("id").equals(entry.getString("id"))) return false;
         if (q.length() >= 500) { prefs(c).edit().putBoolean("overflow", true).commit(); return false; }
@@ -52,6 +54,7 @@ final class BankSmsStore {
         JSONArray old = queue(c), next = new JSONArray();
         for (int i = 0; i < old.length(); i++) if (!old.getJSONObject(i).getString("id").equals(id)) next.put(old.get(i));
         saveQueue(c, next);
+        remember(c, id);
     }
 
     /** He tapped «سجّلها» on the notification: the app records it without asking again. */
@@ -64,11 +67,12 @@ final class BankSmsStore {
         saveQueue(c, q);
     }
 
-    /** He tapped «تجاهلها»: forget this transaction, keep everything else. */
+    /** He tapped «تجاهلها»: forget this transaction, and never ask about this message again. */
     static synchronized void drop(Context c, String id) throws Exception {
         JSONArray old = queue(c), next = new JSONArray();
         for (int i = 0; i < old.length(); i++) if (!old.getJSONObject(i).getString("id").equals(id)) next.put(old.get(i));
         saveQueue(c, next);
+        remember(c, id);
     }
 
     /** «امسح رسائلي»: clear what the app stored on the phone. Recorded expenses are untouched. */
@@ -82,6 +86,15 @@ final class BankSmsStore {
         if (!prefs(c).edit().clear().commit()) throw new Exception("Storage unavailable");
     }
     static synchronized void error(Context c) { prefs(c).edit().putBoolean("error", true).commit(); }
+
+    /** Has this message already been recorded or dismissed on this phone? */
+    static synchronized boolean seen(Context c, String id) {
+        return BankSmsSeen.has(prefs(c).getString("seen", ""), id);
+    }
+    /** Keeps the message out of the queue for good, so a re-read cannot raise it again. */
+    private static synchronized void remember(Context c, String id) {
+        prefs(c).edit().putString("seen", BankSmsSeen.add(prefs(c).getString("seen", ""), id)).commit();
+    }
 
     /** Which queued transaction the notification asked the app to open on. */
     static synchronized void launch(Context c, String id) {

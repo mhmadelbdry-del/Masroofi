@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { bankSmsRecordedKeys } from "./queries";
 
 export interface BankSmsStatus {
   enabled?: boolean;
@@ -106,11 +107,25 @@ export async function clearStoredBankSms(): Promise<number> {
   const result = await BankSms.clearQueue();
   return Number(result?.cleared ?? 0);
 }
-/** Every transaction waiting on the device for him to say yes and pick a name and a category. */
+/**
+ * Every transaction waiting on the device for him to say yes and pick a name and a category.
+ * One that is already recorded (as an expense or as income) is acknowledged on the phone and
+ * never shown again, so a message he already dealt with cannot ask him twice.
+ */
 export async function listPendingBankSms(ownerKey: string): Promise<BankSmsEntry[]> {
   if (!bankSmsSupported()) return [];
   const status = await BankSms.getStatus();
   if (!status.enabled || status.ownerKey !== ownerKey) return [];
   const { entries } = await BankSms.getPending({ ownerKey });
-  return entries.filter((entry) => entry.ownerKey === ownerKey);
+  const mine = entries.filter((entry) => entry.ownerKey === ownerKey);
+  if (mine.length === 0) return mine;
+  try {
+    const { keys } = await bankSmsRecordedKeys({ data: { ownerKey, keys: mine.map((entry) => entry.id) } });
+    const done = new Set(keys);
+    if (done.size === 0) return mine;
+    for (const entry of mine) if (done.has(entry.id)) void BankSms.acknowledge({ ownerKey, id: entry.id });
+    return mine.filter((entry) => !done.has(entry.id));
+  } catch {
+    return mine;
+  }
 }
