@@ -130,6 +130,7 @@ export function BankSmsSettings({
       setCandidates(result.senders);
       setScanned(result.scanned);
       setNewestSms(result.newest ?? null);
+      await reload();
       setScannedOnce(true);
       if (result.senders.length === 0)
         setError(`مفيش رسائل شكلها عمليات بنك في ${chosenPeriod.label} على الجهاز.`);
@@ -200,6 +201,33 @@ export function BankSmsSettings({
             الحالة: {status.enabled ? (status.granted ? "مفعّل" : status.captureMode==="notifications" ? "إذن الإشعارات غير متاح" : "إذن الرسائل غير متاح") : "متوقف"}{" "}
             · عمليات تنتظر المزامنة: {status.pending ?? 0}
           </p>
+          {!status.readGranted ? (
+            <div className="space-y-2 rounded-md border border-danger/40 p-3">
+              <p className="text-sm text-danger">
+                إذن قراءة الرسائل مرفوض — من غيره التطبيق مش قادر يقرا رسايل البنك على تليفونه.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const result = await BankSms.requestReadAccess();
+                      if (!result.granted)
+                        throw new Error(
+                          "الإذن لسه مرفوض. لو أندرويد مبقاش بيسأل، اضغط «إعدادات التطبيق» وامنح «الرسائل» من هناك.",
+                        );
+                    })
+                  }
+                >
+                  امنح إذن قراءة الرسائل
+                </Button>
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void BankSms.openSettings()}>
+                  إعدادات التطبيق
+                </Button>
+              </div>
+            </div>
+          ) : null}
           <p className="text-xs leading-5 text-subtle">
             التشخيص: إذن استقبال الرسائل {status.granted ? "ممنوح" : "غير ممنوح"} · إذن قراءة الرسائل{" "}
             {status.readGranted ? "ممنوح" : "غير ممنوح"}
@@ -355,6 +383,8 @@ export function BankSmsSettings({
                       throw new Error(
                         captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
                       );
+                    if (!(await BankSms.requestReadAccess()).granted)
+                      throw new Error("لازم إذن قراءة الرسائل الأول. اضغط «امنح إذن قراءة الرسائل» وجرب تاني.");
                     const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
                     if (typeof result?.saved === "number" && result.saved !== list.length)
                       throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);

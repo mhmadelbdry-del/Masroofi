@@ -28,6 +28,23 @@ public class BankSmsPlugin extends Plugin {
     @PermissionCallback private void smsResult(PluginCall call) {
         JSObject result = new JSObject(); result.put("granted", getPermissionState("sms") == PermissionState.GRANTED); call.resolve(result);
     }
+    /** READ_SMS on its own, so the screen can ask for it in place instead of on the first scan. */
+    @PluginMethod public void requestReadAccess(PluginCall call) { requestPermissionForAlias("readSms", call, "readAccessResult"); }
+    @PermissionCallback private void readAccessResult(PluginCall call) {
+        JSObject out = new JSObject();
+        out.put("granted", getPermissionState("readSms") == PermissionState.GRANTED);
+        call.resolve(out);
+    }
+    /** Android stops showing the dialog after two refusals: this opens the app's own page. */
+    @PluginMethod public void openSettings(PluginCall call) {
+        try {
+            android.content.Intent intent = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) { call.reject("SETTINGS_FAILED"); }
+    }
     @PluginMethod public void requestNotifications(PluginCall call) {
         if (android.os.Build.VERSION.SDK_INT < 33) { call.resolve(); return; }
         requestPermissionForAlias("notifications", call, "notificationsResult");
