@@ -70,7 +70,7 @@ public class BankSmsReceiver extends BroadcastReceiver {
     }
 
     /** Same number, whatever the spacing, the case or the country prefix. */
-    private static boolean sameSender(String a, String b) {
+    static boolean sameSender(String a, String b) {
         if (a == null || b == null) return false;
         String left = a.trim(), right = b.trim();
         if (left.equalsIgnoreCase(right)) return true;

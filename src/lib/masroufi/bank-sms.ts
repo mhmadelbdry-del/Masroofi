@@ -49,7 +49,13 @@ interface BankSmsApi {
   getStatus(): Promise<BankSmsStatus>;
   configure(options: { packages?: string[]; captureMode?: "sms" | "notifications"; senders: string[]; categoryId?: string; ownerKey: string }): Promise<{ saved?: number }>;
   /** Reads the inbox on the device. `days` is the period picked on the screen (default 30). */
-  scanInbox(options?: { days?: number }): Promise<{ senders: BankSmsSender[]; scanned: number; newest?: number }>;
+  scanInbox(options?: { days?: number }): Promise<{
+    senders: BankSmsSender[];
+    scanned: number;
+    newest?: { at?: number; sender?: string; preview?: string; parsed?: boolean; allowed?: boolean };
+    /** The newest message from a sender he actually picked. */
+    picked?: { at?: number; sender?: string; preview?: string; parsed?: boolean };
+  }>;
   getPending(options: { ownerKey: string }): Promise<{ entries: BankSmsEntry[] }>;
   acknowledge(options: { ownerKey: string; id: string }): Promise<void>;
   clearQueue(): Promise<{ cleared: number }>;

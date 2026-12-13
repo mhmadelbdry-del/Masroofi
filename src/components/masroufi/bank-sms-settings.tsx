@@ -71,7 +71,8 @@ export function BankSmsSettings({
   const [candidates, setCandidates] = useState<BankSmsSender[]>([]);
   const [scanned, setScanned] = useState(0);
   const [scannedOnce, setScannedOnce] = useState(false);
-  const [newestSms, setNewestSms] = useState<number | null>(null);
+  const [newestSms, setNewestSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean; allowed?: boolean } | null>(null);
+  const [pickedSms, setPickedSms] = useState<{ at?: number; sender?: string; preview?: string; parsed?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   // The read period is a preference on this phone: remembered per account, so the
@@ -130,6 +131,7 @@ export function BankSmsSettings({
       setCandidates(result.senders);
       setScanned(result.scanned);
       setNewestSms(result.newest ?? null);
+      setPickedSms(result.picked ?? null);
       await reload();
       setScannedOnce(true);
       if (result.senders.length === 0)
@@ -201,6 +203,60 @@ export function BankSmsSettings({
             الحالة: {status.enabled ? (status.granted ? "مفعّل" : status.captureMode==="notifications" ? "إذن الإشعارات غير متاح" : "إذن الرسائل غير متاح") : "متوقف"}{" "}
             · عمليات تنتظر المزامنة: {status.pending ?? 0}
           </p>
+          {sameOwner ? (
+            <div className="space-y-2">
+                <p className="text-xs leading-5 text-muted">
+                  الضغط على «تشغيل» هو موافقتك على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً.
+                </p>
+                <Button
+                  className="w-full"
+                  disabled={
+                    busy ||
+                    status.enabled ||
+                    (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
+                  }
+                  onClick={() =>
+                    void run(async () => {
+                      const list = captureMode === "sms"
+                        ? chosen
+                        : [...new Set(senderFilter.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean))];
+                      if (captureMode === "sms" && list.length === 0)
+                        throw new Error("اختار مرسل واحد على الأقل من نتيجة المسح");
+                      if (list.length > 20 || list.some((s) => s.length > 40 || s.includes("*")))
+                        throw new Error("أسماء المرسلين غير صالحة");
+                      if (!(await BankSms.requestAccess({captureMode})).granted)
+                        throw new Error(
+                          captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
+                        );
+                      if (!(await BankSms.requestReadAccess()).granted)
+                        throw new Error("لازم إذن قراءة الرسائل الأول. اضغط «امنح إذن قراءة الرسائل» وجرب تاني.");
+                      const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
+                      if (typeof result?.saved === "number" && result.saved !== list.length)
+                        throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);
+                      await BankSms.requestNotifications();
+                      toast.success(`تم التفعيل على ${list.length} مرسل. كل عملية جديدة هتسألك عنها`);
+                    })
+                  }
+                >
+                  {busy ? "جارٍ التنفيذ…" : status.enabled ? "الميزة تعمل" : "تشغيل الميزة"}
+                </Button>
+            <Button
+              variant="outline"
+              className="w-full border-danger/50 text-danger hover:bg-danger/10"
+              disabled={busy || !status.enabled}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
+                  )
+                )
+                  void run(() => BankSms.disable());
+              }}
+            >
+              إيقاف الميزة
+            </Button>
+            </div>
+          ) : null}
           {!status.readGranted ? (
             <div className="space-y-2 rounded-md border border-danger/40 p-3">
               <p className="text-sm text-danger">
@@ -231,14 +287,41 @@ export function BankSmsSettings({
           <p className="text-xs leading-5 text-subtle">
             التشخيص: إذن استقبال الرسائل {status.granted ? "ممنوح" : "غير ممنوح"} · إذن قراءة الرسائل{" "}
             {status.readGranted ? "ممنوح" : "غير ممنوح"}
-            {scannedOnce
-              ? ` · اتقرأ ${scanned.toLocaleString("ar-EG")} رسالة${
-                  newestSms
-                    ? ` · أحدث رسالة في الجوال ${new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(newestSms))}`
-                    : ""
-                }`
-              : ""}
+            {scannedOnce ? ` · اتقرأ ${scanned.toLocaleString("ar-EG")} رسالة` : ""}
           </p>
+          {scannedOnce && pickedSms?.at ? (
+            <div className="space-y-1 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
+              <p className="font-medium">
+                آخر رسالة من {pickedSms.sender || "المرسلين المعلّمين"}:{" "}
+                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(pickedSms.at))}
+              </p>
+              <p className="text-muted" dir="auto">«{(pickedSms.preview ?? "").slice(0, 60)}»</p>
+              <p className={pickedSms.parsed ? "text-primary" : "text-danger"}>
+                {pickedSms.parsed
+                  ? "المبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
+                  : "مفيش مبلغ مفهوم في الرسالة (مشكلة في قراءة صيغة الرسالة)"}
+              </p>
+            </div>
+          ) : null}
+          {scannedOnce && !pickedSms?.at && newestSms?.at ? (
+            <div className="space-y-1 rounded-md bg-bg-warm/60 p-2 text-xs leading-5">
+              <p className="font-medium">
+                أحدث رسالة في الجوال:{" "}
+                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(newestSms.at))}
+                {newestSms.sender ? ` · من ${newestSms.sender}` : ""}
+              </p>
+              <p className="text-muted" dir="auto">
+                «{(newestSms.preview ?? "").slice(0, 60)}»
+              </p>
+              <p className={newestSms.parsed && newestSms.allowed ? "text-primary" : "text-danger"}>
+                {!newestSms.allowed
+                  ? "المرسل مش في القائمة المسموح بها"
+                  : newestSms.parsed
+                    ? "المرسل مسموح والمبلغ مفهوم — المفروض تتسجل وتطلع الإشعار"
+                    : "المرسل مسموح، بس مفيش مبلغ مفهوم في الرسالة (دي مشكلة في قراءة صيغة الرسالة)"}
+              </p>
+            </div>
+          ) : null}
           {status.lastEvent?.outcome ? (
             <p className="text-xs leading-5 text-subtle">آخر رسالة بنك: {outcomeText(status.lastEvent)}</p>
           ) : null}
@@ -360,58 +443,8 @@ export function BankSmsSettings({
                 </div>
               )}
 
-              <p className="text-xs leading-5 text-muted">
-                الضغط على «تشغيل» هو موافقتك على قراءة {captureMode==="notifications" ? "إشعارات التطبيقات المختارة" : "الرسائل الجديدة"} لتسجيل المصروفات تلقائياً.
-              </p>
-              <Button
-                className="w-full"
-                disabled={
-                  busy ||
-                  status.enabled ||
-                  (captureMode === "notifications" ? packages.length === 0 : chosen.length === 0)
-                }
-                onClick={() =>
-                  void run(async () => {
-                    const list = captureMode === "sms"
-                      ? chosen
-                      : [...new Set(senderFilter.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean))];
-                    if (captureMode === "sms" && list.length === 0)
-                      throw new Error("اختار مرسل واحد على الأقل من نتيجة المسح");
-                    if (list.length > 20 || list.some((s) => s.length > 40 || s.includes("*")))
-                      throw new Error("أسماء المرسلين غير صالحة");
-                    if (!(await BankSms.requestAccess({captureMode})).granted)
-                      throw new Error(
-                        captureMode==="notifications" ? "افتح إعدادات الوصول للإشعارات، ثم ارجع واضغط التفعيل مرة أخرى إن وافقت. لا تتجاوز إعداداً محظوراً." : "لم يتم منح إذن استقبال الرسائل. يمكنك منحه من إعدادات أندرويد",
-                      );
-                    if (!(await BankSms.requestReadAccess()).granted)
-                      throw new Error("لازم إذن قراءة الرسائل الأول. اضغط «امنح إذن قراءة الرسائل» وجرب تاني.");
-                    const result = await BankSms.configure({ ownerKey, senders: list, ...(status.captureModes?.includes("notifications") ? {captureMode,packages} : {}) });
-                    if (typeof result?.saved === "number" && result.saved !== list.length)
-                      throw new Error(`الجهاز حفظ ${result.saved} من ${list.length} مرسل. جرّب تاني.`);
-                    await BankSms.requestNotifications();
-                    toast.success(`تم التفعيل على ${list.length} مرسل. كل عملية جديدة هتسألك عنها`);
-                  })
-                }
-              >
-                {busy ? "جارٍ التنفيذ…" : status.enabled ? "الميزة تعمل" : "تشغيل الميزة"}
-              </Button>
             </>
           )}
-          <Button
-            variant="outline"
-            className="w-full border-danger/50 text-danger hover:bg-danger/10"
-            disabled={busy || !status.enabled}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
-                )
-              )
-                void run(() => BankSms.disable());
-            }}
-          >
-            إيقاف الميزة
-          </Button>
         </>
       )}
       <p className="text-xs leading-5 text-muted">راجع المصروفات فالقراءة التلقائية قد تخطئ</p>

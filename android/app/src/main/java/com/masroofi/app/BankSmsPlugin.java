@@ -116,7 +116,19 @@ public class BankSmsPlugin extends Plugin {
                 JSObject out = new JSObject();
                 out.put("senders", scanSenders(days));
                 out.put("scanned", lastScanned);
-                out.put("newest", lastNewest);
+                JSObject newest = new JSObject();
+                newest.put("at", lastNewest);
+                newest.put("sender", newestSender);
+                newest.put("preview", newestPreview);
+                newest.put("parsed", newestParsed);
+                newest.put("allowed", newestAllowed);
+                out.put("newest", newest);
+                JSObject picked = new JSObject();
+                picked.put("at", pickedNewest);
+                picked.put("sender", pickedSender);
+                picked.put("preview", pickedPreview);
+                picked.put("parsed", pickedParsed);
+                out.put("picked", picked);
                 call.resolve(out);
             } catch (Exception e) {
                 call.reject("Cannot read the SMS inbox");
@@ -133,8 +145,27 @@ public class BankSmsPlugin extends Plugin {
         return Math.max(1, Math.min(MAX_SCAN_DAYS, requested));
     }
     private int lastScanned = 0;
-    /** Timestamp of the newest message the scan actually saw, so the screen can say it. */
+    /** The newest message the scan actually saw, so the screen can say what it did with it. */
     private long lastNewest = 0;
+    private String newestSender = "";
+    private String newestPreview = "";
+    private boolean newestParsed = false;
+    private boolean newestAllowed = false;
+    /** The newest message that actually came from a sender he picked. */
+    private long pickedNewest = 0;
+    private String pickedSender = "";
+    private String pickedPreview = "";
+    private boolean pickedParsed = false;
+    /** Is this address one of the senders saved on the device? */
+    private boolean isPicked(String address) {
+        try {
+            JSONArray allowed = BankSmsStore.config(getContext()).optJSONArray("senders");
+            if (allowed == null) return false;
+            for (int i = 0; i < allowed.length(); i++) if (BankSmsReceiver.sameSender(address, allowed.getString(i))) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private JSArray scanSenders(int days) throws JSONException {
         Map<String, Candidate> bySender = new LinkedHashMap<>();
         long since = System.currentTimeMillis() - days * 24L * 3600L * 1000L;
@@ -154,6 +185,17 @@ public class BankSmsPlugin extends Plugin {
                 String address = cursor.getString(0);
                 String body = cursor.getString(1);
                 if (address == null || body == null) continue;
+                if (newestPreview.isEmpty()) {
+                    newestSender = address.trim();
+                    newestPreview = BankSmsParser.preview(body);
+                    newestParsed = BankSmsParser.parse(body) != null;
+                }
+                if (pickedPreview.isEmpty() && isPicked(address)) {
+                    pickedNewest = stamp;
+                    pickedSender = address.trim();
+                    pickedPreview = BankSmsParser.preview(body);
+                    pickedParsed = BankSmsParser.parse(body) != null;
+                }
                 String key = address.trim().toUpperCase(Locale.ROOT);
                 if (key.isEmpty()) continue;
                 Candidate candidate = bySender.get(key);
@@ -179,6 +221,15 @@ public class BankSmsPlugin extends Plugin {
             if (cursor != null) cursor.close();
         }
         lastScanned = scanned;
+        try {
+            JSONArray allowed = BankSmsStore.config(getContext()).optJSONArray("senders");
+            newestAllowed = false;
+            if (allowed != null) {
+                for (int i = 0; i < allowed.length(); i++) {
+                    if (BankSmsReceiver.sameSender(newestSender, allowed.getString(i))) newestAllowed = true;
+                }
+            }
+        } catch (Exception ignored) { }
         List<Candidate> ranked = new ArrayList<>();
         for (Candidate candidate : bySender.values()) {
             candidate.score = candidate.debitCount * 20 + candidate.bankCount * 5;
