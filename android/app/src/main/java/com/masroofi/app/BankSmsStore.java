@@ -82,6 +82,22 @@ final class BankSmsStore {
         if (!prefs(c).edit().clear().commit()) throw new Exception("Storage unavailable");
     }
     static synchronized void error(Context c) { prefs(c).edit().putBoolean("error", true).commit(); }
+
+    /** What happened to the last bank message the phone received, for the screen to show. */
+    static synchronized void event(Context c, String sender, String outcome, String detail) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("at", System.currentTimeMillis());
+            if (sender != null) e.put("sender", sender.trim());
+            e.put("outcome", outcome);
+            if (detail != null) e.put("detail", detail);
+            prefs(c).edit().putString("lastEvent", e.toString()).commit();
+        } catch (Exception ignored) { }
+    }
+    static synchronized JSONObject lastEvent(Context c) {
+        try { return new JSONObject(prefs(c).getString("lastEvent", "{}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
     static boolean hasError(Context c) { return prefs(c).getBoolean("error", false) || prefs(c).getBoolean("overflow", false); }
     static String hash(String text) throws Exception {
         byte[] bytes = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));

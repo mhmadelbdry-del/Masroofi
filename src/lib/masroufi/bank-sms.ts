@@ -13,6 +13,8 @@ export interface BankSmsStatus {
   granted?: boolean;
   pending?: number;
   storageWarning?: boolean;
+  /** What the phone did with the last bank message it received. */
+  lastEvent?: { at?: number; sender?: string; outcome?: string; detail?: string };
 }
 export interface BankSmsEntry {
   id: string;

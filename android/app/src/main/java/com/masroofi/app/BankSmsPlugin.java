@@ -49,6 +49,7 @@ public class BankSmsPlugin extends Plugin {
         out.put("pending", pending);
         out.put("queueError", queueError);
         out.put("storageWarning", BankSmsStore.hasError(getContext()));
+        out.put("lastEvent", BankSmsStore.lastEvent(getContext()));
         call.resolve(out);
     }
     @PluginMethod public void configure(PluginCall call) {

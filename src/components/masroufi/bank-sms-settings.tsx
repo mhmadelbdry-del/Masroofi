@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   BankSms,
@@ -37,6 +37,24 @@ const SCAN_PERIODS = [
   { value: "365", label: "آخر سنة", days: 365 },
 ];
 
+/** What the phone did with the last bank message, in his words. */
+const OUTCOMES: Record<string, string> = {
+  saved: "اتسجلت وطلع الإشعار",
+  duplicate: "وصلت قبل كده (مكررة)",
+  sender: "المرسل مش في القائمة المسموح بها",
+  old: "قديمة قبل التفعيل",
+  unparsed: "وصلت بس مش عارفين نقرا منها مبلغ",
+  off: "الميزة كانت متوقفة",
+  failed: "حصل خطأ وإحنا بنقراها",
+};
+const outcomeText = (event?: BankSmsStatus["lastEvent"]) => {
+  if (!event?.outcome) return "";
+  const when = event.at ? new Date(event.at) : null;
+  const clock = when ? new Intl.DateTimeFormat("ar-EG", { hour: "2-digit", minute: "2-digit" }).format(when) : "";
+  const day = when ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(when) : "";
+  return [day, clock, event.sender, OUTCOMES[event.outcome] ?? event.outcome].filter(Boolean).join(" · ");
+};
+
 export function BankSmsSettings({
   ownerKey,
 }: {
@@ -55,7 +73,25 @@ export function BankSmsSettings({
   const [scannedOnce, setScannedOnce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [period, setPeriod] = useState("30");
+  // The read period is a preference on this phone: remembered per account, so the
+  // next scan starts where he left it.
+  const periodKey = `masroofi-bank-sms-period:${ownerKey}`;
+  const [period, setPeriod] = useState(() => {
+    try {
+      return window.localStorage.getItem(periodKey) ?? "30";
+    } catch {
+      return "30";
+    }
+  });
+  function choosePeriod(value: string) {
+    setPeriod(value);
+    try {
+      window.localStorage.setItem(periodKey, value);
+    } catch {
+      /* storage unavailable: the choice just will not survive a restart */
+    }
+    toast.success("اتحفظ");
+  }
   const [error, setError] = useState("");
   async function reload() {
     const next = await BankSms.getStatus();
@@ -106,14 +142,45 @@ export function BankSmsSettings({
       setScanning(false);
     }
   }
-  function toggle(address: string) {
-    setSelected((current) =>
-      current.some((s) => s.toLowerCase() === address.toLowerCase())
-        ? current.filter((s) => s.toLowerCase() !== address.toLowerCase())
-        : [...current, address],
-    );
-  }
   const sameOwner = !status.ownerKey || status.ownerKey === ownerKey;
+  // Every tap on a sender is saved on the device right away: there is no save
+  // button any more, so the list has to look after itself. Calls are chained so a
+  // quick double tap cannot land out of order.
+  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
+  function persistSenders(next: string[]) {
+    saveChain.current = saveChain.current
+      .then(() =>
+        BankSms.configure({
+          ownerKey,
+          senders: next,
+          ...(status.captureModes?.includes("notifications") ? { captureMode, packages } : {}),
+        }),
+      )
+      .then((result) => {
+        if (typeof result?.saved === "number" && result.saved !== next.length)
+          throw new Error(`الجهاز حفظ ${result.saved} من ${next.length} مرسل. جرّب تاني.`);
+        setStatus((current) => ({ ...current, enabled: true, senders: next }));
+        toast.success("اتحفظ");
+      })
+      .catch((e) => {
+        setError(explain(e));
+        void reload().catch(() => {});
+      });
+  }
+  function toggle(address: string) {
+    const next = selected.some((s) => s.toLowerCase() === address.toLowerCase())
+      ? selected.filter((s) => s.toLowerCase() !== address.toLowerCase())
+      : [...selected, address];
+    setError("");
+    if (next.length === 0) {
+      setError("لازم مرسل واحد على الأقل. لو عايز توقف الميزة استخدم «إيقاف الميزة».");
+      return;
+    }
+    setSelected(next);
+    // Before the first start the start button carries the list; once it runs, the
+    // list is saved the moment he taps it.
+    if (status.enabled && sameOwner) persistSenders(next);
+  }
   const chosen = selected.filter(Boolean);
   return (
     <section className="paper-card space-y-3 rounded-lg p-4" aria-label="رسائل البنك أو المحفظة">
@@ -131,6 +198,9 @@ export function BankSmsSettings({
             الحالة: {status.enabled ? (status.granted ? "مفعّل" : status.captureMode==="notifications" ? "إذن الإشعارات غير متاح" : "إذن الرسائل غير متاح") : "متوقف"}{" "}
             · عمليات تنتظر المزامنة: {status.pending ?? 0}
           </p>
+          {status.lastEvent?.outcome ? (
+            <p className="text-xs leading-5 text-subtle">آخر رسالة بنك: {outcomeText(status.lastEvent)}</p>
+          ) : null}
           {status.storageWarning ? (
             <p role="alert" className="text-sm text-red-600">
               تعذر حفظ بعض العمليات. راجع مصروفاتك يدوياً.
@@ -173,7 +243,7 @@ export function BankSmsSettings({
                     <InlineSelect
                       id="bank-scan-period"
                       value={period}
-                      onChange={setPeriod}
+                      onChange={choosePeriod}
                       ariaLabel="فترة قراءة الرسائل"
                       options={SCAN_PERIODS.map((item) => ({ value: item.value, label: item.label }))}
                     />

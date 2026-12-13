@@ -15,27 +15,38 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 public class BankSmsReceiver extends BroadcastReceiver {
+    /** A carrier timestamp can sit a little behind the phone's clock. */
+    private static final long CLOCK_GRACE_MS = 15L * 60L * 1000L;
+    private static final String TAG = "MasroofiSms";
+
     @Override public void onReceive(Context context, Intent intent) {
         if (!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
+        String sender = null;
         try {
             JSONObject config = BankSmsStore.config(context);
-            if (!config.optBoolean("enabled")) return;
             SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
             if (parts == null || parts.length == 0) return;
-            String sender = parts[0].getOriginatingAddress();
+            sender = parts[0].getOriginatingAddress();
+            if (!config.optBoolean("enabled")) { record(context, sender, "off", null); return; }
             JSONArray allowed = config.optJSONArray("senders"); boolean matched = false;
-            if (sender == null || allowed == null) return;
-            for (int i = 0; i < allowed.length(); i++) if (sender.equalsIgnoreCase(allowed.getString(i).trim())) matched = true;
-            if (!matched) return;
+            if (sender == null || allowed == null) { record(context, sender, "sender", "no list"); return; }
+            for (int i = 0; i < allowed.length(); i++) if (sameSender(sender, allowed.getString(i))) matched = true;
+            if (!matched) { record(context, sender, "sender", null); return; }
             StringBuilder body = new StringBuilder();
             for (SmsMessage part : parts) {
-                if (!sender.equalsIgnoreCase(part.getOriginatingAddress())) return;
+                if (!sameSender(sender, part.getOriginatingAddress())) { record(context, sender, "sender", "mixed parts"); return; }
                 body.append(part.getMessageBody());
             }
             BigDecimal amount = BankSmsParser.parse(body.toString());
-            if (amount == null && !BankSmsParser.needsReview(body.toString())) return;
+            if (amount == null && !BankSmsParser.needsReview(body.toString())) {
+                record(context, sender, "unparsed", BankSmsParser.preview(body.toString()));
+                return;
+            }
             long timestamp = parts[0].getTimestampMillis();
-            if (timestamp < config.optLong("enabledAt")) return;
+            if (timestamp + CLOCK_GRACE_MS < config.optLong("enabledAt")) {
+                record(context, sender, "old", null);
+                return;
+            }
             JSONObject entry = new JSONObject();
             entry.put("id", BankSmsStore.hash(sender.toUpperCase(java.util.Locale.ROOT) + "|" + timestamp + "|" + body));
             entry.put("amount", amount == null ? "" : amount.toPlainString());
@@ -47,11 +58,35 @@ public class BankSmsReceiver extends BroadcastReceiver {
             SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
             dateFormat.setTimeZone(TimeZone.getTimeZone("UTC"));
             entry.put("occurredAt", dateFormat.format(new Date(timestamp)));
-            entry.put("categoryId", config.getString("categoryId"));
-            entry.put("ownerKey", config.getString("ownerKey"));
-            if (BankSmsStore.enqueue(context, entry)) notifySaved(context, amount, sender, entry.getString("id"));
-        } catch (Exception ignored) { BankSmsStore.error(context); }
+            entry.put("categoryId", config.optString("categoryId"));
+            entry.put("ownerKey", config.optString("ownerKey"));
+            boolean stored = BankSmsStore.enqueue(context, entry);
+            record(context, sender, stored ? "saved" : "duplicate", null);
+            if (stored) notifySaved(context, amount, sender, entry.getString("id"));
+        } catch (Exception e) {
+            BankSmsStore.error(context);
+            record(context, sender, "failed", e.getClass().getSimpleName());
+        }
     }
+
+    /** Same number, whatever the spacing, the case or the country prefix. */
+    private static boolean sameSender(String a, String b) {
+        if (a == null || b == null) return false;
+        String left = a.trim(), right = b.trim();
+        if (left.equalsIgnoreCase(right)) return true;
+        String dl = digits(left), dr = digits(right);
+        return !dl.isEmpty() && !dr.isEmpty() && (dl.equals(dr) || dl.endsWith(dr) || dr.endsWith(dl));
+    }
+
+    private static String digits(String value) {
+        return value.replaceAll("[^0-9]", "");
+    }
+
+    private static void record(Context context, String sender, String outcome, String detail) {
+        BankSmsStore.event(context, sender, outcome, detail);
+        android.util.Log.i(TAG, outcome + (sender == null ? "" : " from " + sender) + (detail == null ? "" : " (" + detail + ")"));
+    }
+
     static void cancel(Context context, String entryId) {
         try {
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -68,7 +103,7 @@ public class BankSmsReceiver extends BroadcastReceiver {
     private static void notifySaved(Context context, BigDecimal amount, String sender, String entryId) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel("bank_sms", "رسائل البنك", NotificationManager.IMPORTANCE_DEFAULT));
+        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(new NotificationChannel("bank_sms", "رسائل البنك", NotificationManager.IMPORTANCE_HIGH));
         Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
         if (launch == null) return;
         PendingIntent pending = PendingIntent.getActivity(context, 41, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
