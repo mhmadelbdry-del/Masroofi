@@ -4,6 +4,7 @@ import { getSql, type Sql } from "@/lib/db";
 import { sendHouseholdPush } from "./push.server";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { DEFAULT_CATEGORIES, DEFAULT_GROUPS } from "./defaults";
+import { matchRecordedKeys } from "./bank-sms-match";
 import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot } from "./types";
 
 function num(v: unknown): number {
@@ -1263,19 +1264,10 @@ export const bankSmsRecordedKeys = createServerFn({ method: "POST" })
       select bank_sms_key as key, amount, occurred_at as at from bank_incomes
         where owner_user_id = ${context.userId} and occurred_at >= now() - interval '400 days'
     `;
-    const recorded = new Set(rows.map((row) => row.key).filter((key): key is string => Boolean(key)));
-    const moments = rows.map((row) => ({ amount: Number(row.amount), at: new Date(row.at).getTime() }));
-    const matched: string[] = [];
-    for (const entry of data.entries) {
-      if (recorded.has(entry.key)) {
-        matched.push(entry.key);
-        continue;
-      }
-      if (entry.amount == null || !entry.occurredAt) continue;
-      const at = new Date(entry.occurredAt).getTime();
-      const same = moments.some((row) => Math.abs(row.amount - entry.amount!) < 0.005 && Math.abs(row.at - at) <= 120_000);
-      if (same) matched.push(entry.key);
-    }
+    const matched = matchRecordedKeys(
+      data.entries,
+      rows.map((row) => ({ key: row.key, amount: Number(row.amount), at: new Date(row.at).getTime() })),
+    );
     return { keys: matched };
   });
 
