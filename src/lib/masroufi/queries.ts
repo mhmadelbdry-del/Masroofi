@@ -1271,6 +1271,50 @@ export const bankSmsRecordedKeys = createServerFn({ method: "POST" })
     return { keys: matched };
   });
 
+/** Spending per category kind for each of the last months, newest month last. */
+export type GroupTrendPoint = { year: number; month: number; label: string; necessity: number; extra: number; unexpected: number };
+export const getGroupTrend = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => z.object({ months: z.number().int().min(3).max(24).default(6) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) return { months: [] as GroupTrendPoint[] };
+    const rows = await sql<{ y: number; m: number; kind: string; total: string }>`
+      select e.accounting_year as y, e.accounting_month as m, c.kind as kind, coalesce(sum(e.amount), 0) as total
+      from expenses e
+      join categories c on c.id = e.category_id
+      where e.household_id = ${mine.household_id} and e.deleted_at is null
+      group by 1, 2, 3
+    `;
+    const totals = new Map<string, { necessity: number; extra: number; unexpected: number }>();
+    for (const row of rows) {
+      const key = `${row.y}-${row.m}`;
+      const bucket = totals.get(key) ?? { necessity: 0, extra: 0, unexpected: 0 };
+      if (row.kind === "necessity" || row.kind === "extra" || row.kind === "unexpected") bucket[row.kind] += Number(row.total);
+      totals.set(key, bucket);
+    }
+    // The window ends at the month he is looking at, and every month inside it is
+    // present: a month with no expenses is a real zero, not a gap in the line.
+    const now = new Date();
+    const months: GroupTrendPoint[] = [];
+    for (let back = data.months - 1; back >= 0; back--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - back, 1);
+      const year = date.getFullYear();
+      const month = date.getMonth() + 1;
+      const bucket = totals.get(`${year}-${month}`) ?? { necessity: 0, extra: 0, unexpected: 0 };
+      months.push({
+        year,
+        month,
+        label: new Intl.DateTimeFormat("ar-EG", { month: "long" }).format(date),
+        necessity: bucket.necessity,
+        extra: bucket.extra,
+        unexpected: bucket.unexpected,
+      });
+    }
+    return { months };
+  });
+
 export type DeletionKind = "expense" | "category" | "group" | "request";
 
 export type DeletionItem = {

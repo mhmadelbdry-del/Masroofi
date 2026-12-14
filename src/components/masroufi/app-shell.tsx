@@ -1,6 +1,6 @@
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { memo, useEffect, useRef, useState } from "react";
-import { ClipboardList, LayoutGrid, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
+import { ClipboardList, LayoutGrid, LineChart, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
@@ -10,6 +10,7 @@ import { SummaryView } from "./summary-view";
 import { ExpensesView } from "./expenses-view";
 import { BudgetView } from "./budget-view";
 import { HomeRequestsView } from "./home-requests-view";
+import { AnalyticsView } from "./analytics-view";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
@@ -23,6 +24,7 @@ const TABS = [
   { to: "/expenses", label: "المصروفات", icon: Receipt },
   { to: "/budget", label: "حدود الميزانية", icon: Scale },
   { to: "/home-requests", label: "طلبات المنزل", icon: ClipboardList },
+  { to: "/analytics", label: "تحليل", icon: LineChart },
 ] as const;
 
 /**
@@ -30,7 +32,7 @@ const TABS = [
  * once when the app opens and never rebuilt again: changing tab only moves the
  * strip, and a page whose own data has not changed is not rendered again.
  */
-const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView].map((Page) => memo(Page));
+const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView, AnalyticsView].map((Page) => memo(Page));
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });

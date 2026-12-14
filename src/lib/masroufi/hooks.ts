@@ -15,6 +15,7 @@ import {
   restoreDeletion,
   redeleteDeletion,
   getCategoryDetail,
+  getGroupTrend,
   leaveHousehold,
   moveExpense,
   lookupJoinCode,
@@ -30,7 +31,7 @@ import {
   updateHousehold,
   upsertCategory,
 } from "./queries";
-import type { DeletionKind } from "./queries";
+import type { CategoryDetail, DeletionKind } from "./queries";
 import type { MonthSnapshot } from "./types";
 
 function fail(error: unknown, fallback: string) {
@@ -59,9 +60,54 @@ export function useMasroufiMutations() {
   const { year, month } = useMonth();
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: ["snapshot"] });
+    // A category page keeps its own list and its own spend total. Without this a
+    // delete made there left the row and the card exactly as they were until the
+    // screen was opened again.
+    void qc.invalidateQueries({ queryKey: ["category-detail"] });
     // The undo list is its own query. Without this it only refreshed on window
     // focus, which a phone app never fires, so a fresh deletion looked missing.
     void qc.invalidateQueries({ queryKey: ["deletions"] });
+  };
+
+  /**
+   * Takes an expense out of the caches the screens are reading right now, so the
+   * row, the spend total, the bar and the over-limit badge all move on the same
+   * frame instead of waiting for a reload. The previous copies come back if the
+   * server refuses the delete.
+   */
+  const dropFromCaches = async (id: string) => {
+    const snapshotKey = ["snapshot", year, month];
+    await qc.cancelQueries({ queryKey: ["snapshot"] });
+    await qc.cancelQueries({ queryKey: ["category-detail"] });
+    const snapshot = qc.getQueryData<MonthSnapshot>(snapshotKey);
+    const details = qc.getQueryCache().findAll({ queryKey: ["category-detail"] }).map((query) => ({
+      key: query.queryKey,
+      data: query.state.data as CategoryDetail | undefined,
+    }));
+    if (snapshot) {
+      const gone = snapshot.expenses.find((expense) => expense.id === id);
+      qc.setQueryData<MonthSnapshot>(snapshotKey, {
+        ...snapshot,
+        expenses: snapshot.expenses.filter((expense) => expense.id !== id),
+        categories: gone
+          ? snapshot.categories.map((category) =>
+              category.id === gone.categoryId
+                ? { ...category, spent: Math.max(0, category.spent - gone.amount) }
+                : category,
+            )
+          : snapshot.categories,
+      });
+    }
+    for (const detail of details) {
+      if (!detail.data) continue;
+      const gone = detail.data.expenses.find((expense) => expense.id === id);
+      qc.setQueryData<CategoryDetail>(detail.key, {
+        ...detail.data,
+        expenses: detail.data.expenses.filter((expense) => expense.id !== id),
+        spent: gone ? Math.max(0, detail.data.spent - gone.amount) : detail.data.spent,
+      });
+    }
+    return { snapshotKey, snapshot, details };
   };
 
   const add = useMutation({
@@ -161,11 +207,16 @@ export function useMasroufiMutations() {
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteExpense({ data: { id } }),
+    onMutate: (id) => dropFromCaches(id),
     onSuccess: () => {
       toast.success("حُذف المصروف");
       void invalidate();
     },
-    onError: (e) => fail(e, "تعذر الحذف"),
+    onError: (e, _id, context) => {
+      if (context?.snapshot) qc.setQueryData(context.snapshotKey, context.snapshot);
+      for (const detail of context?.details ?? []) qc.setQueryData(detail.key, detail.data);
+      fail(e, "تعذر الحذف");
+    },
   });
 
   const saveCat = useMutation({
@@ -371,6 +422,15 @@ export function useCategoryDetail(id: string) {
   return useQuery({
     queryKey: ["category-detail", id, year, month],
     queryFn: () => getCategoryDetail({ data: { id, year, month } }),
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** The three lines of the analysis tab: one point per month, zero where nothing was spent. */
+export function useGroupTrend(months = 6) {
+  return useQuery({
+    queryKey: ["group-trend", months],
+    queryFn: () => getGroupTrend({ data: { months } }),
     refetchOnWindowFocus: true,
   });
 }
