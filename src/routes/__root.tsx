@@ -20,7 +20,9 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      // The shell paints its own header behind the status bar (see .app-header and the
+      // native insets), which only applies when the page is allowed under the cutout.
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: APP_NAME },
       { name: "theme-color", content: "#0B3F3C" },
       { name: "description", content: "دفتر مصروفات البيت — محمد وإسراء، متزامن على الجوالين." },
@@ -30,9 +32,10 @@ export const Route = createRootRoute({
       { rel: "icon", type: "image/png", href: "/icon-192.png" },
       { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/raqeeb-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/masareef-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap" },    ],
   }),
   component: RootDocument,
