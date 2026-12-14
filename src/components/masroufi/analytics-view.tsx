@@ -14,7 +14,7 @@ const MONTHS = 6;
 /** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
 const W = 360;
 const H = 220;
-const PAD = { top: 14, bottom: 28, left: 8, right: 60 };
+const PAD = { top: 14, bottom: 28, left: 62, right: 10 };
 
 /** A short amount for the axis: 1200 becomes ١٫٢ ألف, so the label never crowds the line. */
 function axisMoney(value: number): string {
@@ -26,9 +26,9 @@ function axisMoney(value: number): string {
 }
 
 /**
- * Spending month by month, one line per category kind. Drawn from right to left
- * like the rest of the app: the oldest month sits on the right edge, the newest
- * on the left, and the amounts run up the right-hand axis.
+ * Spending month by month, one line per category kind. Time runs left to right:
+ * the oldest month sits on the left edge, the newest on the right, and the
+ * amounts run up the left-hand axis where reading starts.
  */
 export function AnalyticsView() {
   const { data, isLoading } = useGroupTrend(MONTHS);
@@ -49,8 +49,8 @@ export function AnalyticsView() {
 
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
-  // Right to left: index 0 (oldest) sits at the right edge.
-  const x = (index: number) => PAD.left + plotW - (plotW * index) / Math.max(1, months.length - 1);
+  // Time runs left to right: index 0 (oldest) sits on the left edge, the newest on the right.
+  const x = (index: number) => PAD.left + (plotW * index) / Math.max(1, months.length - 1);
   const y = (value: number) => PAD.top + plotH - (plotH * value) / top;
 
   const gridValues = [0, top / 2, top];
@@ -105,10 +105,10 @@ export function AnalyticsView() {
                 strokeWidth={1}
               />
               <text
-                x={W - PAD.right + 7}
+                x={PAD.left - 7}
                 y={y(value) + 4}
                 className="fill-current text-[11px] text-subtle"
-                textAnchor="start"
+                textAnchor="end"
               >
                 {axisMoney(value)}
               </text>
