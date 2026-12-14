@@ -14,7 +14,7 @@ const MONTHS = 6;
 /** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
 const W = 360;
 const H = 220;
-const PAD = { top: 12, bottom: 26, left: 10, right: 42 };
+const PAD = { top: 14, bottom: 28, left: 8, right: 60 };
 
 /** A short amount for the axis: 1200 becomes ١٫٢ ألف, so the label never crowds the line. */
 function axisMoney(value: number): string {
@@ -105,9 +105,9 @@ export function AnalyticsView() {
                 strokeWidth={1}
               />
               <text
-                x={W - PAD.right + 6}
-                y={y(value) + 3.5}
-                className="fill-current text-[9px] text-subtle"
+                x={W - PAD.right + 7}
+                y={y(value) + 4}
+                className="fill-current text-[11px] text-subtle"
                 textAnchor="start"
               >
                 {axisMoney(value)}
@@ -130,7 +130,7 @@ export function AnalyticsView() {
               <text
                 x={x(index)}
                 y={H - 8}
-                className={cn("fill-current text-[9px]", selected === index ? "text-fg" : "text-subtle")}
+                className={cn("fill-current text-[10px]", selected === index ? "text-fg" : "text-subtle")}
                 textAnchor="middle"
               >
                 {month.label}

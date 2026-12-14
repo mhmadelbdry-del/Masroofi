@@ -295,7 +295,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
         <div
           ref={navRef}
-          className="nav-float pointer-events-auto flex w-full max-w-md items-center justify-around rounded-xl px-2 py-2"
+          className="nav-float pointer-events-auto flex w-full max-w-md items-stretch justify-between gap-0.5 rounded-xl px-1.5 py-2"
         >
           {TABS.map((tab, i) => {
             const active = tabIndex === i;
@@ -312,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 preload="viewport"
                 className={cn(
-                  "flex min-h-11 min-w-20 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-xs font-medium transition-colors duration-150",
+                  "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150",
                   active ? "bg-primary-soft text-primary" : "text-subtle hover:text-fg",
                 )}
               >
