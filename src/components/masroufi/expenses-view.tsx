@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Search, X } from "lucide-react";
+import { resultsLabel, searchExpenses } from "@/lib/masroufi/search";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { formatMoney, formatMonthTitle } from "@/lib/masroufi/format";
 import { useMonth } from "@/lib/masroufi/month-store";
@@ -16,11 +19,17 @@ export function ExpensesView() {
   const [editing, setEditing] = useState<Expense | null>(null);
   const [filter, setFilter] = useState("all");
 
-  const list = useMemo(() => {
-    if (!data) return [];
-    if (filter === "all") return data.expenses;
-    return data.expenses.filter((e) => e.categoryId === filter);
-  }, [data, filter]);
+  const [query, setQuery] = useState("");
+  const searching = query.trim().length > 0;
+
+  // The search runs inside whatever the month and the category filter already
+  // show — it narrows that list, it never widens it.
+  const { results: list, total: searchTotal } = useMemo(() => {
+    if (!data) return { results: [], total: 0 };
+    const scoped =
+      filter === "all" ? data.expenses : data.expenses.filter((e) => e.categoryId === filter);
+    return searchExpenses(scoped, query);
+  }, [data, filter, query]);
 
   const monthTotal = useMemo(
     () => (data?.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0),
@@ -51,6 +60,41 @@ export function ExpensesView() {
 
       <section className="space-y-3">
         <h2 className="font-semibold">سجل العمليات</h2>
+        <div className="space-y-1.5">
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-subtle"
+            />
+            <Input
+              id="exp-search"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="ابحث بالاسم أو الفئة أو المبلغ"
+              aria-label="بحث في سجل المصروفات"
+              className="h-10 pe-9 ps-9 text-sm"
+            />
+            {searching ? (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="مسح البحث"
+                className="absolute end-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-subtle hover:bg-bg-warm"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            ) : null}
+          </div>
+          {searching && list.length > 0 ? (
+            <p className="text-xs text-muted" aria-live="polite">
+              {resultsLabel(list.length)} · الإجمالي {formatMoney(searchTotal)}
+            </p>
+          ) : null}
+        </div>
         <InlineSelect
           value={filter}
           onChange={setFilter}
@@ -66,7 +110,7 @@ export function ExpensesView() {
         />
         {list.length === 0 ? (
           <p className="paper-card rounded-lg p-8 text-center text-sm text-muted">
-            لا توجد عمليات في هذا العرض.
+            {searching ? "مفيش نتائج" : "لا توجد عمليات في هذا العرض."}
           </p>
         ) : (
           list.map((e) => (
