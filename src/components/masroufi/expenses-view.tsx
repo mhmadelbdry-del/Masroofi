@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Search, X } from "lucide-react";
 import { resultsLabel, searchExpenses } from "@/lib/masroufi/search";
-import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
+import { useExpenseRange, useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { formatMoney, formatMonthTitle } from "@/lib/masroufi/format";
 import { useMonth } from "@/lib/masroufi/month-store";
 import type { Expense } from "@/lib/masroufi/types";
@@ -21,15 +21,34 @@ export function ExpensesView() {
 
   const [query, setQuery] = useState("");
   const searching = query.trim().length > 0;
+  const [range, setRange] = useState(1);
 
-  // The search runs inside whatever the month and the category filter already
-  // show — it narrows that list, it never widens it.
+  // The chosen range outlives the tab: he comes back and it is still three months.
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("masroofi-search-range"));
+    if (saved === 2 || saved === 3) setRange(saved);
+  }, []);
+  const chooseRange = (months: number) => {
+    setRange(months);
+    try {
+      window.localStorage.setItem("masroofi-search-range", String(months));
+    } catch {
+      // Private mode: the range just resets next time.
+    }
+  };
+
+  // A wider range is its own single query; a single month already sits in the
+  // month snapshot, so it costs nothing.
+  const rangeQuery = useExpenseRange(year, month, range, searching && range > 1);
+  const rangeLoading = searching && range > 1 && rangeQuery.isLoading;
+  const source = searching && range > 1 ? (rangeQuery.data ?? []) : (data?.expenses ?? []);
+
+  // The search runs inside whatever the month, the range and the category
+  // filter already show — it narrows that list, it never widens it.
   const { results: list, total: searchTotal } = useMemo(() => {
-    if (!data) return { results: [], total: 0 };
-    const scoped =
-      filter === "all" ? data.expenses : data.expenses.filter((e) => e.categoryId === filter);
+    const scoped = filter === "all" ? source : source.filter((e) => e.categoryId === filter);
     return searchExpenses(scoped, query);
-  }, [data, filter, query]);
+  }, [source, filter, query]);
 
   const monthTotal = useMemo(
     () => (data?.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0),
@@ -89,11 +108,30 @@ export function ExpensesView() {
               </button>
             ) : null}
           </div>
-          {searching && list.length > 0 ? (
-            <p className="text-xs text-muted" aria-live="polite">
-              {resultsLabel(list.length)} · الإجمالي {formatMoney(searchTotal)}
-            </p>
-          ) : null}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1" role="group" aria-label="مدى البحث">
+              {[1, 2, 3].map((months) => (
+                <button
+                  key={months}
+                  type="button"
+                  aria-pressed={range === months}
+                  onClick={() => chooseRange(months)}
+                  className={
+                    range === months
+                      ? "rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-fg"
+                      : "rounded-full bg-bg-warm px-2.5 py-1 text-[11px] font-medium text-muted"
+                  }
+                >
+                  {months === 1 ? "شهر" : months === 2 ? "شهرين" : "٣ شهور"}
+                </button>
+              ))}
+            </div>
+            {searching && list.length > 0 ? (
+              <p className="text-xs text-muted" aria-live="polite">
+                {resultsLabel(list.length)} · الإجمالي {formatMoney(searchTotal)}
+              </p>
+            ) : null}
+          </div>
         </div>
         <InlineSelect
           value={filter}
@@ -110,7 +148,11 @@ export function ExpensesView() {
         />
         {list.length === 0 ? (
           <p className="paper-card rounded-lg p-8 text-center text-sm text-muted">
-            {searching ? "مفيش نتائج" : "لا توجد عمليات في هذا العرض."}
+            {rangeLoading
+              ? "بيدور…"
+              : searching
+                ? "مفيش نتائج"
+                : "لا توجد عمليات في هذا العرض."}
           </p>
         ) : (
           list.map((e) => (
@@ -132,6 +174,7 @@ export function ExpensesView() {
                 })
               }
               busy={mut.move.isPending || mut.remove.isPending || mut.moveToCategory.isPending}
+              showMonth={searching && range > 1}
             />
           ))
         )}

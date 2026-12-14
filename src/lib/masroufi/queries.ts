@@ -384,6 +384,83 @@ const createHouseholdInput = z.object({
   savingsGoal: z.number().min(0).max(10_000_000),
 });
 
+const expenseRangeInput = z.object({
+  year: z.number().int().min(2020).max(2100),
+  month: z.number().int().min(1).max(12),
+  months: z.number().int().min(1).max(3),
+});
+
+/**
+ * The expenses of the chosen month and the months before it, in one query.
+ * The search screen asks for this when its range is wider than a month, so a
+ * wider search costs exactly one round trip, not one per month.
+ */
+export const getExpenseRange = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => expenseRangeInput.parse(d))
+  .handler(async ({ context, data }): Promise<Expense[]> => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) return [];
+    // Year * 12 + month orders months across a year boundary without any date math.
+    const end = data.year * 12 + data.month;
+    const start = end - (data.months - 1);
+    const rows = await sql<{
+      id: string;
+      category_id: string;
+      category_name: string;
+      category_group_name: string | null;
+      description: string;
+      amount: string | number;
+      occurred_at: unknown;
+      accounting_year: number;
+      accounting_month: number;
+      created_by_member_id: string;
+      created_by_name: string;
+      updated_by_member_id: string;
+      updated_by_name: string;
+    }>`
+      select
+        e.id,
+        e.category_id,
+        c.name as category_name,
+        g.name as category_group_name,
+        e.description,
+        e.amount,
+        e.occurred_at,
+        e.accounting_year,
+        e.accounting_month,
+        e.created_by_member_id,
+        cm.name as created_by_name,
+        e.updated_by_member_id,
+        um.name as updated_by_name
+      from expenses e
+      join categories c on c.id = e.category_id
+      left join category_groups g on g.id = c.group_id
+      join household_members cm on cm.id = e.created_by_member_id
+      join household_members um on um.id = e.updated_by_member_id
+      where e.household_id = ${mine.household_id}
+        and e.deleted_at is null
+        and (e.accounting_year * 12 + e.accounting_month) between ${start} and ${end}
+      order by e.occurred_at desc
+    `;
+    return rows.map((e) => ({
+      id: e.id,
+      categoryId: e.category_id,
+      categoryName: e.category_name,
+      categoryGroupName: e.category_group_name ?? "",
+      description: e.description,
+      amount: num(e.amount),
+      occurredAt: iso(e.occurred_at),
+      accountingYear: num(e.accounting_year),
+      accountingMonth: num(e.accounting_month),
+      createdByMemberId: e.created_by_member_id,
+      createdByName: e.created_by_name,
+      updatedByMemberId: e.updated_by_member_id,
+      updatedByName: e.updated_by_name,
+    }));
+  });
+
 export const createHousehold = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((d: unknown) => createHouseholdInput.parse(d))

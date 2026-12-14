@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import { CategoryMoveList, MoveExpenseButton, MoveExpensePanel, useCurrentCategoryName } from "./move-expense";
-import { formatExpenseWhen, formatMoney } from "@/lib/masroufi/format";
+import { formatExpenseWhen, formatMoney, formatMonthName } from "@/lib/masroufi/format";
 import type { Expense } from "@/lib/masroufi/types";
 
 export function ExpenseRow({
@@ -12,6 +12,7 @@ export function ExpenseRow({
   onDelete,
   onMoveToCategory,
   busy = false,
+  showMonth = false,
 }: {
   expense: Expense;
   onClick?: () => void;
@@ -21,6 +22,8 @@ export function ExpenseRow({
   /** Sends the expense to another category; the picker lives in this row's menu. */
   onMoveToCategory?: (categoryId: string) => void;
   busy?: boolean;
+  /** A search across several months: the row says which month it belongs to. */
+  showMonth?: boolean;
 }) {
   const when = formatExpenseWhen(expense.occurredAt);
   const edited = expense.updatedByMemberId !== expense.createdByMemberId;
@@ -98,7 +101,10 @@ export function ExpenseRow({
             </button>
           </span>
           <p className="text-xs text-subtle">
-            {expense.categoryName} · {expense.categoryGroupName} · {when.date} ({when.time})
+            {expense.categoryName} · {expense.categoryGroupName} ·{" "}
+            {showMonth
+              ? formatMonthName(expense.accountingYear, expense.accountingMonth)
+              : `${when.date} (${when.time})`}
           </p>
           <MoveExpenseButton
             open={moveOpen}

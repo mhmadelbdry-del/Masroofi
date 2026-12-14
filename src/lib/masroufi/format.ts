@@ -63,6 +63,16 @@ export function cairoLocalToDate(
   return new Date(guess - tzOffsetMs(date, CAIRO));
 }
 
+/** Just the month name, for rows shown across more than one month. */
+export function formatMonthName(year: number, month: number): string {
+  const d = new Date(Date.UTC(year, month - 1, 1));
+  return new Intl.DateTimeFormat("ar-EG", {
+    month: "long",
+    numberingSystem: "latn",
+    timeZone: "UTC",
+  }).format(d);
+}
+
 export function formatMonthTitle(year: number, month: number): string {
   const d = new Date(Date.UTC(year, month - 1, 1));
   return new Intl.DateTimeFormat("ar-EG", {

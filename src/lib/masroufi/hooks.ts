@@ -15,6 +15,7 @@ import {
   restoreDeletion,
   redeleteDeletion,
   getCategoryDetail,
+  getExpenseRange,
   getGroupTrend,
   leaveHousehold,
   moveExpense,
@@ -432,6 +433,20 @@ export function useGroupTrend(months = 6) {
     queryKey: ["group-trend", months],
     queryFn: () => getGroupTrend({ data: { months } }),
     refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * The expenses of the chosen month and the months before it, for the search
+ * range. Only fetched while the search is open; the last answer stays on
+ * screen while a wider range loads, so the list never blinks empty.
+ */
+export function useExpenseRange(year: number, month: number, months: number, enabled = true) {
+  return useQuery({
+    queryKey: ["expense-range", year, month, months],
+    queryFn: () => getExpenseRange({ data: { year, month, months } }),
+    enabled,
+    placeholderData: (previous) => previous,
   });
 }
 
