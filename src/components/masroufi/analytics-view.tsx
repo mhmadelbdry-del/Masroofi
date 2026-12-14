@@ -14,16 +14,7 @@ const MONTHS = 6;
 /** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
 const W = 360;
 const H = 220;
-const PAD = { top: 14, bottom: 28, left: 62, right: 10 };
-
-/** A short amount for the axis: 1200 becomes ١٫٢ ألف, so the label never crowds the line. */
-function axisMoney(value: number): string {
-  if (value >= 1000) {
-    const thousands = value / 1000;
-    return `${Number(thousands.toFixed(thousands >= 10 ? 0 : 1)).toLocaleString("ar-EG", { maximumFractionDigits: 1 })} ألف`;
-  }
-  return Number(value.toFixed(0)).toLocaleString("ar-EG");
-}
+const PAD = { top: 14, bottom: 28, left: 68, right: 10 };
 
 /**
  * Spending month by month, one line per category kind. Time runs left to right:
@@ -105,12 +96,12 @@ export function AnalyticsView() {
                 strokeWidth={1}
               />
               <text
-                x={PAD.left - 7}
+                x={PAD.left - 10}
                 y={y(value) + 4}
                 className="fill-current text-[11px] text-subtle"
                 textAnchor="end"
               >
-                {axisMoney(value)}
+                {formatMoney(value)}
               </text>
             </g>
           ))}
