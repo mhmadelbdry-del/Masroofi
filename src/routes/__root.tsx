@@ -26,6 +26,21 @@ export const Route = createRootRoute({
       { title: APP_NAME },
       { name: "theme-color", content: "#0B3F3C" },
       { name: "description", content: "دفتر مصروفات البيت — محمد وإسراء، متزامن على الجوالين." },
+      // Share cards. We emit them ourselves now that the platform injector is gone.
+      { property: "og:title", content: "مصاريف — تتبع مصروفاتك" },
+      {
+        property: "og:description",
+        content: "دفتر مصروفات البيت: سجّل مصروفك، شوف الباقي من ميزانيتك، واعرف فلوسك رايحة فين.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:locale", content: "ar_EG" },
+      { property: "og:site_name", content: APP_NAME },
+      { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "مصاريف — تتبع مصروفاتك" },
+      {
+        name: "twitter:description",
+        content: "دفتر مصروفات البيت: سجّل مصروفك، شوف الباقي من ميزانيتك، واعرف فلوسك رايحة فين.",
+      },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
