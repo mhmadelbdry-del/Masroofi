@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { ChevronRight } from "lucide-react";
@@ -190,14 +190,24 @@ function CategoryExpenseRow({
   );
 }
 
+/**
+ * One step back, the same step the Android back button takes: the browser's own
+ * history when there is one (so the main category is still open where he left
+ * it), and the budget tab when this screen was opened directly.
+ */
 function BackLink() {
+  const router = useRouter();
   return (
-    <Link
-      to="/budget"
+    <button
+      type="button"
+      onClick={() => {
+        if (router.history.canGoBack()) router.history.back();
+        else void router.navigate({ to: "/budget" });
+      }}
       className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary"
     >
       <ChevronRight aria-hidden="true" className="size-4" />
       رجوع للميزانية
-    </Link>
+    </button>
   );
 }

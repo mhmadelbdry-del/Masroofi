@@ -18,6 +18,13 @@ import { cn } from "@/lib/utils";
 const FILTER_ALL = "all";
 const FILTER_OVER = "over";
 
+/**
+ * Which main categories are open. It outlives the tab: opening a subcategory's
+ * expenses unmounts this view, and coming back has to land on the subcategories
+ * he was looking at — not on a list of closed rows.
+ */
+let rememberedOpenGroups: Record<string, boolean> = {};
+
 export function BudgetView() {
   const { data } = useSnapshot();
   const mut = useMasroufiMutations();
@@ -35,7 +42,14 @@ export function BudgetView() {
     finally { if (request === deleteRequest.current) setCheckingDelete(false); }
   }
   const [filter, setFilter] = useState<string>(FILTER_ALL);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [openGroups, setOpenGroupsState] = useState<Record<string, boolean>>(rememberedOpenGroups);
+  const setOpenGroups = (update: (previous: Record<string, boolean>) => Record<string, boolean>) => {
+    setOpenGroupsState((previous) => {
+      const next = update(previous);
+      rememberedOpenGroups = next;
+      return next;
+    });
+  };
   const [editing, setEditing] = useState<Partial<Category> | null>(null);
   const [groupForm, setGroupForm] = useState<CategoryGroup | "new" | null>(null);
   const [groupName, setGroupName] = useState("");
