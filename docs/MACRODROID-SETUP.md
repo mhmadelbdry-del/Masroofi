@@ -38,7 +38,7 @@ Macro (free tier allows 5 macros):
 5. Action: Set Variable (string) `amt` = `{v=amtA}{v=amtB}`.
 6. If `amt` is not empty, run steps 6 and 7:
    HTTP Request, POST, URL `https://masroofi-lac.vercel.app/api/bank-bridge`, headers `Authorization: Bearer <key pasted on the phone>` and `Content-Type: application/json`, body `{"amount": "{v=amt}", "occurredAt": {not_timestamp}}`. Leave "Allow any certificate" OFF.
-7. Display Notification: title "مصروف جديد", text `{v=amt} جنيه، افتح مصاريف لاختيار الفئة`, "Invoke action on click" set to a Launch Application action for the مصاريف app (MacroDroid wiki: Action: Display Notification, "Invoke action, action block or macro on click"; Action: Launch Application). Show it only after a successful HTTP status if you want it to match the server; the status code can be saved from the HTTP Request action.
+7. Display Notification: title "مصروف جديد", text `{v=amt} جنيه، افتح مصاريفي لاختيار الفئة`, "Invoke action on click" set to a Launch Application action for the مصاريفي app (MacroDroid wiki: Action: Display Notification, "Invoke action, action block or macro on click"; Action: Launch Application). Show it only after a successful HTTP status if you want it to match the server; the status code can be saved from the HTTP Request action.
 Test only with a synthetic notification you send yourself, not a real purchase.
 
 ## Known limits

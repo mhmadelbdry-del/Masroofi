@@ -5,7 +5,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { AppProviders } from "@/components/masroufi/providers";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "مصاريف";
+const APP_NAME = "مصاريفي";
 
 const fetchSessionUser = createServerFn({ method: "GET" }).handler(async () => {
   const { getSessionUser } = await import("@/lib/auth/verify.server");
@@ -27,7 +27,7 @@ export const Route = createRootRoute({
       { name: "theme-color", content: "#0B3F3C" },
       { name: "description", content: "دفتر مصروفات البيت — محمد وإسراء، متزامن على الجوالين." },
       // Share cards. We emit them ourselves now that the platform injector is gone.
-      { property: "og:title", content: "مصاريف — تتبع مصروفاتك" },
+      { property: "og:title", content: "مصاريفي — تتبع مصروفاتك" },
       {
         property: "og:description",
         content: "دفتر مصروفات البيت: سجّل مصروفك، شوف الباقي من ميزانيتك، واعرف فلوسك رايحة فين.",
@@ -36,7 +36,7 @@ export const Route = createRootRoute({
       { property: "og:locale", content: "ar_EG" },
       { property: "og:site_name", content: APP_NAME },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:title", content: "مصاريف — تتبع مصروفاتك" },
+      { name: "twitter:title", content: "مصاريفي — تتبع مصروفاتك" },
       {
         name: "twitter:description",
         content: "دفتر مصروفات البيت: سجّل مصروفك، شوف الباقي من ميزانيتك، واعرف فلوسك رايحة فين.",

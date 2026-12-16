@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 import java.math.BigDecimal;
 import java.util.regex.*;

@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 import android.Manifest;
 import android.app.*;
@@ -118,13 +118,13 @@ public class BankSmsReceiver extends BroadcastReceiver {
         PendingIntent pending = PendingIntent.getActivity(context, 41, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, "bank_sms") : new Notification.Builder(context);
         String title = amount == null
-            ? "مصاريف: رسالة بنك تحتاج مراجعة"
+            ? "مصاريفي: رسالة بنك تحتاج مراجعة"
             : BankSmsParser.Kind.CREDIT.id.equals(kind)
-                ? "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه وارد من " + (sender == null ? "البنك" : sender.trim())
-                : "مصاريف: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
+                ? "مصاريفي: " + amount.stripTrailingZeros().toPlainString() + " جنيه وارد من " + (sender == null ? "البنك" : sender.trim())
+                : "مصاريفي: " + amount.stripTrailingZeros().toPlainString() + " جنيه من " + (sender == null ? "البنك" : sender.trim());
         String text = amount == null
             ? "هل ترغب في تسجيلها؟"
-            : "هل ترغب في تسجيلها؟ اضغط «سجّلها» أو افتح مصاريف لتكتب الاسم والفئة.";
+            : "هل ترغب في تسجيلها؟ اضغط «سجّلها» أو افتح مصاريفي لتكتب الاسم والفئة.";
         builder.setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(title).setContentText(text)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pending).setAutoCancel(true);

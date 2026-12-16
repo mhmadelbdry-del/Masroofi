@@ -6,7 +6,7 @@
 2. أضف تطبيق Android جديدًا باستخدام اسم الحزمة:
 
 ```text
-com.masroofi.app
+com.masareefy.app
 ```
 
 3. نزّل الملف `google-services.json` وضعه في هذا المسار داخل المشروع:

@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -11,8 +11,8 @@ import android.content.Intent;
  * an activity, which Android 10+ forbids from the background.
  */
 public class BankSmsActionReceiver extends BroadcastReceiver {
-    static final String ACTION_ACCEPT = "com.masroofi.app.BANK_SMS_ACCEPT";
-    static final String ACTION_DISMISS = "com.masroofi.app.BANK_SMS_DISMISS";
+    static final String ACTION_ACCEPT = "com.masareefy.app.BANK_SMS_ACCEPT";
+    static final String ACTION_DISMISS = "com.masareefy.app.BANK_SMS_DISMISS";
     static final String EXTRA_ID = "entry_id";
 
     @Override

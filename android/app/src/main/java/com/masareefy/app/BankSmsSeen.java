@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 /**
  * The message keys the app has already dealt with, newest first, kept as one

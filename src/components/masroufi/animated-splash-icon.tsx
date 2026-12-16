@@ -65,7 +65,7 @@ export function AnimatedSplashIcon({
     <div
       className="masareef-splash-icon"
       role="img"
-      aria-label="مصاريف، جارٍ التحميل"
+      aria-label="مصاريفي، جارٍ التحميل"
       data-arrow-phase={done ? "complete" : "ascending"}
     >
       <style>{splashCss}</style>

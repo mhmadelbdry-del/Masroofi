@@ -25,7 +25,7 @@ export function Logo({
             invert ? "text-hero-fg" : "text-fg",
           )}
         >
-          مصاريف
+          مصاريفي
         </span>
       ) : null}
     </span>

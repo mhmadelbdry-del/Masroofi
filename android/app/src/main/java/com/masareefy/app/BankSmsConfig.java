@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 /** Validation for the activation form: chosen senders plus the account, and nothing else. */
 public final class BankSmsConfig {

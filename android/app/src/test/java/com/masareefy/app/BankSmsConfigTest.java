@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 public final class BankSmsConfigTest {
     static int pass = 0, fail = 0;

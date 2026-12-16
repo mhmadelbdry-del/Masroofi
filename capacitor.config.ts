@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.masroofi.app',
-  appName: 'مصاريف',
+  appId: 'com.masareefy.app',
+  appName: 'مصاريفي',
   webDir: 'public/native',
   server: {
     url: 'https://masroofi-lac.vercel.app',

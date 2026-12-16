@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 import android.graphics.Color;
 import android.os.Build;

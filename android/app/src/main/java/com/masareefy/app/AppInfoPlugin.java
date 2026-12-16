@@ -1,4 +1,4 @@
-package com.masroofi.app;
+package com.masareefy.app;
 
 import android.content.pm.PackageInfo;
 
