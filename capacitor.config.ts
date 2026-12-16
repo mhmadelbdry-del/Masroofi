@@ -8,11 +8,6 @@ const config: CapacitorConfig = {
     url: 'https://masroofi-lac.vercel.app',
     cleartext: false,
   },
-  plugins: {
-    PushNotifications: {
-      presentationOptions: ['badge', 'sound', 'alert', 'banner', 'list'],
-    },
-  },
 };
 
 export default config;

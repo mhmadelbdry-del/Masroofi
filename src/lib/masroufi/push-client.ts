@@ -1,62 +1,23 @@
 import { Capacitor } from "@capacitor/core";
-import { PushNotifications, type Token } from "@capacitor/push-notifications";
-import { registerPushDevice } from "./queries";
-import { readPushConfigured } from "./app-version";
 
-let initialized = false;
-
+/**
+ * Push notifications are off in this build on purpose.
+ *
+ * @capacitor/push-notifications is not part of the APK: its Android `register()`
+ * calls FirebaseMessaging.getInstance() with no guard, and a build without
+ * google-services.json has no default FirebaseApp — that throws on the main
+ * thread and kills the process (it is what closed the app right after login in
+ * 4.0/4.1). A JS try/catch cannot stop a native crash, so the plugin is gone.
+ *
+ * To turn push back on: register an Android app with the package
+ * com.masareefy.app in the Firebase project, drop the new google-services.json
+ * in android/app/, re-add @capacitor/push-notifications, restore the
+ * registration here (register → on "registration" send the token to
+ * registerPushDevice), and rebuild.
+ */
 export async function initializePushNotifications() {
-  try {
-    await startPush();
-  } catch (error) {
-    // A build without Firebase configured must not break the app.
-    console.error("[push] setup skipped", error);
-  }
-}
-
-async function startPush() {
-  if (
-    initialized ||
-    !Capacitor.isNativePlatform() ||
-    !Capacitor.isPluginAvailable("PushNotifications")
-  )
-    return;
-  // No Firebase settings in this build: FirebaseMessaging.getInstance() throws on
-  // the native side and the process dies, so never ask.
-  if (!(await readPushConfigured())) {
-    console.info("[push] no Firebase settings in this build — push stays off");
-    return;
-  }
-  initialized = true;
-
-  await PushNotifications.addListener("registration", async (token: Token) => {
-    try {
-      await registerPushDevice({ data: { token: token.value, platform: "android" } });
-    } catch (error) {
-      console.error("[push] device registration failed", error);
-    }
-  });
-
-  await PushNotifications.addListener("registrationError", (error) => {
-    console.error("[push] registration failed", error);
-  });
-
-  await PushNotifications.addListener("pushNotificationReceived", (notification) => {
-    console.info("[push] notification received", notification.title);
-  });
-
-  const permission = await PushNotifications.checkPermissions();
-  const result =
-    permission.receive === "prompt" ? await PushNotifications.requestPermissions() : permission;
-  if (result.receive !== "granted") return;
-
-  await PushNotifications.createChannel({
-    id: "masroofi_updates",
-    name: "تحديثات مصروفي",
-    description: "إشعارات المصروفات والطلبات المنزلية",
-    importance: 4,
-    sound: "default",
-    vibration: true,
-  });
-  await PushNotifications.register();
+  if (!Capacitor.isNativePlatform()) return;
+  // The plugin is absent from this build, so this is false and nothing native runs.
+  if (!Capacitor.isPluginAvailable("PushNotifications")) return;
+  console.info("[push] PushNotifications plugin present but registration is disabled in this build");
 }
