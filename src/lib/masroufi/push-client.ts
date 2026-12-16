@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications, type Token } from "@capacitor/push-notifications";
 import { registerPushDevice } from "./queries";
+import { readPushConfigured } from "./app-version";
 
 let initialized = false;
 
@@ -20,6 +21,12 @@ async function startPush() {
     !Capacitor.isPluginAvailable("PushNotifications")
   )
     return;
+  // No Firebase settings in this build: FirebaseMessaging.getInstance() throws on
+  // the native side and the process dies, so never ask.
+  if (!(await readPushConfigured())) {
+    console.info("[push] no Firebase settings in this build — push stays off");
+    return;
+  }
   initialized = true;
 
   await PushNotifications.addListener("registration", async (token: Token) => {
