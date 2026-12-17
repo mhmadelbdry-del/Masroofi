@@ -111,9 +111,34 @@ public final class UpdateDownload {
         }
     }
 
+    /**
+     * Every hop must stay on GitHub: github.com for the release link, and its file
+     * hosts for the redirect (GitHub currently answers with release-assets.githubusercontent.com,
+     * earlier with objects.githubusercontent.com). A redirect anywhere else is refused.
+     */
+    static boolean hostAllowed(String url) {
+        try {
+            java.net.URI uri = new java.net.URI(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null) {
+                return false;
+            }
+            host = host.toLowerCase(java.util.Locale.ROOT);
+            return host.equals("github.com") || host.endsWith(".githubusercontent.com");
+        } catch (Exception unreadable) {
+            return false;
+        }
+    }
+
     private static HttpURLConnection open(String url, int hop) throws Exception {
         if (hop > 5) {
             throw new Exception("too many redirects");
+        }
+        if (!hostAllowed(url)) {
+            throw new Exception("download host not allowed");
         }
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(TIMEOUT_MS);

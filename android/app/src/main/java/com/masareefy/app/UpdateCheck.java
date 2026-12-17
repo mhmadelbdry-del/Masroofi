@@ -3,6 +3,8 @@ package com.masareefy.app;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.Locale;
+
 /**
  * The update decision, with no Android in it: read the newest release the same way
  * GitHub publishes it, compare its tag with the version on the phone, and hand back
@@ -25,7 +27,40 @@ public final class UpdateCheck {
         }
     }
 
+    /** Only our own build, published by us, under the name every release uses. */
+    private static final String APK_NAME_PREFIX = "masareefy-";
+    private static final String ASSET_HOST = "github.com";
+    private static final String ASSET_PATH = "/mhmadelbdry-del/Masroofi/releases/download/";
+
     private UpdateCheck() {
+    }
+
+    /**
+     * The asset must be one of ours: the name every release uses, and a link that is
+     * https on github.com inside this repository's own release downloads. A payload
+     * that points anywhere else is not an update, whatever it claims to be.
+     */
+    static boolean isOurAsset(String name, String url) {
+        if (name == null || url == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (!lower.startsWith(APK_NAME_PREFIX) || !lower.endsWith(".apk")) {
+            return false;
+        }
+        try {
+            java.net.URI uri = new java.net.URI(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                return false;
+            }
+            if (!ASSET_HOST.equalsIgnoreCase(uri.getHost())) {
+                return false;
+            }
+            String path = uri.getPath() == null ? "" : uri.getPath();
+            return path.startsWith(ASSET_PATH);
+        } catch (Exception unreadable) {
+            return false;
+        }
     }
 
     /**
@@ -113,11 +148,8 @@ public final class UpdateCheck {
                     continue;
                 }
                 String name = asset.optString("name", "");
-                if (!name.toLowerCase().endsWith(".apk")) {
-                    continue;
-                }
                 String url = asset.optString("browser_download_url", "");
-                if (url.isEmpty()) {
+                if (!isOurAsset(name, url)) {
                     continue;
                 }
                 return new Info(versionName, url, asset.optLong("size", 0L), release.optString("body", ""));

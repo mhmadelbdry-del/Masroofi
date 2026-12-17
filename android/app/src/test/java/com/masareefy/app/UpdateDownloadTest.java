@@ -34,6 +34,17 @@ public class UpdateDownloadTest {
     }
 
     @Test
+    public void redirectsStayOnGithub() {
+        assertTrue(UpdateDownload.hostAllowed("https://github.com/mhmadelbdry-del/Masroofi/releases/download/v4.21/x.apk"));
+        assertTrue(UpdateDownload.hostAllowed("https://release-assets.githubusercontent.com/github-production-release-asset/1/x?sp=r"));
+        assertTrue(UpdateDownload.hostAllowed("https://objects.githubusercontent.com/x"));
+        assertFalse(UpdateDownload.hostAllowed("https://evil.example/x.apk"));
+        assertFalse(UpdateDownload.hostAllowed("https://github.com.evil.example/x.apk"));
+        assertFalse(UpdateDownload.hostAllowed("http://github.com/x.apk"));
+        assertFalse(UpdateDownload.hostAllowed("not a url"));
+    }
+
+    @Test
     public void emptyOrMissingFilesAreRefused() throws Exception {
         assertFalse(UpdateDownload.looksLikeApk(write("empty", new byte[0])));
         assertFalse(UpdateDownload.looksLikeApk(new File("/tmp/definitely-not-here-" + System.nanoTime() + ".apk")));

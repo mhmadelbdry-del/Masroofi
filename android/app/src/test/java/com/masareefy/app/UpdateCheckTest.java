@@ -1,6 +1,7 @@
 package com.masareefy.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -34,7 +35,8 @@ public class UpdateCheckTest {
             }
             list.append("{\"name\":\"").append(assets[i])
                     .append("\",\"size\":").append(assets[i + 1])
-                    .append(",\"browser_download_url\":\"https://example.test/").append(assets[i]).append("\"}");
+                    .append(",\"browser_download_url\":\"https://github.com/mhmadelbdry-del/Masroofi/releases/download/v9.9/")
+                    .append(assets[i]).append("\"}");
         }
         return "{\"tag_name\":\"" + tag + "\",\"draft\":" + draft + ",\"prerelease\":" + prerelease
                 + ",\"body\":\"ملاحظات\",\"assets\":[" + list + "]}";
@@ -90,6 +92,46 @@ public class UpdateCheckTest {
         assertNull(UpdateCheck.parse("not json", "4.19"));
         assertNull(UpdateCheck.parse("{\"assets\":[]}", "4.19"));
         assertNull(UpdateCheck.parse(null, "4.19"));
+    }
+
+
+    private static final String OUR_URL =
+            "https://github.com/mhmadelbdry-del/Masroofi/releases/download/v4.21/masareefy-4.21-button.apk";
+
+    @Test
+    public void onlyOurOwnAssetCounts() {
+        assertTrue(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL));
+        // a link that leaves GitHub, or leaves our repository, is not an update
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", "https://evil.example/masareefy-4.21-button.apk"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("https://", "http://")));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("mhmadelbdry-del/Masroofi", "someone/else")));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("github.com", "github.com.evil.example")));
+        // and a name we did not publish is not an update either
+        assertFalse(UpdateCheck.isOurAsset("update.apk", OUR_URL));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-notes.txt", OUR_URL));
+        assertFalse(UpdateCheck.isOurAsset(null, OUR_URL));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", null));
+    }
+
+    @Test
+    public void aForeignAssetIsSkippedNotTaken() {
+        String payload = "{\"tag_name\":\"v4.22\",\"draft\":false,\"prerelease\":false,\"assets\":["
+                + "{\"name\":\"masareefy-4.22.apk\",\"size\":10,\"browser_download_url\":\"https://evil.example/masareefy-4.22.apk\"},"
+                + "{\"name\":\"masareefy-4.22-fixed.apk\",\"size\":3356794,\"browser_download_url\":\""
+                + OUR_URL.replace("4.21-button", "4.22-fixed") + "\"}]}";
+        UpdateCheck.Info info = UpdateCheck.parse(payload, "4.21");
+        assertNotNull(info);
+        assertEquals("4.22", info.versionName);
+        assertTrue(info.apkUrl.startsWith("https://github.com/mhmadelbdry-del/Masroofi/releases/download/"));
+        assertTrue(info.apkUrl.endsWith("masareefy-4.22-fixed.apk"));
+        assertEquals(3356794L, info.apkSize);
+    }
+
+    @Test
+    public void aReleaseWithOnlyForeignAssetsOffersNothing() {
+        String payload = "{\"tag_name\":\"v4.22\",\"draft\":false,\"prerelease\":false,\"assets\":["
+                + "{\"name\":\"masareefy-4.22.apk\",\"size\":10,\"browser_download_url\":\"https://evil.example/masareefy-4.22.apk\"}]}";
+        assertNull(UpdateCheck.parse(payload, "4.21"));
     }
 
     /** The payload GitHub actually served for v4.19, captured from the live endpoint. */

@@ -219,13 +219,17 @@ final class AppUpdater {
                     .show();
             return;
         }
-        if (!isOurNewerApk(activity, apk)) {
+        Verdict verdict = inspect(activity, apk);
+        if (verdict != Verdict.OK) {
             //noinspection ResultOfMethodCallIgnored
             apk.delete();
             prefs(activity).edit().remove(KEY_PENDING).apply();
+            boolean wrongKey = verdict == Verdict.WRONG_SIGNER;
             new AlertDialog.Builder(activity)
-                    .setTitle("الملف مش نسخة صالحة")
-                    .setMessage("اللي نزل مش نسخة من المصاريفي. جرّب تحديث تاني بعدين.")
+                    .setTitle(wrongKey ? "التحديث موقّع بمفتاح تاني" : "الملف مش نسخة صالحة")
+                    .setMessage(wrongKey
+                            ? "الملف اللي نزل موقّع بمفتاح غير مفتاح المصاريفي، ومش هينفع يثبّت فوقه. جرّب تحديث تاني بعدين."
+                            : "اللي نزل مش نسخة أحدث من المصاريفي. جرّب تحديث تاني بعدين.")
                     .setPositiveButton("تمام", null)
                     .show();
             return;
@@ -242,19 +246,81 @@ final class AppUpdater {
         }
     }
 
-    /** Android itself parses the downloaded file: the wrong package or an older build is refused here, not by the installer. */
-    private static boolean isOurNewerApk(Activity activity, File apk) {
+    private enum Verdict {
+        OK, WRONG_PACKAGE, WRONG_SIGNER, NOT_NEWER
+    }
+
+    /**
+     * Android would refuse a wrong signature at install time anyway; checking here means
+     * he gets a sentence he understands instead of the system's generic failure after
+     * tapping install. The archive's signers must cover every signer the installed app
+     * has, so a rotated key (signing lineage) still counts as ours.
+     */
+    private static Verdict inspect(Activity activity, File apk) {
         try {
-            android.content.pm.PackageInfo archive = activity.getPackageManager()
-                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            android.content.pm.PackageManager manager = activity.getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+                    : android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.PackageInfo archive = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
             if (archive == null || !activity.getPackageName().equals(archive.packageName)) {
-                return false;
+                return Verdict.WRONG_PACKAGE;
             }
-            android.content.pm.PackageInfo installed = activity.getPackageManager()
-                    .getPackageInfo(activity.getPackageName(), 0);
-            return archive.getLongVersionCode() > installed.getLongVersionCode();
+            android.content.pm.PackageInfo installed = manager.getPackageInfo(activity.getPackageName(), flags);
+            if (!sameSigner(archive, installed)) {
+                return Verdict.WRONG_SIGNER;
+            }
+            return versionCode(archive) > versionCode(installed) ? Verdict.OK : Verdict.NOT_NEWER;
         } catch (Throwable unreadable) {
-            return false;
+            return Verdict.WRONG_PACKAGE;
+        }
+    }
+
+    private static long versionCode(android.content.pm.PackageInfo info) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static boolean sameSigner(android.content.pm.PackageInfo archive, android.content.pm.PackageInfo installed) {
+        java.util.Set<String> archiveKeys = signerKeys(archive);
+        java.util.Set<String> installedKeys = signerKeys(installed);
+        return !archiveKeys.isEmpty() && !installedKeys.isEmpty() && archiveKeys.containsAll(installedKeys);
+    }
+
+    private static java.util.Set<String> signerKeys(android.content.pm.PackageInfo info) {
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        try {
+            android.content.pm.Signature[] signatures = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && info.signingInfo != null) {
+                signatures = info.signingInfo.hasMultipleSigners()
+                        ? info.signingInfo.getApkContentsSigners()
+                        : info.signingInfo.getSigningCertificateHistory();
+            } else if (info.signatures != null) {
+                signatures = info.signatures;
+            }
+            if (signatures != null) {
+                for (android.content.pm.Signature signature : signatures) {
+                    String key = fingerprint(signature.toByteArray());
+                    if (!key.isEmpty()) {
+                        keys.add(key);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // No readable signers: treated as not ours.
+        }
+        return keys;
+    }
+
+    private static String fingerprint(byte[] certificate) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest.digest(certificate)) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (Exception unreadable) {
+            return "";
         }
     }
 
