@@ -16,12 +16,7 @@ import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
-import java.io.BufferedInputStream;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 
 /**
  * The app updates itself, without a store: it asks GitHub for the newest release,
@@ -178,65 +173,8 @@ final class AppUpdater {
         }, "masroufi-update-download").start();
     }
 
-    private interface Progress {
-        void onPercent(int percent);
-    }
-
-    private static void fetch(String url, File target, Progress progress) throws Exception {
-        HttpURLConnection connection = null;
-        InputStream in = null;
-        FileOutputStream out = null;
-        try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(TIMEOUT_MS);
-            connection.setReadTimeout(TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", "application/octet-stream");
-            int code = connection.getResponseCode();
-            if (code != 200) {
-                throw new Exception("apk answered " + code);
-            }
-            long total = connection.getContentLengthLong();
-            in = new BufferedInputStream(connection.getInputStream());
-            out = new FileOutputStream(target);
-            byte[] buffer = new byte[16 * 1024];
-            long done = 0;
-            int lastPercent = -1;
-            int read;
-            while ((read = in.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
-                done += read;
-                if (total > 0) {
-                    int percent = (int) Math.min(100, done * 100 / total);
-                    if (percent != lastPercent) {
-                        lastPercent = percent;
-                        progress.onPercent(percent);
-                    }
-                }
-            }
-            out.flush();
-            if (total > 0 && done != total) {
-                throw new Exception("download cut short");
-            }
-        } finally {
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (Exception ignored) {
-                    // Nothing to do.
-                }
-            }
-            if (in != null) {
-                try {
-                    in.close();
-                } catch (Exception ignored) {
-                    // Nothing to do.
-                }
-            }
-            if (connection != null) {
-                connection.disconnect();
-            }
-        }
+    private static void fetch(String url, File target, final java.util.function.IntConsumer percent) throws Exception {
+        UpdateDownload.fetch(url, target, percent::accept);
     }
 
     private static void retryDialog(final Activity activity, final UpdateCheck.Info info) {
@@ -281,6 +219,17 @@ final class AppUpdater {
                     .show();
             return;
         }
+        if (!isOurNewerApk(activity, apk)) {
+            //noinspection ResultOfMethodCallIgnored
+            apk.delete();
+            prefs(activity).edit().remove(KEY_PENDING).apply();
+            new AlertDialog.Builder(activity)
+                    .setTitle("الملف مش نسخة صالحة")
+                    .setMessage("اللي نزل مش نسخة من المصاريفي. جرّب تحديث تاني بعدين.")
+                    .setPositiveButton("تمام", null)
+                    .show();
+            return;
+        }
         try {
             Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", apk);
             Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -290,6 +239,22 @@ final class AppUpdater {
             prefs(activity).edit().remove(KEY_PENDING).apply();
         } catch (Throwable failed) {
             Toast.makeText(activity, "تعذر فتح المثبّت", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Android itself parses the downloaded file: the wrong package or an older build is refused here, not by the installer. */
+    private static boolean isOurNewerApk(Activity activity, File apk) {
+        try {
+            android.content.pm.PackageInfo archive = activity.getPackageManager()
+                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (archive == null || !activity.getPackageName().equals(archive.packageName)) {
+                return false;
+            }
+            android.content.pm.PackageInfo installed = activity.getPackageManager()
+                    .getPackageInfo(activity.getPackageName(), 0);
+            return archive.getLongVersionCode() > installed.getLongVersionCode();
+        } catch (Throwable unreadable) {
+            return false;
         }
     }
 
