@@ -52,7 +52,7 @@ export function AppInfo() {
             className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 font-medium text-primary underline underline-offset-2 disabled:opacity-60 disabled:no-underline"
           >
             <RefreshCw aria-hidden className={"size-3.5" + (state === "checking" ? " animate-spin" : "")} />
-            {state === "checking" ? "بنشوف على تحديث…" : "تحقق من التحديث"}
+            {state === "checking" ? "جاري البحث عن تحديث" : "تحقق من التحديث"}
           </button>
           {state === "current" ? <p className="text-primary">عندك أحدث نسخة</p> : null}
           {state === "offline" ? <p className="text-danger">مفيش نت دلوقتي، جرّب تاني بعدين</p> : null}
