@@ -1,18 +1,40 @@
 import { useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { APP_CREDIT, APP_EMAIL } from "@/lib/app-version";
 import { readAppVersion } from "@/lib/masroufi/app-version";
+import { checkForUpdate, updaterSupported } from "@/lib/masroufi/app-updater";
+
+type CheckState = "idle" | "checking" | "current" | "offline";
 
 export function AppInfo() {
   const [version, setVersion] = useState<string>("");
+  const [state, setState] = useState<CheckState>("idle");
+  const [canCheck, setCanCheck] = useState(false);
+
   useEffect(() => {
     let alive = true;
     void readAppVersion().then((value) => {
       if (alive) setVersion(value.label);
     });
+    setCanCheck(updaterSupported());
     return () => {
       alive = false;
     };
   }, []);
+
+  async function runCheck() {
+    if (state === "checking") return;
+    setState("checking");
+    try {
+      const result = await checkForUpdate();
+      // A newer version is offered by the shell's own dialog, so there is nothing
+      // to add here; only the quiet answer needs saying.
+      setState(result.available ? "idle" : "current");
+    } catch {
+      setState("offline");
+    }
+  }
+
   return (
     <footer className="space-y-1 pt-2 pb-4 text-center text-xs text-muted" aria-label="معلومات التطبيق">
       <p>
@@ -21,6 +43,21 @@ export function AppInfo() {
           {version || "…"}
         </span>
       </p>
+      {canCheck ? (
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <button
+            type="button"
+            onClick={() => void runCheck()}
+            disabled={state === "checking"}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 font-medium text-primary underline underline-offset-2 disabled:opacity-60 disabled:no-underline"
+          >
+            <RefreshCw aria-hidden className={"size-3.5" + (state === "checking" ? " animate-spin" : "")} />
+            {state === "checking" ? "بنشوف على تحديث…" : "تحقق من التحديث"}
+          </button>
+          {state === "current" ? <p className="text-primary">عندك أحدث نسخة</p> : null}
+          {state === "offline" ? <p className="text-danger">مفيش نت دلوقتي، جرّب تاني بعدين</p> : null}
+        </div>
+      ) : null}
       <p dir="ltr">{APP_CREDIT}</p>
       <p>
         <a
