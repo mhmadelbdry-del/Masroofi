@@ -191,10 +191,14 @@ export function PendingBankSms() {
       <p className="text-sm font-medium">
         {incoming ? "تسجّله كدخل؟ مش هيتحسب في المصروفات ولا في إجمالي الشهر." : "تسجّلها؟ اكتب اسم المصروف واختار فئته."}
       </p>
-      {item.review ? (
+      {/* The amount the message was parsed into is the default, not the verdict:
+          a misread comma or an extra digit is his to fix before it is saved. */}
+      <label className="block space-y-1">
+        <span className="text-xs text-muted">المبلغ بالجنيه — عدّله لو الرسالة اتقريت غلط</span>
         <Input
           aria-label="مبلغ العملية بالجنيه"
           type="number"
+          inputMode="decimal"
           min="0.01"
           max="1000000"
           step="0.01"
@@ -202,7 +206,7 @@ export function PendingBankSms() {
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
-      ) : null}
+      </label>
       <Input
         aria-label={incoming ? "وصف الوارد" : "اسم المصروف"}
         placeholder={incoming ? "وصف الوارد (اختياري)، مثال: تحويل من أحمد" : "اسم المصروف، مثال: تموينات"}

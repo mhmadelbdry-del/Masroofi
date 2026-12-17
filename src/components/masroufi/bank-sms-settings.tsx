@@ -171,6 +171,9 @@ export function BankSmsSettings({
     if (queued.has(message.key)) return { label: "مكررة", tone: "text-subtle" };
     if (message.kind === "credit") return { label: "وارد", tone: "text-primary" };
     if (!message.amount) return { label: "مفيش مبلغ", tone: "text-danger" };
+    // Nothing arrives while the receiver permission is off, so «مش متسجلة» would
+    // blame the message for a permission the app does not have.
+    if (!status.granted) return { label: "الاستقبال مقفول", tone: "text-subtle" };
     return { label: "مش متسجلة", tone: "text-danger" };
   }
 
@@ -179,6 +182,25 @@ export function BankSmsSettings({
     setSupported(available);
     if (available) void reload().catch(() => setError("تعذر قراءة إعدادات الرسائل"));
   }, [ownerKey]);
+
+  // The permissions live in Android settings, not in this screen: he can grant them
+  // there and come straight back. Re-read the status every time the app is shown
+  // again, so «غير ممنوح» is never a reading from before he granted it.
+  useEffect(() => {
+    if (!supported) return;
+    const refresh = () => {
+      void reload().catch(() => {});
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [supported, ownerKey]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
