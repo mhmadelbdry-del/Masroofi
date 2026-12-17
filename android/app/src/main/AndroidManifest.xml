@@ -52,4 +52,6 @@
     <uses-permission android:name="android.permission.READ_SMS" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Updating itself: the APK is downloaded by the app and handed to Android's installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

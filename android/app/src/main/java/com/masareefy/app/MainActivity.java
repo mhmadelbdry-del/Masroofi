@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SystemThemePlugin.class);
         registerPlugin(BarsPlugin.class);
         registerPlugin(AppInfoPlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         // Registered after super.onCreate so the bridge and its dispatcher exist first.
         backCallback = new OnBackPressedCallback(true) {
@@ -47,6 +48,16 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, backCallback);
         paintShellBackground();
         acceptFromNotification(getIntent());
+        // The update offer is the shell's own: it must not wait for the page, and it
+        // must keep working when the deployed page is old or the site is unreachable.
+        AppUpdater.checkOnLaunch(this);
+    }
+
+    /** Back from the «allow this app to install» screen: finish the install already downloaded. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        AppUpdater.resumePending(this);
     }
 
     /** A warm start (the app was already open) arrives here instead of onCreate. */
