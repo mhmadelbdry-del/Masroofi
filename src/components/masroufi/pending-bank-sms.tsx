@@ -194,7 +194,7 @@ export function PendingBankSms() {
       {/* The amount the message was parsed into is the default, not the verdict:
           a misread comma or an extra digit is his to fix before it is saved. */}
       <label className="block space-y-1">
-        <span className="text-xs text-muted">المبلغ بالجنيه — عدّله لو الرسالة اتقريت غلط</span>
+        <span className="text-xs text-muted">اضغط للتعديل</span>
         <Input
           aria-label="مبلغ العملية بالجنيه"
           type="number"
