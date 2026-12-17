@@ -396,12 +396,14 @@ export function BankSmsSettings({
                 <Button size="sm" variant="outline" disabled={busy || scanning} onClick={() => void scan()}>
                   {scanning ? "جارٍ الفحص…" : "افحص رسائلي"}
                 </Button>
+                {/* These gates compare the APK's versionCode, so the number must keep
+                    rising across every rebuild — including across a package rename. */}
                 <Button size="sm" variant="outline" disabled={busy || appCode < 38} onClick={readLatest}>
                   اقرأ آخر رسالة الآن
                 </Button>
               </div>
               {appCode > 0 && appCode < 38 ? (
-                <p className="text-danger">«اقرأ آخر رسالة» محتاج نسخة ٣.١٥ أو أحدث. المثبتة {appCode}.</p>
+                <p className="text-danger">«اقرأ آخر رسالة» محتاج نسخة ٣.١٥ أو أحدث. المثبتة {appLabel}.</p>
               ) : null}
               {scannedOnce && appCode > 0 && appCode < 39 ? (
                 <p className="text-muted">قائمة الرسائل محتاجة نسخة ٣.١٧ أو أحدث.</p>
