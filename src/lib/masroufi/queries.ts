@@ -5,6 +5,7 @@ import { sendHouseholdPush } from "./push.server";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { DEFAULT_CATEGORIES, DEFAULT_GROUPS } from "./defaults";
 import { matchRecordedKeys } from "./bank-sms-match";
+import { cairoParts } from "./format";
 import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot } from "./types";
 
 function num(v: unknown): number {
@@ -38,23 +39,112 @@ type MembershipRow = {
   owner_user_id: string | null;
 };
 
-async function membership(sql: Sql, userId: string): Promise<MembershipRow | null> {
+async function membership(
+  sql: Sql,
+  userId: string,
+  period?: { year: number; month: number },
+): Promise<MembershipRow | null> {
+  // The income and the savings goal are read as they stood in that month: a
+  // change made today must not rewrite a month that is already spent.
+  const { year, month } = period ?? cairoParts();
+  const stamp = year * 12 + month;
   const rows = await sql<MembershipRow>`
     select
       hu.household_id,
       hu.member_id,
       m.name as member_name,
-      h.monthly_income,
-      h.savings_goal,
+      coalesce(bh.monthly_income, h.monthly_income) as monthly_income,
+      coalesce(bh.savings_goal, h.savings_goal) as savings_goal,
       h.join_code,
       h.owner_user_id
     from household_users hu
     join households h on h.id = hu.household_id
     join household_members m on m.id = hu.member_id
+    left join lateral (
+      select monthly_income, savings_goal
+      from household_budget_history
+      where household_id = h.id
+        and effective_year * 12 + effective_month <= ${stamp}
+      order by effective_year desc, effective_month desc
+      limit 1
+    ) bh on true
     where hu.user_id = ${userId}
     limit 1
   `;
   return rows[0] ?? null;
+}
+
+/** The month a change takes effect from: the one on screen, or the current one. */
+function periodOf(year?: number, month?: number): { year: number; month: number } {
+  if (year && month) return { year, month };
+  const now = cairoParts();
+  return { year: now.year, month: now.month };
+}
+
+/** What a category's limit was in the given month, history first. */
+async function categoryLimitIn(
+  sql: Sql,
+  categoryId: string,
+  year: number,
+  month: number,
+): Promise<number | null> {
+  const rows = await sql<{ monthly_limit: string | number }>`
+    select coalesce(lim.monthly_limit, c.monthly_limit) as monthly_limit
+    from categories c
+    left join lateral (
+      select monthly_limit from category_limit_history
+      where category_id = c.id
+        and effective_year * 12 + effective_month <= ${year * 12 + month}
+      order by effective_year desc, effective_month desc
+      limit 1
+    ) lim on true
+    where c.id = ${categoryId}
+    limit 1
+  `;
+  return rows.length ? num(rows[0].monthly_limit) : null;
+}
+
+/**
+ * Remember a category's limit from the given month onward, and keep the months
+ * before it as they were: if nothing was ever recorded for them, the value they
+ * read today is pinned to the month before the change.
+ */
+async function recordCategoryLimit(
+  sql: Sql,
+  householdId: string,
+  categoryId: string,
+  monthlyLimit: number,
+  year: number | undefined,
+  month: number | undefined,
+  /** What the month before the change read, captured before the row moved. */
+  oldLimit: number | null,
+): Promise<void> {
+  const period = periodOf(year, month);
+  const stamp = period.year * 12 + period.month;
+  const earlier = await sql<{ one: number }>`
+    select 1 as one from category_limit_history
+    where category_id = ${categoryId} and effective_year * 12 + effective_month < ${stamp}
+    limit 1
+  `;
+  if (!earlier.length) {
+    const before = shiftAccountingMonth(period.year, period.month, -1);
+    const old = oldLimit;
+    if (old !== null) {
+      await sql`
+        insert into category_limit_history
+          (household_id, category_id, effective_year, effective_month, monthly_limit)
+        values (${householdId}, ${categoryId}, ${before.year}, ${before.month}, ${old})
+        on conflict (category_id, effective_year, effective_month) do nothing
+      `;
+    }
+  }
+  await sql`
+    insert into category_limit_history
+      (household_id, category_id, effective_year, effective_month, monthly_limit)
+    values (${householdId}, ${categoryId}, ${period.year}, ${period.month}, ${monthlyLimit})
+    on conflict (category_id, effective_year, effective_month)
+    do update set monthly_limit = excluded.monthly_limit
+  `;
 }
 
 async function loadMembers(sql: Sql, householdId: string): Promise<Member[]> {
@@ -87,7 +177,7 @@ async function loadSnapshot(
   year: number,
   month: number,
 ): Promise<MonthSnapshot> {
-  const mine = await membership(sql, userId);
+  const mine = await membership(sql, userId, { year, month });
   if (!mine) {
     return {
       household: null,
@@ -126,13 +216,21 @@ async function loadSnapshot(
         c.name,
         c.group_id,
         g.name as group_name,
-        c.monthly_limit,
+        coalesce(lim.monthly_limit, c.monthly_limit) as monthly_limit,
         c.sort_order,
         c.icon,
         coalesce(usage.usage_count, 0) as usage_count,
         coalesce(usage.spent, 0) as spent
       from categories c
       join category_groups g on g.id = c.group_id
+      left join lateral (
+        select monthly_limit
+        from category_limit_history
+        where category_id = c.id
+          and effective_year * 12 + effective_month <= ${year * 12 + month}
+        order by effective_year desc, effective_month desc
+        limit 1
+      ) lim on true
       left join (
         select category_id, count(*) as usage_count,
           sum(amount) filter (where accounting_year = ${year} and accounting_month = ${month}) as spent
@@ -1047,6 +1145,9 @@ const upsertCategoryInput = z.object({
   groupId: z.string().uuid(),
   monthlyLimit: z.number().min(0).max(10_000_000),
   icon: z.string().trim().max(40).nullable().optional(),
+  /** The month on screen: the new limit applies from it onward. */
+  year: z.number().int().min(2000).max(2200).optional(),
+  month: z.number().int().min(1).max(12).optional(),
 });
 
 export const upsertCategory = createServerFn({ method: "POST" })
@@ -1065,6 +1166,9 @@ export const upsertCategory = createServerFn({ method: "POST" })
     if (!group.length) throw new Error("الفئة الرئيسية غير متاحة");
 
     if (data.id) {
+      const change = periodOf(data.year, data.month);
+      const before = shiftAccountingMonth(change.year, change.month, -1);
+      const oldLimit = await categoryLimitIn(sql, data.id, before.year, before.month);
       const updated = await sql<{ id: string }>`
         update categories
         set name = ${data.name}, group_id = ${data.groupId}, monthly_limit = ${data.monthlyLimit},
@@ -1073,6 +1177,15 @@ export const upsertCategory = createServerFn({ method: "POST" })
         returning id
       `;
       if (!updated.length) throw new Error("الفئة غير موجودة");
+      await recordCategoryLimit(
+        sql,
+        mine.household_id,
+        data.id,
+        data.monthlyLimit,
+        data.year,
+        data.month,
+        oldLimit,
+      );
       return { id: data.id };
     }
 
@@ -1085,6 +1198,7 @@ export const upsertCategory = createServerFn({ method: "POST" })
       insert into categories (id, household_id, name, monthly_limit, sort_order, icon, group_id)
       values (${id}, ${mine.household_id}, ${data.name}, ${data.monthlyLimit}, ${next}, ${data.icon ?? null}, ${data.groupId})
     `;
+    await recordCategoryLimit(sql, mine.household_id, id, data.monthlyLimit, data.year, data.month, null);
     return { id };
   });
 
@@ -1211,6 +1325,9 @@ export const archiveCategory = createServerFn({ method: "POST" })
 const updateHouseholdInput = z.object({
   monthlyIncome: z.number().min(0).max(10_000_000),
   savingsGoal: z.number().min(0).max(10_000_000),
+  /** The month on screen: the new figures apply from it onward. */
+  year: z.number().int().min(2000).max(2200).optional(),
+  month: z.number().int().min(1).max(12).optional(),
   members: z
     .array(z.object({ id: z.string().uuid(), name: z.string().trim().min(1).max(40) }))
     .min(2)
@@ -1225,11 +1342,56 @@ export const updateHousehold = createServerFn({ method: "POST" })
     const mine = await membership(sql, context.userId);
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
 
-    await sql`
-      update households
-      set monthly_income = ${data.monthlyIncome}, savings_goal = ${data.savingsGoal}
-      where id = ${mine.household_id}
-    `;
+    {
+      // The month on screen takes the new figures; the months before it keep the
+      // ones they read today, pinned to the month before if nothing was recorded.
+      const period = periodOf(data.year, data.month);
+      const stamp = period.year * 12 + period.month;
+      const before = shiftAccountingMonth(period.year, period.month, -1);
+      const oldRows = await sql<{ monthly_income: string | number; savings_goal: string | number }>`
+        select coalesce(bh.monthly_income, h.monthly_income) as monthly_income,
+          coalesce(bh.savings_goal, h.savings_goal) as savings_goal
+        from households h
+        left join lateral (
+          select monthly_income, savings_goal from household_budget_history
+          where household_id = h.id
+            and effective_year * 12 + effective_month <= ${before.year * 12 + before.month}
+          order by effective_year desc, effective_month desc
+          limit 1
+        ) bh on true
+        where h.id = ${mine.household_id}
+        limit 1
+      `;
+      const earlier = await sql<{ one: number }>`
+        select 1 as one from household_budget_history
+        where household_id = ${mine.household_id}
+          and effective_year * 12 + effective_month < ${stamp}
+        limit 1
+      `;
+
+      await sql`
+        update households
+        set monthly_income = ${data.monthlyIncome}, savings_goal = ${data.savingsGoal}
+        where id = ${mine.household_id}
+      `;
+
+      if (!earlier.length && oldRows.length) {
+        await sql`
+          insert into household_budget_history
+            (household_id, effective_year, effective_month, monthly_income, savings_goal)
+          values (${mine.household_id}, ${before.year}, ${before.month},
+            ${num(oldRows[0].monthly_income)}, ${num(oldRows[0].savings_goal)})
+          on conflict (household_id, effective_year, effective_month) do nothing
+        `;
+      }
+      await sql`
+        insert into household_budget_history
+          (household_id, effective_year, effective_month, monthly_income, savings_goal)
+        values (${mine.household_id}, ${period.year}, ${period.month}, ${data.monthlyIncome}, ${data.savingsGoal})
+        on conflict (household_id, effective_year, effective_month)
+        do update set monthly_income = excluded.monthly_income, savings_goal = excluded.savings_goal
+      `;
+    }
     for (const m of data.members) {
       await sql`
         update household_members

@@ -233,6 +233,8 @@ export function useMasroufiMutations() {
       groupId: string;
       monthlyLimit: number;
       icon?: string | null;
+      year?: number;
+      month?: number;
     }) => upsertCategory({ data }),
     onSuccess: () => {
       toast.success("تم حفظ الفئة");
@@ -273,6 +275,8 @@ export function useMasroufiMutations() {
       monthlyIncome: number;
       savingsGoal: number;
       members: { id: string; name: string }[];
+      year?: number;
+      month?: number;
     }) => updateHousehold({ data }),
     onSuccess: () => {
       toast.success("تم حفظ إعدادات البيت");

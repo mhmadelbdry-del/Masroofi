@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { InlineSelect } from "@/components/ui/inline-select";
-import { formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
+import { formatMoney, formatMonthTitle, usagePct, usageTone } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
+import { useMonth } from "@/lib/masroufi/month-store";
 import type { Category, CategoryGroup } from "@/lib/masroufi/types";
 import { CATEGORY_ICONS, guessCategoryIconKey, isCategoryIconKey, resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { CategoryBar } from "./category-bar";
@@ -28,6 +29,8 @@ let rememberedOpenGroups: Record<string, boolean> = {};
 export function BudgetView() {
   const { data } = useSnapshot();
   const mut = useMasroufiMutations();
+  // A limit he sets now holds from the month he is looking at onward.
+  const { year, month } = useMonth();
   const [deleting, setDeleting] = useState<Category | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [replacementId, setReplacementId] = useState("");
@@ -248,7 +251,12 @@ export function BudgetView() {
 
       <section className="paper-card rounded-lg p-4">
         <h2 className="mb-3 font-semibold">تعديل سريع لحد فئة</h2>
-        <QuickLimit categories={data.categories} onSave={(payload) => mut.saveCat.mutate(payload)} pending={mut.saveCat.isPending || mut.hideCat.isPending} />
+        <QuickLimit
+          categories={data.categories}
+          monthLabel={formatMonthTitle(year, month)}
+          onSave={(payload) => mut.saveCat.mutate({ ...payload, year, month })}
+          pending={mut.saveCat.isPending || mut.hideCat.isPending}
+        />
       </section>
 
       <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
@@ -260,7 +268,7 @@ export function BudgetView() {
               groups={data.groups}
               pending={mut.saveCat.isPending || mut.hideCat.isPending}
               onSubmit={(payload) => {
-                mut.saveCat.mutate(payload);
+                mut.saveCat.mutate({ ...payload, year, month });
                 setEditing(null);
               }}
               onArchive={
@@ -417,10 +425,12 @@ export function BudgetView() {
 
 function QuickLimit({
   categories,
+  monthLabel,
   onSave,
   pending,
 }: {
   categories: Category[];
+  monthLabel: string;
   pending: boolean;
   onSave: (data: { id: string; name: string; groupId: string; monthlyLimit: number; icon?: string | null }) => void;
 }) {
@@ -461,7 +471,7 @@ function QuickLimit({
         <Input id="ql-limit" inputMode="decimal" type="number" min="0" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="مثال: 3200" />
       </div>
       <Button type="submit" className="w-full" disabled={pending || !id}>
-        حفظ السقف الجديد للشهر
+        {`حفظ السقف من ${monthLabel} وطالع`}
       </Button>
     </form>
   );

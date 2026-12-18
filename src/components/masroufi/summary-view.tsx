@@ -164,6 +164,9 @@ export function SummaryView() {
                 monthlyIncome: planField === "income" ? entered : (data?.household?.monthlyIncome ?? 0),
                 savingsGoal: planField === "goal" ? entered : (data?.household?.savingsGoal ?? 0),
                 members: data.members.map((member) => ({ id: member.id, name: member.name })),
+                // The change takes effect from the month on screen, not from today.
+                year,
+                month,
               });
               setPlanField(null);
             }}
