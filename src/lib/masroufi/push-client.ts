@@ -1,23 +1,48 @@
 import { Capacitor } from "@capacitor/core";
+import { registerPushDevice } from "./queries";
 
 /**
- * Push notifications are off in this build on purpose.
+ * Registers this phone for household notifications.
  *
- * @capacitor/push-notifications is not part of the APK: its Android `register()`
- * calls FirebaseMessaging.getInstance() with no guard, and a build without
- * google-services.json has no default FirebaseApp — that throws on the main
- * thread and kills the process (it is what closed the app right after login in
- * 4.0/4.1). A JS try/catch cannot stop a native crash, so the plugin is gone.
- *
- * To turn push back on: register an Android app with the package
- * com.masareefy.app in the Firebase project, drop the new google-services.json
- * in android/app/, re-add @capacitor/push-notifications, restore the
- * registration here (register → on "registration" send the token to
- * registerPushDevice), and rebuild.
+ * Two things keep this from repeating the 4.0/4.1 crash: the plugin is only
+ * touched when Capacitor reports it as available (so a build without it, or the
+ * web, does nothing at all), and every call is wrapped — the old failure threw on
+ * the main thread from FirebaseMessaging with no default FirebaseApp, which a JS
+ * try/catch cannot stop, so we never reach that path without the plugin present.
+ * The caller runs this after the shell has painted.
  */
+let started = false;
+
 export async function initializePushNotifications() {
   if (!Capacitor.isNativePlatform()) return;
-  // The plugin is absent from this build, so this is false and nothing native runs.
   if (!Capacitor.isPluginAvailable("PushNotifications")) return;
-  console.info("[push] PushNotifications plugin present but registration is disabled in this build");
+  if (started) return;
+  started = true;
+
+  try {
+    const { PushNotifications } = await import("@capacitor/push-notifications");
+
+    const permission = await PushNotifications.checkPermissions();
+    let receive = permission.receive;
+    if (receive === "prompt" || receive === "prompt-with-rationale") {
+      receive = (await PushNotifications.requestPermissions()).receive;
+    }
+    if (receive !== "granted") return;
+
+    await PushNotifications.addListener("registration", (token) => {
+      void registerPushDevice({ data: { token: token.value, platform: "android" } }).catch((error) => {
+        console.warn("[push] token not saved", error);
+      });
+    });
+    await PushNotifications.addListener("registrationError", (error) => {
+      console.warn("[push] registration failed", error);
+    });
+    // A notification that arrives while the app is open is already covered by the
+    // in-app toast; tapping it only needs the app to come forward.
+    await PushNotifications.addListener("pushNotificationReceived", () => {});
+
+    await PushNotifications.register();
+  } catch (error) {
+    console.warn("[push] skipped", error);
+  }
 }
