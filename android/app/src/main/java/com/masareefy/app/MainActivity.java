@@ -140,11 +140,11 @@ public class MainActivity extends BridgeActivity {
             mark.setBackground(rounded);
             mark.setClipToOutline(true);
 
-            TextView verse = coverLine(SPLASH_VERSE, 24f, foreground, R.font.aref_ruqaa_bold, Typeface.SERIF);
+            TextView verse = coverLine(SPLASH_VERSE, 24f, 32, foreground, R.font.aref_ruqaa_bold, Typeface.SERIF);
             verse.setTypeface(verseTypeface(R.font.aref_ruqaa_bold));
-            TextView author = coverLine(SPLASH_AUTHOR, 16f, foreground, R.font.aref_ruqaa_regular, Typeface.SERIF);
+            TextView author = coverLine(SPLASH_AUTHOR, 16f, 24, foreground, R.font.aref_ruqaa_regular, Typeface.SERIF);
             author.setTypeface(verseTypeface(R.font.aref_ruqaa_regular));
-            TextView label = coverLine(SPLASH_LABEL, 14f, muted, R.font.plex_arabic_regular, Typeface.SANS_SERIF);
+            TextView label = coverLine(SPLASH_LABEL, 14f, 20, muted, R.font.plex_arabic_regular, Typeface.SANS_SERIF);
 
             column.addView(mark, new LinearLayout.LayoutParams(markSize, markSize));
             LinearLayout.LayoutParams verseParams = new LinearLayout.LayoutParams(
@@ -195,10 +195,19 @@ public class MainActivity extends BridgeActivity {
         return Typeface.SERIF;
     }
 
-    private TextView coverLine(String text, float sizeSp, int colour, int fontRes, Typeface fallback) {
+    /**
+     * Sizes are dp, not sp: the page's splash uses CSS pixels, which ignore the phone's
+     * font-size setting, so the cover must ignore it too or the type changes size at the
+     * handover. The height is the page's line box (Tailwind's line-height for each size),
+     * and the text sits centred in it, which is what puts the baselines where the page
+     * puts them.
+     */
+    private TextView coverLine(String text, float sizeDp, int lineBoxDp, int colour, int fontRes, Typeface fallback) {
         TextView line = new TextView(this);
         line.setText(text);
-        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        line.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp);
+        line.setHeight(dp(lineBoxDp));
+        line.setGravity(Gravity.CENTER);
         line.setTextColor(colour);
         line.setGravity(Gravity.CENTER);
         line.setIncludeFontPadding(false);
