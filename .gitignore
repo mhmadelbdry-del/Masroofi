@@ -7,3 +7,6 @@ keystore.properties
 
 # Firebase client config - never commit
 android/app/google-services.json
+
+# dependencies and build output never belong in the repo
+node_modules/
