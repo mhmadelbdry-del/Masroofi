@@ -84,11 +84,11 @@ export function SummaryView() {
         <p className="mt-1 text-xs text-hero-muted">
           {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
         </p>
-        <p className="mt-1 text-xs text-hero-muted">
-          {remaining <= 0
-            ? "خلص المتبقي للشهر"
-            : `يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
-        </p>
+        {remaining > 0 ? (
+          <p className="mt-1 text-xs text-hero-muted">
+            {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+          </p>
+        ) : null}
         <div className="mt-4 grid grid-cols-3 gap-2">
           <HeroStat
             label="الدخل"
@@ -150,6 +150,7 @@ export function SummaryView() {
           me={data.me}
           pending={mut.add.isPending}
           month={{ year, month }}
+          showDate={false}
           onSubmit={(payload) => mut.add.mutate({ ...payload, accountingYear: year, accountingMonth: month })}
         />
       </section>
@@ -173,24 +174,28 @@ export function SummaryView() {
           data.expenses.length === 0 ? (
             <p className="border-t border-border/70 p-6 text-center text-sm text-muted">لا مصروفات في هذا الشهر بعد.</p>
           ) : (
-            <ul className="border-t border-border/70">
+            <ul className="divide-y divide-border/60 border-t border-border/70">
               {data.expenses.slice(0, 5).map((expense) => {
                 const when = formatExpenseWhen(expense.occurredAt);
                 return (
-                  <li key={expense.id} className="border-b border-border/60 last:border-b-0">
+                  <li key={expense.id}>
                     <button
                       type="button"
                       onClick={() => setEditing(expense)}
-                      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 text-start"
+                      className="flex w-full items-center gap-3 py-3 text-start active:bg-bg-warm/60"
                     >
-                      <span className="min-w-0 truncate font-medium text-fg">{expense.description}</span>
-                      <span className="num justify-self-end text-base font-semibold text-fg">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-fg">
+                          {expense.description}
+                        </span>
+                        <span className="mt-0.5 block truncate text-xs text-subtle">
+                          {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> ·{" "}
+                          {expense.categoryName}
+                        </span>
+                      </span>
+                      <span className="num shrink-0 text-sm font-semibold text-fg">
                         {formatMoney(expense.amount, { fixed: true })}
                       </span>
-                      <span className="col-span-2 text-xs text-subtle">
-                        {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> · {expense.categoryName}
-                      </span>
-                      <span className="col-span-2 text-xs text-muted">سجّله {expense.createdByName}</span>
                     </button>
                   </li>
                 );
@@ -279,11 +284,11 @@ function HeroStat({
       {...(onEdit ? { type: "button" as const, onClick: onEdit } : {})}
       className={`hero-stat rounded-md px-2.5 py-2 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
     >
-      <span className="flex items-center gap-1 text-xs text-hero-muted">
+      <span className="flex items-center justify-center gap-1 text-xs text-hero-muted">
         {label}
-        {onEdit ? <Pencil className="size-3" aria-hidden /> : null}
+        {onEdit ? <Pencil className="size-3 shrink-0" aria-hidden /> : null}
       </span>
-      <p className="num mt-0.5 text-sm font-semibold">{value}</p>
+      <p className="num mt-0.5 whitespace-nowrap text-lg font-semibold leading-tight">{value}</p>
       {hint ? (
         <Badge tone={tone === "danger" ? "over" : "hero"} className="mt-1 whitespace-nowrap px-1.5 text-[10px]">
           {hint}

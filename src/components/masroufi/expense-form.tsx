@@ -14,6 +14,7 @@ export function ExpenseForm({
   onSubmit,
   initial,
   month,
+  showDate = true,
   submitLabel = "حفظ المصروف",
 }: {
   categories: Category[];
@@ -23,6 +24,8 @@ export function ExpenseForm({
   initial?: { description: string; amount?: number; categoryId?: string; occurredAt?: string };
   /** The month he is standing in: the date field starts inside it. */
   month: { year: number; month: number };
+  /** Quick entry files under today; only the edit dialog asks for a date. */
+  showDate?: boolean;
   onSubmit: (data: {
     description: string;
     amount: number;
@@ -75,16 +78,18 @@ export function ExpenseForm({
           />
         </div>
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="exp-date">تاريخ المصروف</Label>
-        <Input
-          id="exp-date"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          required
-        />
-      </div>
+      {showDate ? (
+        <div className="space-y-1.5">
+          <Label htmlFor="exp-date">تاريخ المصروف</Label>
+          <Input
+            id="exp-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+        </div>
+      ) : null}
       <div className="space-y-1.5">
         <Label htmlFor="exp-desc">بيان المصروف</Label>
         <Input
