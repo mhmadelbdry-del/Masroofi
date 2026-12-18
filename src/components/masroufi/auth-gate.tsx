@@ -33,7 +33,7 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
       <p className="text-base font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
         التطبيق بواسطة م محمد البدري
       </p>
-      <p className="text-sm text-muted">{label}</p>
+      <p className="text-sm text-muted" style={{ fontFamily: '"Plex Arabic Splash", "IBM Plex Sans Arabic", sans-serif' }}>{label}</p>
     </div>
   );
 }

@@ -54,7 +54,8 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/aref-ruqaa-verse.woff2" },
       { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/aref-ruqaa-author.woff2" },
-      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/naskh-mark.woff2" },    ],
+      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/naskh-mark.woff2" },
+      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/plex-arabic-splash.woff2" },    ],
   }),
   component: RootDocument,
 });

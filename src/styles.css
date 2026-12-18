@@ -15,6 +15,13 @@
   font-weight: 400;
   font-display: block;
 }
+/* The label line's font, same file the APK carries, so both screens draw it identically. */
+@font-face {
+  font-family: "Plex Arabic Splash";
+  src: url("/fonts/plex-arabic-splash.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
 /* The one mark Aref Ruqaa has no glyph for (U+08F0), so the verse never falls to tofu. */
 @font-face {
   font-family: "Naskh Mark";

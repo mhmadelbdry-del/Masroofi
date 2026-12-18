@@ -140,11 +140,12 @@ public class MainActivity extends BridgeActivity {
             mark.setBackground(rounded);
             mark.setClipToOutline(true);
 
-            TextView verse = coverLine(SPLASH_VERSE, 24f, 32, foreground, R.font.aref_ruqaa_bold, Typeface.SERIF);
-            verse.setTypeface(verseTypeface(R.font.aref_ruqaa_bold));
-            TextView author = coverLine(SPLASH_AUTHOR, 16f, 24, foreground, R.font.aref_ruqaa_regular, Typeface.SERIF);
-            author.setTypeface(verseTypeface(R.font.aref_ruqaa_regular));
-            TextView label = coverLine(SPLASH_LABEL, 14f, 20, muted, R.font.plex_arabic_regular, Typeface.SANS_SERIF);
+            TextView verse = coverLine(SPLASH_VERSE, 24f, 32, foreground);
+            verse.setTypeface(coverTypeface("fonts/aref_ruqaa_bold.ttf", R.font.aref_ruqaa_bold, Typeface.SERIF, true));
+            TextView author = coverLine(SPLASH_AUTHOR, 16f, 24, foreground);
+            author.setTypeface(coverTypeface("fonts/aref_ruqaa_regular.ttf", R.font.aref_ruqaa_regular, Typeface.SERIF, true));
+            TextView label = coverLine(SPLASH_LABEL, 14f, 20, muted);
+            label.setTypeface(coverTypeface("fonts/plex_arabic_regular.ttf", R.font.plex_arabic_regular, Typeface.SANS_SERIF, false));
 
             column.addView(mark, new LinearLayout.LayoutParams(markSize, markSize));
             LinearLayout.LayoutParams verseParams = new LinearLayout.LayoutParams(
@@ -170,54 +171,50 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Aref Ruqaa has no glyph for U+08F0 (the open fathatan in «حَسِیبࣰا»); the web app
-     * renders that one mark from the phone's own Arabic font. Pinning a bundled fallback
-     * makes the cover do the same on every device instead of trusting the font set.
+     * The cover's type comes from the same files the page serves: the two Aref Ruqaa cuts
+     * and the IBM Plex Arabic the label uses. They travel inside the APK (assets/fonts), so
+     * the cover never waits for the network and never renders in a look-alike font.
      */
-    private Typeface verseTypeface(int primaryFont) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                FontFamily primary = new FontFamily.Builder(new Font.Builder(getResources(), primaryFont).build()).build();
-                FontFamily fallback = new FontFamily.Builder(new Font.Builder(getResources(), R.font.plex_arabic_regular).build()).build();
-                return new Typeface.CustomFallbackBuilder(primary).addCustomFallback(fallback).build();
-            } catch (Throwable ignored) {
-                // Falls through to the plain typeface below.
-            }
-        }
+    private Typeface coverTypeface(String assetPath, int fontRes, Typeface fallback, boolean withMarkFallback) {
+        Typeface primary = null;
         try {
-            Typeface face = ResourcesCompat.getFont(this, primaryFont);
-            if (face != null) {
-                return face;
-            }
-        } catch (Throwable ignored) {
-            // Nothing to do.
+            primary = Typeface.createFromAsset(getAssets(), assetPath);
+        } catch (Throwable missingAsset) {
+            primary = null;
         }
-        return Typeface.SERIF;
+        if (primary == null) {
+            try {
+                primary = ResourcesCompat.getFont(this, fontRes);
+            } catch (Throwable missingRes) {
+                primary = null;
+            }
+        }
+        if (primary == null) {
+            return fallback;
+        }
+        if (withMarkFallback && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                // Aref Ruqaa has no U+08F0; Plex Arabic (also in the APK) does, so the verse
+                // renders exactly like the page instead of depending on the phone's fonts.
+                FontFamily primaryFamily = new FontFamily.Builder(new Font.Builder(getAssets(), assetPath).build()).build();
+                FontFamily markFamily = new FontFamily.Builder(
+                        new Font.Builder(getAssets(), "fonts/plex_arabic_regular.ttf").build()).build();
+                return new Typeface.CustomFallbackBuilder(primaryFamily).addCustomFallback(markFamily).build();
+            } catch (Throwable ignored) {
+                // Plain primary below still renders every other glyph.
+            }
+        }
+        return primary;
     }
 
-    /**
-     * Sizes are dp, not sp: the page's splash uses CSS pixels, which ignore the phone's
-     * font-size setting, so the cover must ignore it too or the type changes size at the
-     * handover. The height is the page's line box (Tailwind's line-height for each size),
-     * and the text sits centred in it, which is what puts the baselines where the page
-     * puts them.
-     */
-    private TextView coverLine(String text, float sizeDp, int lineBoxDp, int colour, int fontRes, Typeface fallback) {
+    private TextView coverLine(String text, float sizeDp, int lineBoxDp, int colour) {
         TextView line = new TextView(this);
         line.setText(text);
         line.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp);
         line.setHeight(dp(lineBoxDp));
-        line.setGravity(Gravity.CENTER);
         line.setTextColor(colour);
         line.setGravity(Gravity.CENTER);
         line.setIncludeFontPadding(false);
-        Typeface face;
-        try {
-            face = ResourcesCompat.getFont(this, fontRes);
-        } catch (Throwable missing) {
-            face = null;
-        }
-        line.setTypeface(face != null ? face : fallback);
         return line;
     }
 
