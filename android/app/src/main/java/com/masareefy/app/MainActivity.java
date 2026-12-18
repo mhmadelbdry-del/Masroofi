@@ -51,8 +51,18 @@ public class MainActivity extends BridgeActivity {
     private static final String SPLASH_VERSE = "﴿ وَكَفَىٰ بِٱللَّهِ حَسِیبࣰا ﴾";
     private static final String SPLASH_AUTHOR = "التطبيق بواسطة م محمد البدري";
     private static final String SPLASH_LABEL = "جاري التحميل…";
+    /**
+     * The page says when it is really on the glass: the splash component marks
+     * data-masroofi-splash after its first frame, the app shell marks data-masroofi-app.
+     * Waiting for either is exact; the old text test lifted the cover on a paint that
+     * was only the page background, which is the cream flash he saw.
+     */
     private static final String FIRST_PAINT_PROBE =
-            "(function(){try{var b=document.body;return !!(document.readyState!==\"loading\"&&b&&b.innerText&&b.innerText.trim().length>0)}catch(e){return false}})()";
+            "(function(){try{var d=document.documentElement;if(!d)return false;"
+            + "if(d.getAttribute('data-masroofi-painted')==='ready')return true;"
+            + "if(d.getAttribute('data-masroofi-splash')==='ready')return true;"
+            + "if(d.getAttribute('data-masroofi-app')==='ready')return true;"
+            + "return !!document.querySelector('.nav-float');}catch(e){return false}})()";
 
     private long lastBackPressAt = 0L;
     private OnBackPressedCallback backCallback;

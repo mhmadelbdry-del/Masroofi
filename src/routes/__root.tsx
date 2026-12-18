@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { createServerFn } from "@tanstack/react-start";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -57,6 +58,18 @@ export const Route = createRootRoute({
 });
 
 function RootDocument() {
+  // The shell's launch cover waits for this: marked two frames after the first paint,
+  // so it means "something of the page is really on the glass", not "the DOM parsed".
+  useEffect(() => {
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => document.documentElement.setAttribute("data-masroofi-painted", "ready"));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, []);
   return (
     <html lang="ar" dir="rtl" className="antialiased" suppressHydrationWarning>
       <head>
@@ -65,7 +78,7 @@ function RootDocument() {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              '(function(){try{var d=document.documentElement;var t=localStorage.getItem("masroofi-theme");if(t==="pink"||t==="turquoise"||t==="amber")d.classList.add("theme-"+t);var dev=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var dark=dev==="dark";try{var r=JSON.parse(localStorage.getItem("masroofi-color-mode-v3")||"null");if(r&&r.device===dev&&(r.override==="dark"||r.override==="light"))dark=r.override==="dark";}catch(e){}if(dark)d.classList.add("theme-dark");d.style.colorScheme=dark?"dark":"light";}catch(e){}})();',
+              '(function(){try{var d=document.documentElement;var markPaint=function(){requestAnimationFrame(function(){requestAnimationFrame(function(){try{d.setAttribute("data-masroofi-painted","ready")}catch(e){}})})};if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",markPaint)}else{markPaint()}}catch(e){}try{var d2=document.documentElement;var t=localStorage.getItem("masroofi-theme");if(t==="pink"||t==="turquoise"||t==="amber")d.classList.add("theme-"+t);var dev=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var dark=dev==="dark";try{var r=JSON.parse(localStorage.getItem("masroofi-color-mode-v3")||"null");if(r&&r.device===dev&&(r.override==="dark"||r.override==="light"))dark=r.override==="dark";}catch(e){}if(dark)d.classList.add("theme-dark");d2.style.colorScheme=dark?"dark":"light";}catch(e){}})();',
           }}
         />
       </head>

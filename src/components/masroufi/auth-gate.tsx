@@ -3,12 +3,27 @@ import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { isUnauthorized } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { Navigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useStartupAnimation } from "./startup-loading";
 import { AnimatedSplashIcon } from "./animated-splash-icon";
 
 export function Splash({ label = "جاري التحميل…" }: { label?: string }) {
   const startup = useStartupAnimation();
+  // The shell keeps its own launch cover up until this screen is really on the glass.
+  // Marking it after a frame is what makes the handover exact instead of a guess.
+  useEffect(() => {
+    // Two frames: the first is scheduled before this screen is painted, the second runs
+    // after it, so the shell is told only once the splash is actually on the glass.
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => document.documentElement.setAttribute("data-masroofi-splash", "ready"));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+      document.documentElement.removeAttribute("data-masroofi-splash");
+    };
+  }, []);
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
       <AnimatedSplashIcon onComplete={startup.finish} alreadyComplete={startup.complete} />

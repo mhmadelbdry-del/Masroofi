@@ -36,6 +36,19 @@ const PAGES = [SummaryView, ExpensesView, BudgetView, HomeRequestsView, Analytic
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // The app itself is on screen: the shell's launch cover must not wait for a splash
+  // that this session never showed.
+  useEffect(() => {
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => document.documentElement.setAttribute("data-masroofi-app", "ready"));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+      document.documentElement.removeAttribute("data-masroofi-app");
+    };
+  }, []);
   const { data } = useSnapshot();
   const me = data?.me;
   useEffect(() => installAndroidBackHandler(), []);
