@@ -2,7 +2,8 @@ package com.masareefy.app;
 
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,13 +12,16 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.util.TypedValue;
 import android.webkit.WebView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.res.ResourcesCompat;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -40,6 +44,9 @@ public class MainActivity extends BridgeActivity {
      * it leaves as soon as the page has painted something of its own.
      */
     private static final long COVER_MAX_MS = 8000L;
+    private static final String SPLASH_VERSE = "﴿ وَكَفَىٰ بِٱللَّهِ حَسِیبࣰا ﴾";
+    private static final String SPLASH_AUTHOR = "التطبيق بواسطة م محمد البدري";
+    private static final String SPLASH_LABEL = "جاري التحميل…";
     private static final String FIRST_PAINT_PROBE =
             "(function(){try{var b=document.body;return !!(document.readyState!==\"loading\"&&b&&b.innerText&&b.innerText.trim().length>0)}catch(e){return false}})()";
 
@@ -95,29 +102,69 @@ public class MainActivity extends BridgeActivity {
     private void showLaunchCover() {
         try {
             boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            int background = dark ? 0xFF14120F : 0xFFF3EFE6;
+            int foreground = dark ? 0xFFF2ECE2 : 0xFF1C2B2A;
+            int muted = dark ? 0xFFB3A89A : 0xFF5D6B68;
+            int width = getResources().getDisplayMetrics().widthPixels;
+            int markSize = Math.min(Math.round(width * 0.66f), dp(260));
+
             LinearLayout column = new LinearLayout(this);
             column.setOrientation(LinearLayout.VERTICAL);
             column.setGravity(Gravity.CENTER);
-            column.setBackgroundColor(shellColour(dark));
+            column.setBackgroundColor(background);
+            column.setPadding(dp(24), 0, dp(24), 0);
 
-            TextView name = new TextView(this);
-            name.setText(R.string.app_name);
-            name.setTextSize(28f);
-            name.setTextColor(dark ? 0xFFF3EFE6 : 0xFF1F2A24);
-            name.setGravity(Gravity.CENTER);
+            ImageView mark = new ImageView(this);
+            mark.setImageResource(R.drawable.splash_mark);
+            mark.setScaleType(ImageView.ScaleType.FIT_XY);
+            GradientDrawable rounded = new GradientDrawable();
+            rounded.setColor(0xFF0B3F3C);
+            rounded.setCornerRadius(markSize * 0.25f);
+            mark.setBackground(rounded);
+            mark.setClipToOutline(true);
 
-            ProgressBar waiting = new ProgressBar(this);
-            LinearLayout.LayoutParams spinner = new LinearLayout.LayoutParams(dp(28), dp(28));
-            spinner.topMargin = dp(20);
+            TextView verse = coverLine(SPLASH_VERSE, 24f, foreground, R.font.aref_ruqaa_bold, Typeface.SERIF);
+            TextView author = coverLine(SPLASH_AUTHOR, 16f, foreground, R.font.aref_ruqaa_regular, Typeface.SERIF);
+            TextView label = coverLine(SPLASH_LABEL, 14f, muted, R.font.plex_arabic_regular, Typeface.SANS_SERIF);
 
-            column.addView(name);
-            column.addView(waiting, spinner);
+            column.addView(mark, new LinearLayout.LayoutParams(markSize, markSize));
+            LinearLayout.LayoutParams verseParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // The page's flex gap (16) plus the verse's own mt-2 (8).
+            verseParams.topMargin = dp(24);
+            column.addView(verse, verseParams);
+            LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            authorParams.topMargin = dp(16);
+            column.addView(author, authorParams);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            labelParams.topMargin = dp(16);
+            column.addView(label, labelParams);
+
             addContentView(column, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             launchCover = column;
         } catch (Throwable ignored) {
             // A missing cover is only a slower-looking start, never a broken one.
         }
+    }
+
+    private TextView coverLine(String text, float sizeSp, int colour, int fontRes, Typeface fallback) {
+        TextView line = new TextView(this);
+        line.setText(text);
+        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        line.setTextColor(colour);
+        line.setGravity(Gravity.CENTER);
+        line.setIncludeFontPadding(false);
+        Typeface face;
+        try {
+            face = ResourcesCompat.getFont(this, fontRes);
+        } catch (Throwable missing) {
+            face = null;
+        }
+        line.setTypeface(face != null ? face : fallback);
+        return line;
     }
 
     /** Leaves on the first frame the page itself paints, or after the cap if it never does. */

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The splash mark, exactly as the web app draws it (animated-splash-icon.tsx, viewBox 0 0 1024 1024). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:fillColor="#0B3F3C" android:pathData="M0,0h1024v1024h-1024z" />
+    <path
+        android:fillColor="#F7F2E4"
+        android:pathData="M 292 252 A 52 52 0 0 1 344 200 L 680 200 A 52 52 0 0 1 732 252 L 732 762 L 677 816 L 622 762 L 567 816 L 512 762 L 457 816 L 402 762 L 347 816 L 292 762 Z"
+        android:strokeColor="#F7F2E4"
+        android:strokeLineJoin="round"
+        android:strokeWidth="20" />
+    <path android:fillColor="#E2582B" android:pathData="M387,300 h250 a31,31 0 0 1 31,31 v0 a31,31 0 0 1 -31,31 h-250 a31,31 0 0 1 -31,-31 v-0 a31,31 0 0 1 31,-31 z" />
+    <path android:fillColor="#C3B9A3" android:pathData="M377,406 h188 a21,21 0 0 1 21,21 v0 a21,21 0 0 1 -21,21 h-188 a21,21 0 0 1 -21,-21 v-0 a21,21 0 0 1 21,-21 z" />
+    <path android:fillColor="#C3B9A3" android:pathData="M377,474 h240 a21,21 0 0 1 21,21 v0 a21,21 0 0 1 -21,21 h-240 a21,21 0 0 1 -21,-21 v-0 a21,21 0 0 1 21,-21 z" />
+    <path android:fillColor="#0B3F3C" android:pathData="M387,566 h138 a31,31 0 0 1 31,31 v0 a31,31 0 0 1 -31,31 h-138 a31,31 0 0 1 -31,-31 v-0 a31,31 0 0 1 31,-31 z" />
+</vector>
