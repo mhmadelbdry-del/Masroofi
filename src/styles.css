@@ -1,6 +1,27 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
+/* The splash fonts, served from our own origin and preloaded: a splash that has to
+   wait for fonts.gstatic.com paints tofu on a slow connection. Subsets, not full files. */
+@font-face {
+  font-family: "Aref Ruqaa Verse";
+  src: url("/fonts/aref-ruqaa-verse.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+@font-face {
+  font-family: "Aref Ruqaa Author";
+  src: url("/fonts/aref-ruqaa-author.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+/* The one mark Aref Ruqaa has no glyph for (U+08F0), so the verse never falls to tofu. */
+@font-face {
+  font-family: "Naskh Mark";
+  src: url("/fonts/naskh-mark.woff2") format("woff2");
+  font-display: block;
+}
+
 @theme {
   --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 

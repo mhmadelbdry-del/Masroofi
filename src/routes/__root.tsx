@@ -52,7 +52,9 @@ export const Route = createRootRoute({
       { rel: "apple-touch-icon", href: "/masareef-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&display=swap" },    ],
+      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/aref-ruqaa-verse.woff2" },
+      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/aref-ruqaa-author.woff2" },
+      { rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/naskh-mark.woff2" },    ],
   }),
   component: RootDocument,
 });

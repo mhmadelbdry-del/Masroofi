@@ -13,21 +13,10 @@ export const ARROW_ASCENT_MS = SPLASH_ANIM_MS;
  * Same props contract as the previous arrow-reveal component.
  */
 const splashCss = `
+/* The mark is drawn complete from the first painted frame. It used to unroll itself
+   with a clip-path start state, which meant an empty dark square until the animation
+   ran — on a slow phone that is the first thing he sees. */
 .masareef-splash-mark{display:block;width:100%;height:100%}
-.masareef-splash-mark .mf-paper{animation:mf-unroll 620ms cubic-bezier(.22,.9,.24,1) both}
-.masareef-splash-mark .mf-b1{animation:mf-print 260ms cubic-bezier(.22,.9,.24,1) 360ms both}
-.masareef-splash-mark .mf-b2{animation:mf-print 260ms cubic-bezier(.22,.9,.24,1) 430ms both}
-.masareef-splash-mark .mf-b3{animation:mf-print 260ms cubic-bezier(.22,.9,.24,1) 500ms both}
-.masareef-splash-mark .mf-b4{animation:mf-pop 280ms cubic-bezier(.34,1.56,.64,1) 700ms both}
-.masareef-splash-mark .mf-b1,.masareef-splash-mark .mf-b2,.masareef-splash-mark .mf-b3{transform-box:fill-box;transform-origin:left center}
-.masareef-splash-mark .mf-b4{transform-box:fill-box;transform-origin:center center}
-@keyframes mf-unroll{from{clip-path:inset(0 0 100% 0);transform:translateY(-26px)}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
-@keyframes mf-print{from{transform:scaleX(0);opacity:0}60%{transform:scaleX(1.05);opacity:1}to{transform:scaleX(1);opacity:1}}
-@keyframes mf-pop{from{transform:scale(.55);opacity:0}60%{transform:scale(1.12);opacity:1}to{transform:scale(1);opacity:1}}
-@media (prefers-reduced-motion: reduce){
-  .masareef-splash-mark .mf-paper,.masareef-splash-mark .mf-b1,.masareef-splash-mark .mf-b2,
-  .masareef-splash-mark .mf-b3,.masareef-splash-mark .mf-b4{animation:none!important}
-}
 `;
 
 export function AnimatedSplashIcon({
