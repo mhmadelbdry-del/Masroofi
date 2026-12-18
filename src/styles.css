@@ -466,3 +466,19 @@
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
+/* The summary's small ring growing into the analysis tab's big one. Transform
+   only, so the phone's compositor carries it and the list never janks. */
+@keyframes masareef-ring-zoom {
+  from { transform: scale(0.34); opacity: 0.2; }
+  55% { opacity: 1; }
+  to { transform: scale(1); opacity: 1; }
+}
+.ring-zoom { animation: masareef-ring-zoom 380ms cubic-bezier(0.2, 0.75, 0.2, 1) both; transform-origin: 50% 45%; }
+
+/* A short settle when the ring switches to a group's sub-categories. */
+@keyframes masareef-ring-pop {
+  from { transform: scale(0.94); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+.ring-pop { animation: masareef-ring-pop 220ms ease-out both; }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
+import { AnalyticsRing } from "./analytics-ring";
 
 /** One colour per line, in legend order. */
 const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A"];
@@ -87,6 +88,8 @@ export function AnalyticsView() {
         <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
         <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
       </div>
+
+      <AnalyticsRing />
 
       <section className="paper-card rounded-lg p-4" aria-label="رسم بياني للإنفاق الشهري">
         <ul className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">

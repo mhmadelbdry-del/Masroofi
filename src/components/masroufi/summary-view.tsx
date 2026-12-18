@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { useMonth } from "@/lib/masroufi/month-store";
+import { requestRingZoom } from "@/lib/masroufi/ring-zoom";
 import { MonthRing } from "./month-ring";
 import { ExpenseForm } from "./expense-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -22,6 +23,7 @@ import type { Expense } from "@/lib/masroufi/types";
 
 export function SummaryView() {
   const { year, month, setMonth } = useMonth();
+  const router = useRouter();
   const { data } = useSnapshot();
   const mut = useMasroufiMutations();
   const [note, setNote] = useState<string | null>(null);
@@ -41,6 +43,20 @@ export function SummaryView() {
 
   const spent = data.expenses.reduce((s, e) => s + e.amount, 0);
   const remaining = data.household.monthlyIncome - spent - data.household.savingsGoal;
+  // The remaining amount has to fit the column beside the ring, whatever its length.
+  const remainingText = formatMoney(remaining);
+  // Direction marks take no room; only the characters do.
+  const remainingChars = remainingText.replace(/[\u200e\u200f]/g, "").length;
+  const remainingSize =
+    remainingChars <= 6
+      ? "text-4xl"
+      : remainingChars === 7
+        ? "text-[33px]"
+        : remainingChars === 8
+          ? "text-[29px]"
+          : remainingChars === 9
+            ? "text-[26px]"
+            : "text-[23px]";
   // Only the three base groups: the ring is about the shape of the month.
   const baseGroups = [...data.groups].sort((a, b) => a.sortOrder - b.sortOrder).slice(0, 3);
   const groupOfCategory = new Map(data.categories.map((category) => [category.id, category.groupId]));
@@ -89,25 +105,34 @@ export function SummaryView() {
       </div>
 
       <section className="hero-panel rounded-xl p-5">
-        <p className="text-sm text-hero-muted">المتبقي للإنفاق لتحقيق هدف الادخار</p>
-        {/* The month ring sits in the empty left corner beside the amount, so it
-            costs the card almost no extra height. */}
-        <div className="mt-1 flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="num text-4xl font-semibold tracking-tight">
-              {formatMoney(remaining)}
+        <div className="flex items-stretch justify-between gap-2">
+          <div className="flex min-w-0 flex-col justify-center py-0.5">
+            <p className="text-sm leading-snug text-hero-muted">المتبقي للإنفاق لتحقيق هدف الادخار</p>
+            {/* A long or negative amount steps down instead of running into the ring. */}
+            <p className={`num mt-3 whitespace-nowrap font-semibold tracking-tight ${remainingSize}`}>
+              {remainingText}
             </p>
-            <p className="mt-1 text-xs text-hero-muted">
-              {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
-            </p>
-            {remaining > 0 ? (
-              <p className="mt-1 text-xs text-hero-muted">
-                {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+            <div className="mt-3 space-y-2">
+              <p className="text-xs text-hero-muted">
+                {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
               </p>
-            ) : null}
+              {remaining > 0 ? (
+                <p className="text-xs text-hero-muted">
+                  {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+                </p>
+              ) : null}
+            </div>
           </div>
-          <div className="-ml-1 shrink-0">
-            <MonthRing slices={ringSlices} total={spent} income={data.household.monthlyIncome} />
+          <div className="-ml-1 shrink-0 self-center">
+            <MonthRing
+              slices={ringSlices}
+              total={spent}
+              income={data.household.monthlyIncome}
+              onOpen={() => {
+                requestRingZoom();
+                void router.navigate({ to: "/analytics" });
+              }}
+            />
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
