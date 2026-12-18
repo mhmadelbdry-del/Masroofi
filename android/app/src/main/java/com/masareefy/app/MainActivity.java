@@ -2,9 +2,19 @@ package com.masareefy.app;
 
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.webkit.WebView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -23,8 +33,20 @@ public class MainActivity extends BridgeActivity {
     private static final String BACK_PROBE =
             "(function(){try{return window.__masroofiHandleBack?window.__masroofiHandleBack()===true:false}catch(e){return false}})()";
 
+    /**
+     * The page comes from the site, so the first thing the WebView can show is however
+     * long the remote document and its scripts take. This cover is drawn from the APK
+     * the instant the activity starts, so tapping the icon always produces a frame, and
+     * it leaves as soon as the page has painted something of its own.
+     */
+    private static final long COVER_MAX_MS = 8000L;
+    private static final String FIRST_PAINT_PROBE =
+            "(function(){try{var b=document.body;return !!(document.readyState!==\"loading\"&&b&&b.innerText&&b.innerText.trim().length>0)}catch(e){return false}})()";
+
     private long lastBackPressAt = 0L;
     private OnBackPressedCallback backCallback;
+    private View launchCover;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -48,6 +70,8 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, backCallback);
         paintShellBackground();
         acceptFromNotification(getIntent());
+        showLaunchCover();
+        watchFirstPaint();
         // The update offer is the shell's own: it must not wait for the page, and it
         // must keep working when the deployed page is old or the site is unreachable.
         AppUpdater.checkOnLaunch(this);
@@ -58,6 +82,91 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         AppUpdater.resumePending(this);
+    }
+
+    private int shellColour(boolean dark) {
+        return dark ? 0xFF14120F : 0xFFF3EFE6;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void showLaunchCover() {
+        try {
+            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER);
+            column.setBackgroundColor(shellColour(dark));
+
+            TextView name = new TextView(this);
+            name.setText(R.string.app_name);
+            name.setTextSize(28f);
+            name.setTextColor(dark ? 0xFFF3EFE6 : 0xFF1F2A24);
+            name.setGravity(Gravity.CENTER);
+
+            ProgressBar waiting = new ProgressBar(this);
+            LinearLayout.LayoutParams spinner = new LinearLayout.LayoutParams(dp(28), dp(28));
+            spinner.topMargin = dp(20);
+
+            column.addView(name);
+            column.addView(waiting, spinner);
+            addContentView(column, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            launchCover = column;
+        } catch (Throwable ignored) {
+            // A missing cover is only a slower-looking start, never a broken one.
+        }
+    }
+
+    /** Leaves on the first frame the page itself paints, or after the cap if it never does. */
+    private void watchFirstPaint() {
+        final long deadline = SystemClock.uptimeMillis() + COVER_MAX_MS;
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            WebView web = currentWebView();
+            if (web == null || SystemClock.uptimeMillis() > deadline) {
+                hideLaunchCover();
+                return;
+            }
+            try {
+                web.evaluateJavascript(FIRST_PAINT_PROBE, value -> {
+                    if ("true".equals(value)) {
+                        hideLaunchCover();
+                        return;
+                    }
+                    main.postDelayed(step[0], 120L);
+                });
+            } catch (Throwable probeFailed) {
+                hideLaunchCover();
+            }
+        };
+        main.postDelayed(step[0], 120L);
+    }
+
+    private void hideLaunchCover() {
+        final View cover = launchCover;
+        launchCover = null;
+        if (cover == null) {
+            return;
+        }
+        try {
+            cover.animate().alpha(0f).setDuration(160L).withEndAction(() -> remove(cover)).start();
+        } catch (Throwable ignored) {
+            remove(cover);
+        }
+    }
+
+    private void remove(View view) {
+        try {
+            ViewParent parent = view.getParent();
+            if (parent instanceof ViewGroup) {
+                ((ViewGroup) parent).removeView(view);
+            }
+        } catch (Throwable ignored) {
+            // Already gone.
+        }
     }
 
     /** A warm start (the app was already open) arrives here instead of onCreate. */
@@ -91,7 +200,7 @@ public class MainActivity extends BridgeActivity {
     /** Matches the page's own background so a dark phone never flashes a white sheet while loading. */
     private void paintShellBackground() {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int colour = dark ? 0xFF14120F : 0xFFF3EFE6;
+        int colour = shellColour(dark);
         try {
             getWindow().getDecorView().setBackgroundColor(colour);
             WebView web = currentWebView();
@@ -175,6 +284,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
+        main.removeCallbacksAndMessages(null);
         if (backCallback != null) {
             backCallback.remove();
             backCallback = null;
