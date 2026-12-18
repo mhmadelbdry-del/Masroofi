@@ -285,6 +285,7 @@ export function HomeRequestsView() {
               categories={data.categories}
               me={data.me}
               pending={mut.add.isPending}
+              month={{ year, month }}
               initial={{ description: selectedRequests.map((request) => `${request.quantity} ${request.title}`).join("، ") }}
               submitLabel="حفظ المصروف"
               onSubmit={(payload) => {

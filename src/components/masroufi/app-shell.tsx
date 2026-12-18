@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
+import { cairoParts } from "@/lib/masroufi/format";
+import { useMonth } from "@/lib/masroufi/month-store";
 import { installTabPager, placeStrip, takeStripFrom } from "@/lib/masroufi/tab-swipe";
 import { SummaryView } from "./summary-view";
 import { ExpensesView } from "./expenses-view";
@@ -53,6 +55,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = data?.me;
   const backRouter = useRouter();
   useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
+
+  // The month was read once when the app loaded. A phone left open across a month
+  // boundary kept showing the old month, and new expenses were filed into it.
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState !== "visible") return;
+      const state = useMonth.getState();
+      const current = cairoParts();
+      if (!state.pinned && (state.year !== current.year || state.month !== current.month)) {
+        state.followCurrentMonth();
+      }
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, []);
 
   // The Android shell watches this to know the page really drew, so it never covers
   // a working screen and never leaves a blank one behind.

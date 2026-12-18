@@ -115,6 +115,37 @@ export function formatExpenseWhen(iso: string): {
   return { date, day, time, full: `${date}، ${time}` };
 }
 
+/** The calendar date (YYYY-MM-DD) an instant falls on in Cairo. */
+export function cairoDateInput(iso: string): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: CAIRO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "01";
+  return `${pick("year")}-${pick("month")}-${pick("day")}`;
+}
+
+/**
+ * The date an expense should get when he is standing in a given month: today when
+ * that month is the current one, otherwise today's day clamped to the month's last day.
+ */
+export function defaultExpenseDate(year: number, month: number): string {
+  const today = cairoParts();
+  const last = new Date(year, month, 0).getDate();
+  const day =
+    today.year === year && today.month === month ? today.day : Math.min(today.day, last);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** Cairo noon on that calendar date, as the instant the server stores. */
+export function expenseDateToIso(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return new Date().toISOString();
+  return cairoLocalToDate(y, m, d, 12, 0).toISOString();
+}
+
 export function daysLeftInMonth(year: number, month: number): number {
   const { year: cy, month: cm, day } = cairoParts();
   const last = new Date(year, month, 0).getDate();

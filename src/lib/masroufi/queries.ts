@@ -858,9 +858,23 @@ const addExpenseInput = z.object({
   description: z.string().trim().min(1).max(120),
   amount: z.number().positive().max(1_000_000),
   categoryId: z.string().uuid(),
-  accountingYear: z.number().int().min(2020).max(2100),
-  accountingMonth: z.number().int().min(1).max(12),
+  /** When the money was actually spent. The accounting month is read from this. */
+  occurredAt: z.string().datetime(),
+  // Kept for older clients: the server no longer trusts them to pick the month.
+  accountingYear: z.number().int().min(2020).max(2100).optional(),
+  accountingMonth: z.number().int().min(1).max(12).optional(),
 });
+
+/** The Cairo year and month of an instant, the way every screen counts months. */
+function cairoYearMonth(iso: string): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(new Date(iso));
+  const pick = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
+  return { year: pick("year"), month: pick("month") };
+}
 
 export const addExpense = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -877,14 +891,16 @@ export const addExpense = createServerFn({ method: "POST" })
     if (!cats[0]) throw new Error("الفئة غير موجودة");
 
     const id = crypto.randomUUID();
+    const period = cairoYearMonth(data.occurredAt);
     await sql`
       insert into expenses (
-        id, household_id, category_id, description, amount,
+        id, household_id, category_id, description, amount, occurred_at,
         accounting_year, accounting_month,
         created_by_member_id, updated_by_member_id
       ) values (
         ${id}, ${mine.household_id}, ${data.categoryId}, ${data.description},
-        ${data.amount}, ${data.accountingYear}, ${data.accountingMonth},
+        ${data.amount}, ${data.occurredAt}::timestamptz,
+        ${period.year}, ${period.month},
         ${mine.member_id}, ${mine.member_id}
       )
     `;
@@ -948,9 +964,10 @@ export const moveExpense = createServerFn({ method: "POST" })
 const updateExpenseInput = z.object({
   id: z.string().uuid(),
   description: z.string().trim().min(1).max(120),
-      amount: z.number().positive().max(1_000_000),
-      categoryId: z.string().uuid(),
-  });
+  amount: z.number().positive().max(1_000_000),
+  categoryId: z.string().uuid(),
+  occurredAt: z.string().datetime().optional(),
+});
 
 export const updateExpense = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -960,12 +977,16 @@ export const updateExpense = createServerFn({ method: "POST" })
     const mine = await membership(sql, context.userId);
     if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
 
+    const period = data.occurredAt ? cairoYearMonth(data.occurredAt) : null;
     const result = await sql`
       update expenses e
       set
         description = ${data.description},
         amount = ${data.amount},
         category_id = ${data.categoryId},
+        occurred_at = coalesce(${data.occurredAt ?? null}::timestamptz, e.occurred_at),
+        accounting_year = coalesce(${period?.year ?? null}::int, e.accounting_year),
+        accounting_month = coalesce(${period?.month ?? null}::int, e.accounting_month),
         updated_by_member_id = ${mine.member_id},
         updated_at = now()
       where e.id = ${data.id}
@@ -1349,47 +1370,76 @@ export const bankSmsRecordedKeys = createServerFn({ method: "POST" })
   });
 
 /** Spending per category kind for each of the last months, newest month last. */
-export type GroupTrendPoint = { year: number; month: number; label: string; necessity: number; extra: number; unexpected: number };
+export type GroupTrendPoint = {
+  year: number;
+  month: number;
+  label: string;
+  /** One entry per category group that has money in this month. */
+  totals: { groupId: string; name: string; amount: number }[];
+};
+
 export const getGroupTrend = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator((d: unknown) => z.object({ months: z.number().int().min(3).max(24).default(6) }).parse(d))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const mine = await membership(sql, context.userId);
-    if (!mine) return { months: [] as GroupTrendPoint[] };
-    const rows = await sql<{ y: number; m: number; kind: string; total: string }>`
-      select e.accounting_year as y, e.accounting_month as m, c.kind as kind, coalesce(sum(e.amount), 0) as total
+    if (!mine) return { months: [] as GroupTrendPoint[], groups: [] as { id: string; name: string }[] };
+    // The group is the row that owns the category today. The old `categories.kind`
+    // column stopped being written when groups arrived, so a category made since
+    // then had no kind and its money never reached the chart.
+    const rows = await sql<{ y: number; m: number; group_id: string; name: string; total: string }>`
+      select e.accounting_year as y, e.accounting_month as m,
+             g.id as group_id, g.name as name,
+             coalesce(sum(e.amount), 0) as total
       from expenses e
       join categories c on c.id = e.category_id
+      join category_groups g on g.id = c.group_id
       where e.household_id = ${mine.household_id} and e.deleted_at is null
-      group by 1, 2, 3
+      group by 1, 2, 3, 4
     `;
-    const totals = new Map<string, { necessity: number; extra: number; unexpected: number }>();
+    const byMonth = new Map<string, Map<string, { name: string; amount: number }>>();
+    const totalsByGroup = new Map<string, { name: string; amount: number }>();
     for (const row of rows) {
       const key = `${row.y}-${row.m}`;
-      const bucket = totals.get(key) ?? { necessity: 0, extra: 0, unexpected: 0 };
-      if (row.kind === "necessity" || row.kind === "extra" || row.kind === "unexpected") bucket[row.kind] += Number(row.total);
-      totals.set(key, bucket);
+      const month = byMonth.get(key) ?? new Map();
+      const current = month.get(row.group_id) ?? { name: row.name, amount: 0 };
+      current.amount += Number(row.total);
+      current.name = row.name;
+      month.set(row.group_id, current);
+      byMonth.set(key, month);
+
+      const groupTotal = totalsByGroup.get(row.group_id) ?? { name: row.name, amount: 0 };
+      groupTotal.amount += Number(row.total);
+      totalsByGroup.set(row.group_id, groupTotal);
     }
-    // The window ends at the month he is looking at, and every month inside it is
-    // present: a month with no expenses is a real zero, not a gap in the line.
+    // Most spending first: the three biggest groups get their own line, the rest
+    // are added up so the chart never turns into a rainbow.
+    const groups = [...totalsByGroup.entries()]
+      .sort((a, b) => b[1].amount - a[1].amount)
+      .map(([id, value]) => ({ id, name: value.name }));
+
     const now = new Date();
     const months: GroupTrendPoint[] = [];
     for (let back = data.months - 1; back >= 0; back--) {
       const date = new Date(now.getFullYear(), now.getMonth() - back, 1);
       const year = date.getFullYear();
       const month = date.getMonth() + 1;
-      const bucket = totals.get(`${year}-${month}`) ?? { necessity: 0, extra: 0, unexpected: 0 };
+      const bucket = byMonth.get(`${year}-${month}`);
       months.push({
         year,
         month,
         label: new Intl.DateTimeFormat("ar-EG", { month: "long" }).format(date),
-        necessity: bucket.necessity,
-        extra: bucket.extra,
-        unexpected: bucket.unexpected,
+        totals: groups
+          .filter((group) => bucket?.has(group.id))
+          .map((group) => ({
+            groupId: group.id,
+            name: group.name,
+            amount: bucket?.get(group.id)?.amount ?? 0,
+          })),
       });
     }
-    return { months };
+    return { months, groups };
   });
 
 export type DeletionKind = "expense" | "category" | "group" | "request";

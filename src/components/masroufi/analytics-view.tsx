@@ -3,12 +3,11 @@ import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
 
-/** The three lines, in the order they appear in the legend and the readout. */
-const SERIES = [
-  { key: "necessity", label: "الضروريات", color: "#0E8F7E" },
-  { key: "extra", label: "الكماليات", color: "#D28A1A" },
-  { key: "unexpected", label: "غير المتوقع", color: "#D24C7F" },
-] as const;
+/** One colour per line, in legend order. */
+const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A"];
+/** The three biggest groups get their own line; everything else is added up. */
+const NAMED_LINES = 3;
+const OTHERS_KEY = "__others";
 
 const MONTHS = 6;
 /** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
@@ -25,14 +24,49 @@ export function AnalyticsView() {
   const { data, isLoading } = useGroupTrend(MONTHS);
   const [selected, setSelected] = useState<number | null>(null);
   const months = data?.months ?? [];
+  const allGroups = data?.groups ?? [];
+  const named = allGroups.slice(0, NAMED_LINES);
+  const hasOthers = allGroups.length > NAMED_LINES;
+  const series = [
+    ...named.map((group, index) => ({
+      key: group.id,
+      label: group.name,
+      color: PALETTE[index % PALETTE.length],
+    })),
+    ...(hasOthers ? [{ key: OTHERS_KEY, label: "فئات أخرى", color: "#8A8F98" }] : []),
+  ];
+  const namedIds = new Set(named.map((group) => group.id));
+  const amountOf = (
+    month: { totals: { groupId: string; amount: number }[] },
+    key: string,
+  ) =>
+    key === OTHERS_KEY
+      ? month.totals
+          .filter((total) => !namedIds.has(total.groupId))
+          .reduce((sum, total) => sum + total.amount, 0)
+      : (month.totals.find((total) => total.groupId === key)?.amount ?? 0);
 
   if (isLoading) {
     return <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">جارٍ التحميل…</p>;
   }
 
+  if (!allGroups.length) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
+          <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
+        </div>
+        <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">
+          مفيش مصروفات في آخر {MONTHS} شهور، فمفيش رسم يعرضه.
+        </p>
+      </div>
+    );
+  }
+
   const max = Math.max(
     1,
-    ...months.flatMap((month) => [month.necessity, month.extra, month.unexpected]),
+    ...months.flatMap((month) => series.map((line) => amountOf(month, line.key))),
   );
   // A round ceiling keeps the gridlines readable.
   const step = max <= 500 ? 100 : max <= 2000 ? 500 : max <= 5000 ? 1000 : 5000;
@@ -56,10 +90,10 @@ export function AnalyticsView() {
 
       <section className="paper-card rounded-lg p-4" aria-label="رسم بياني للإنفاق الشهري">
         <ul className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          {SERIES.map((series) => (
-            <li key={series.key} className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: series.color }} />
-              <span className="text-muted">{series.label}</span>
+          {series.map((line) => (
+            <li key={line.key} className="flex items-center gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: line.color }} />
+              <span className="text-muted">{line.label}</span>
             </li>
           ))}
         </ul>
@@ -67,10 +101,11 @@ export function AnalyticsView() {
         {point ? (
           <p className="mb-2 rounded-md bg-bg-warm/70 px-2 py-1 text-xs" aria-live="polite">
             <span className="font-medium">{point.label}</span>
-            {SERIES.map((series) => (
-              <span key={series.key} className="text-muted">
+            {series.map((line) => (
+              <span key={line.key} className="text-muted">
                 {" · "}
-                {series.label} <span className="num text-fg">{formatMoney(point[series.key])}</span>
+                {line.label}{" "}
+                <span className="num text-fg">{formatMoney(amountOf(point, line.key))}</span>
               </span>
             ))}
           </p>
@@ -139,23 +174,23 @@ export function AnalyticsView() {
             </g>
           ))}
 
-          {SERIES.map((series) => (
-            <g key={series.key}>
+          {series.map((line) => (
+            <g key={line.key}>
               <polyline
                 fill="none"
-                stroke={series.color}
+                stroke={line.color}
                 strokeWidth={2.2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
-                points={months.map((month, index) => `${x(index)},${y(month[series.key])}`).join(" ")}
+                points={months.map((month, index) => `${x(index)},${y(amountOf(month, line.key))}`).join(" ")}
               />
               {months.map((month, index) => (
                 <circle
-                  key={`${series.key}-${index}`}
+                  key={`${line.key}-${index}`}
                   cx={x(index)}
-                  cy={y(month[series.key])}
+                  cy={y(amountOf(month, line.key))}
                   r={selected === index ? 3.6 : 2.4}
-                  fill={series.color}
+                  fill={line.color}
                   stroke="var(--surface, #fff)"
                   strokeWidth={selected === index ? 1.4 : 0.8}
                 />

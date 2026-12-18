@@ -73,6 +73,7 @@ export function ExpensesView() {
           categories={data.categories}
           me={data.me}
           pending={mut.add.isPending}
+          month={{ year, month }}
           onSubmit={(payload) => mut.add.mutate({ ...payload, accountingYear: year, accountingMonth: month })}
         />
       </section>
@@ -189,10 +190,12 @@ export function ExpensesView() {
               <ExpenseForm
                 categories={data.categories}
                 me={data.me}
+                month={{ year, month }}
                 initial={{
                   description: editing.description,
                   amount: editing.amount,
                   categoryId: editing.categoryId,
+                  occurredAt: editing.occurredAt,
                 }}
                 pending={mut.update.isPending}
                 submitLabel="حفظ التعديل"

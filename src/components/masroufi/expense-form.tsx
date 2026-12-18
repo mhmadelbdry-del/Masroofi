@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Category, Member } from "@/lib/masroufi/types";
+import { cairoDateInput, defaultExpenseDate, expenseDateToIso } from "@/lib/masroufi/format";
 import { CategoryPicker } from "./category-picker";
 import { MemberDot } from "./member-dot";
 
@@ -12,18 +13,31 @@ export function ExpenseForm({
   pending,
   onSubmit,
   initial,
+  month,
   submitLabel = "حفظ المصروف",
 }: {
   categories: Category[];
   me: Member | { name: string };
   pending?: boolean;
   submitLabel?: string;
-  initial?: { description: string; amount?: number; categoryId?: string };
-  onSubmit: (data: { description: string; amount: number; categoryId: string }) => void;
+  initial?: { description: string; amount?: number; categoryId?: string; occurredAt?: string };
+  /** The month he is standing in: the date field starts inside it. */
+  month: { year: number; month: number };
+  onSubmit: (data: {
+    description: string;
+    amount: number;
+    categoryId: string;
+    occurredAt: string;
+  }) => void;
 }) {
   const [description, setDescription] = useState(initial?.description ?? "");
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const [date, setDate] = useState(
+    initial?.occurredAt
+      ? cairoDateInput(initial.occurredAt)
+      : defaultExpenseDate(month.year, month.month),
+  );
 
   return (
     <form
@@ -32,10 +46,16 @@ export function ExpenseForm({
         e.preventDefault();
         const value = Number(amount);
         if (!description.trim() || !categories.some((category) => category.id === categoryId) || !Number.isFinite(value) || value <= 0) return;
-        onSubmit({ description: description.trim(), amount: value, categoryId });
+        onSubmit({
+          description: description.trim(),
+          amount: value,
+          categoryId,
+          occurredAt: expenseDateToIso(date),
+        });
         if (!initial) {
           setDescription("");
           setAmount("");
+          setDate(defaultExpenseDate(month.year, month.month));
         }
       }}
     >
@@ -54,6 +74,16 @@ export function ExpenseForm({
             required
           />
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="exp-date">تاريخ المصروف</Label>
+        <Input
+          id="exp-date"
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="exp-desc">بيان المصروف</Label>

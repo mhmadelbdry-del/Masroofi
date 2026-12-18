@@ -121,6 +121,7 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
               me={snap.me}
               pending={mut.add.isPending}
               initial={{ description: "", categoryId: category.id }}
+              month={{ year, month }}
               submitLabel="احفظ المصروف"
               onSubmit={(payload) => {
                 mut.add.mutate({ ...payload, accountingYear: year, accountingMonth: month });
@@ -149,6 +150,7 @@ function CategoryExpenseRow({
   const [editing, setEditing] = useState(false);
   const { data } = useSnapshot();
   const mut = useMasroufiMutations();
+  const { year, month } = useMonth();
   const when = formatExpenseWhen(expense.occurredAt);
   return (
     <li className="paper-card rounded-lg p-4">
@@ -199,10 +201,12 @@ function CategoryExpenseRow({
             <ExpenseForm
               categories={data.categories}
               me={data.me}
+              month={{ year, month }}
               initial={{
                 description: expense.description,
                 amount: expense.amount,
                 categoryId,
+                occurredAt: expense.occurredAt,
               }}
               pending={mut.update.isPending}
               submitLabel="حفظ التعديل"
