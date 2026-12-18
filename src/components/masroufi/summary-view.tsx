@@ -182,19 +182,17 @@ export function SummaryView() {
                     <button
                       type="button"
                       onClick={() => setEditing(expense)}
-                      className="flex w-full items-center gap-3 py-3 text-start active:bg-bg-warm/60"
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 px-4 py-3 text-start active:bg-bg-warm/60"
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-fg">
-                          {expense.description}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-subtle">
-                          {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> ·{" "}
-                          {expense.categoryName}
-                        </span>
+                      <span className="line-clamp-2 text-sm leading-6 font-medium text-fg">
+                        {expense.description}
                       </span>
-                      <span className="num shrink-0 text-sm font-semibold text-fg">
+                      <span className="num shrink-0 text-sm leading-6 font-semibold tabular-nums text-fg">
                         {formatMoney(expense.amount, { fixed: true })}
+                      </span>
+                      <span className="col-span-2 mt-0.5 truncate text-[11px] leading-5 text-subtle">
+                        {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> ·{" "}
+                        {expense.categoryName}
                       </span>
                     </button>
                   </li>
@@ -281,18 +279,25 @@ function HeroStat({
   return (
     <Tag
       {...(onEdit ? { type: "button" as const, onClick: onEdit } : {})}
-      className={`hero-stat rounded-md px-2.5 py-2 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
+      className={`hero-stat flex min-h-[86px] flex-col justify-start rounded-md px-2 py-2.5 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
     >
-      <span className="flex items-center justify-center gap-1 text-xs text-hero-muted">
+      {/* One line for the label, one for the amount: the three cards then put
+          «الدخل» and «هدف الادخار» on the same line and the numbers line up. */}
+      <span className="flex items-center justify-center gap-1 whitespace-nowrap text-[11px] leading-none text-hero-muted">
         {label}
         {onEdit ? <Pencil className="size-3 shrink-0" aria-hidden /> : null}
       </span>
-      <p className="num mt-0.5 whitespace-nowrap text-lg font-semibold leading-tight">{value}</p>
-      {hint ? (
-        <Badge tone={tone === "danger" ? "over" : "hero"} className="mt-1 whitespace-nowrap px-1.5 text-[10px]">
-          {hint}
-        </Badge>
-      ) : null}
+      <span className="num mt-1.5 block whitespace-nowrap text-center text-lg font-semibold leading-none">
+        {value}
+      </span>
+      {/* The hint row is reserved in every card so the three amounts stay on one line. */}
+      <span className="mt-1 flex h-4 items-center justify-center">
+        {hint ? (
+          <Badge tone={tone === "danger" ? "over" : "hero"} className="whitespace-nowrap px-1.5 text-[10px] leading-none">
+            {hint}
+          </Badge>
+        ) : null}
+      </span>
     </Tag>
   );
 }
