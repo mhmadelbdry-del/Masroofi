@@ -50,7 +50,8 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
     queryKey: ["snapshot", year, month],
     queryFn: () => getMonthSnapshot({ data: { year, month } }),
-    refetchInterval: 8000,
+    refetchInterval: 45000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: (count, error) => !isUnauthorized(error) && count < 2,
   });

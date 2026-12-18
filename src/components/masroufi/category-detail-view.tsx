@@ -179,7 +179,7 @@ function CategoryExpenseRow({
           </button>
         </span>
         <p className="text-xs text-subtle">
-          {when.date} ({when.time})
+          {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi>
         </p>
         <MoveExpenseButton
           open={moveOpen}

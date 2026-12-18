@@ -84,6 +84,11 @@ export function SummaryView() {
         <p className="mt-1 text-xs text-hero-muted">
           {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
         </p>
+        <p className="mt-1 text-xs text-hero-muted">
+          {remaining <= 0
+            ? "خلص المتبقي للشهر"
+            : `يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+        </p>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <HeroStat
             label="الدخل"
@@ -167,40 +172,29 @@ export function SummaryView() {
           data.expenses.length === 0 ? (
             <p className="border-t border-border/70 p-6 text-center text-sm text-muted">لا مصروفات في هذا الشهر بعد.</p>
           ) : (
-            <div className="overflow-x-auto border-t border-border/70" style={{ touchAction: "pan-x" }}>
-              <table className="w-full min-w-[620px] text-right text-xs">
-                <thead className="bg-bg-warm text-muted">
-                  <tr>
-                    <th className="px-3 py-3 font-medium">المصروف</th>
-                    <th className="px-3 py-3 font-medium">قيمته</th>
-                    <th className="px-3 py-3 text-center font-medium">تاريخه</th>
-                    <th className="px-3 py-3 text-center font-medium">وقته</th>
-                    <th className="px-3 py-3 font-medium">فئته</th>
-                    <th className="px-3 py-3 font-medium">من سجله</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.expenses.slice(0, 5).map((expense) => {
-                    const when = formatExpenseWhen(expense.occurredAt);
-                    return (
-                      <tr
-                        key={expense.id}
-                        className="cursor-pointer border-t border-border/60 hover:bg-bg-warm"
-                        onClick={() => setEditing(expense)}
-                        title="اضغط لعرض تفاصيل المصروف"
-                      >
-                        <td className="max-w-40 truncate px-3 py-3 font-medium">{expense.description}</td>
-                        <td className="num whitespace-nowrap px-3 py-3 font-semibold">{formatMoney(expense.amount)}</td>
-                        <td dir="ltr" className="whitespace-nowrap px-3 py-3 text-center text-muted"><bdi dir="ltr" className="inline-block">{when.date}</bdi></td>
-                        <td dir="ltr" className="whitespace-nowrap px-3 py-3 text-center text-muted"><bdi dir="ltr" className="inline-block">{when.time}</bdi></td>
-                        <td className="px-3 py-3 text-muted">{expense.categoryGroupName}</td>
-                        <td className="px-3 py-3 text-muted">{expense.createdByName}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="border-t border-border/70">
+              {data.expenses.slice(0, 5).map((expense) => {
+                const when = formatExpenseWhen(expense.occurredAt);
+                return (
+                  <li key={expense.id} className="border-b border-border/60 last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(expense)}
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 text-start"
+                    >
+                      <span className="min-w-0 truncate font-medium text-fg">{expense.description}</span>
+                      <span className="num justify-self-end text-base font-semibold text-fg">
+                        {formatMoney(expense.amount, { fixed: true })}
+                      </span>
+                      <span className="col-span-2 text-xs text-subtle">
+                        {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> · {expense.categoryName}
+                      </span>
+                      <span className="col-span-2 text-xs text-muted">سجّله {expense.createdByName}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )
         ) : null}
       </section>

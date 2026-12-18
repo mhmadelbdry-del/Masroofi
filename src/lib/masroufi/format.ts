@@ -83,21 +83,36 @@ export function formatMonthTitle(year: number, month: number): string {
   }).format(d);
 }
 
-export function formatExpenseWhen(iso: string): { date: string; time: string } {
+export function formatExpenseWhen(iso: string): {
+  /** «18 ديسمبر» — the day and the month, Latin digits like the rest of the app. */
+  date: string;
+  /** «18» — just the day, for a screen whose title already says the month. */
+  day: string;
+  /** «7:40 م» */
+  time: string;
+  /** «18 ديسمبر، 7:40 م» */
+  full: string;
+} {
   const d = new Date(iso);
-    const date = new Intl.DateTimeFormat("en-GB", {
-      day: "2-digit",
-      month: "2-digit",
-      timeZone: CAIRO,
-    }).format(d);
-  const time = new Intl.DateTimeFormat("ar-EG", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
+  const date = new Intl.DateTimeFormat("ar-EG", {
+    day: "numeric",
+    month: "long",
     numberingSystem: "latn",
     timeZone: CAIRO,
   }).format(d);
-  return { date, time };
+  const day = new Intl.DateTimeFormat("ar-EG", {
+    day: "numeric",
+    numberingSystem: "latn",
+    timeZone: CAIRO,
+  }).format(d);
+  const time = new Intl.DateTimeFormat("ar-EG", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    numberingSystem: "latn",
+    timeZone: CAIRO,
+  }).format(d);
+  return { date, day, time, full: `${date}، ${time}` };
 }
 
 export function daysLeftInMonth(year: number, month: number): number {

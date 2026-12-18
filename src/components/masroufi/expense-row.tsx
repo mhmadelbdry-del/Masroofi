@@ -103,8 +103,9 @@ export function ExpenseRow({
           <p className="text-xs text-subtle">
             {expense.categoryName} · {expense.categoryGroupName} ·{" "}
             {showMonth
-              ? formatMonthName(expense.accountingYear, expense.accountingMonth)
-              : `${when.date} (${when.time})`}
+              ? `${formatMonthName(expense.accountingYear, expense.accountingMonth)} ${when.day}`
+              : when.day}{" "}
+            · <bdi dir="ltr" className="inline-block">{when.time}</bdi>
           </p>
           <MoveExpenseButton
             open={moveOpen}
