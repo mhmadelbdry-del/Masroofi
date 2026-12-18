@@ -385,37 +385,40 @@ export function BudgetView() {
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => { if (!open && !mut.hideCat.isPending) setDeleting(null); }}>
-        <DialogContent title="حذف الفئة الفرعية">
-          <p className="text-sm leading-7">حذف «{deleting?.name}» من اختيارات المصروفات الجديدة؟</p>
-          <p className="mt-2 text-sm leading-7 text-muted">لن تُحذف أي مصروفات. الحذف يشمل فئات البيت المشترك، ويزيل سقف الفئة من الميزانية.</p>
-          {checkingDelete ? <p role="status" className="mt-3 text-sm">جارٍ فحص المصروفات في كل الشهور…</p> : deleteUsage ? <p className="mt-3 text-sm leading-7">{deleteUsage.count > 0 ? `الفئة مرتبطة بـ ${deleteUsage.count} مصروف بإجمالي ${formatMoney(deleteUsage.total)} في كل الشهور. اختر فئة بديلة لنقلها قبل الحذف.` : "مفيش مصروفات مسجلة في الفئة دي."}</p> : null}
+        <DialogContent title="أرشفة الفئة؟">
+          <p className="text-sm leading-7">أرشفة «{deleting?.name}» وإزالتها من اختيارات المصروفات الجديدة؟</p>
+          <p className="mt-2 text-sm leading-7 text-muted">لن تُحذف أي مصروفات. الأرشفة تشمل فئات البيت المشترك، وتزيل سقف الفئة من الميزانية.</p>
+          {checkingDelete ? <p role="status" className="mt-3 text-sm">جارٍ فحص المصروفات في كل الشهور…</p> : deleteUsage ? <p className="mt-3 text-sm leading-7">{deleteUsage.count > 0 ? `الفئة مرتبطة بـ ${deleteUsage.count} مصروف بإجمالي ${formatMoney(deleteUsage.total)} في كل الشهور. لو سيبتها من غير نقل، المصروفات تفضل في مكانها في الشهور زي ما هي.` : "مفيش مصروفات مسجلة في الفئة دي."}</p> : null}
           {deleteUsage && deleteUsage.count > 0 ? <div className="mt-4 space-y-2">
-            <Label htmlFor="delete-replacement">انقل المصروفات إلى</Label>
+            <Label htmlFor="delete-replacement">انقل المصروفات إلى (اختياري)</Label>
             <InlineSelect
               id="delete-replacement"
               value={replacementId}
               onChange={setReplacementId}
               disabled={mut.hideCat.isPending}
-              placeholder="اختر الفئة البديلة…"
+              placeholder="سيبة من غير نقل…"
               listClassName="max-h-40"
               options={data.categories
                 .filter(category => category.id !== deleting?.id)
                 .map(category => ({ value: category.id, label: category.name, hint: category.groupName }))}
             />
-            {data.categories.filter(category => category.id !== deleting?.id).length === 0 ? <p className="text-sm text-danger">أضف فئة جديدة الأول علشان تقدر تنقل المصروفات.</p> : null}
-            <p className="text-xs leading-6 text-muted">أسماء المصروفات ومبالغها وتواريخها هتفضل زي ما هي. هتتغير الفئة في كل الشهور، وتتحسب ضمن نوع الفئة البديلة. مش هننقل سقف الفئة المالي.</p>
+            <p className="text-xs leading-6 text-muted">{replacementId ? "أسماء المصروفات ومبالغها وتواريخها هتفضل زي ما هي. هتتغير الفئة في كل الشهور، وتتحسب ضمن نوع الفئة البديلة. مش هننقل سقف الفئة المالي." : "من غير نقل: المصروفات تفضل مربوطة بالفئة المؤرشفة وتظهر في الشهور زي ما هي."}</p>
           </div> : null}
           {deleteError ? <p role="alert" className="mt-3 text-sm text-danger">{deleteError}</p> : null}
           <div className="mt-5 grid grid-cols-2 gap-3">
             <Button type="button" variant="outline" disabled={mut.hideCat.isPending} onClick={() => setDeleting(null)}>إلغاء</Button>
-            <Button type="button" className="bg-danger text-bg" disabled={mut.hideCat.isPending || checkingDelete || !deleteUsage || (deleteUsage.count > 0 && !replacementId)} onClick={async () => {
+            <Button type="button" className="bg-danger text-bg" disabled={mut.hideCat.isPending || checkingDelete || !deleteUsage} onClick={async () => {
               if (!deleting) return;
               setDeleteError("");
               try { await mut.hideCat.mutateAsync({ id: deleting.id, replacementId: replacementId || undefined }); setDeleting(null); }
               catch (error) { setDeleteError(error instanceof Error ? error.message : "تعذر حذف الفئة. لم نحذف مصروفاتك، جرّب تاني.");
                 try { setDeleteUsage(await getCategoryUsage({ data: { id: deleting.id } })); } catch { /* Keep existing error visible. */ }
               }
-            }}>{mut.hideCat.isPending ? "جارٍ الحذف…" : deleteUsage?.count ? "نقل المصروفات وحذف الفئة" : "حذف الفئة فقط"}</Button>
+            }}>{mut.hideCat.isPending
+              ? "جارٍ الأرشفة…"
+              : deleteUsage?.count && replacementId
+                ? "نقل المصروفات وأرشفة الفئة"
+                : "أرشفة الفئة"}</Button>
           </div>
         </DialogContent>
       </Dialog>
