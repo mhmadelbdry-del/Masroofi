@@ -23,10 +23,11 @@ export function ExpensesView() {
   const searching = query.trim().length > 0;
   const [range, setRange] = useState(1);
 
-  // The chosen range outlives the tab: he comes back and it is still three months.
+  // The chosen range outlives the tab: he comes back and it is still the same range.
+  // 240 months is the whole history.
   useEffect(() => {
     const saved = Number(window.localStorage.getItem("masroofi-search-range"));
-    if (saved === 2 || saved === 3) setRange(saved);
+    if (saved === 2 || saved === 3 || saved === 240) setRange(saved);
   }, []);
   const chooseRange = (months: number) => {
     setRange(months);
@@ -111,7 +112,7 @@ export function ExpensesView() {
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1" role="group" aria-label="مدى البحث">
-              {[1, 2, 3].map((months) => (
+              {[1, 2, 3, 240].map((months) => (
                 <button
                   key={months}
                   type="button"
@@ -123,7 +124,7 @@ export function ExpensesView() {
                       : "rounded-full bg-bg-warm px-2.5 py-1 text-[11px] font-medium text-muted"
                   }
                 >
-                  {months === 1 ? "شهر" : months === 2 ? "شهرين" : "٣ شهور"}
+                  {months === 1 ? "شهر" : months === 2 ? "شهرين" : months === 3 ? "٣ شهور" : "كل الشهور"}
                 </button>
               ))}
             </div>

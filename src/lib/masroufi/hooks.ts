@@ -485,6 +485,7 @@ export function useJoinLookup(code: string) {
   return useQuery({
     queryKey: ["join", trimmed],
     queryFn: () => lookupJoinCode({ data: { code: trimmed } }),
-    enabled: trimmed.length >= 4,
+    // The screen asks about the code on every keystroke; only a complete code is worth a request.
+    enabled: trimmed.length === 6,
   });
 }

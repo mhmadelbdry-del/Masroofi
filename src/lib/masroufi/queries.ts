@@ -485,7 +485,7 @@ const createHouseholdInput = z.object({
 const expenseRangeInput = z.object({
   year: z.number().int().min(2020).max(2100),
   month: z.number().int().min(1).max(12),
-  months: z.number().int().min(1).max(3),
+  months: z.number().int().min(1).max(240),
 });
 
 /**
@@ -626,6 +626,14 @@ export const requestJoinHousehold = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const existing = await membership(sql, context.userId);
+    // A code is six characters; ten wrong guesses an hour is plenty, and the
+    // window keeps a shared line from locking the household out for good.
+    await sql`delete from join_code_attempts where at < now() - interval '1 hour'`;
+    const attempts = await sql<{ n: string | number }>`
+      select count(*) as n from join_code_attempts where user_id = ${context.userId}
+    `;
+    if (num(attempts[0]?.n) >= 10) throw new Error("محاولات كتير، جرّب بعد شوية");
+    await sql`insert into join_code_attempts (user_id) values (${context.userId})`;
     const code = data.code.trim().toUpperCase();
     const houses = await sql<{ id: string }>`
       select id from households where join_code = ${code} limit 1
