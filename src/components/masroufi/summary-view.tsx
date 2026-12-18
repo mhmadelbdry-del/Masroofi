@@ -13,6 +13,7 @@ import {
 } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { useMonth } from "@/lib/masroufi/month-store";
+import { MonthRing } from "./month-ring";
 import { ExpenseForm } from "./expense-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,17 @@ export function SummaryView() {
 
   const spent = data.expenses.reduce((s, e) => s + e.amount, 0);
   const remaining = data.household.monthlyIncome - spent - data.household.savingsGoal;
+  // Only the three base groups: the ring is about the shape of the month.
+  const baseGroups = [...data.groups].sort((a, b) => a.sortOrder - b.sortOrder).slice(0, 3);
+  const groupOfCategory = new Map(data.categories.map((category) => [category.id, category.groupId]));
+  const ringSlices = baseGroups.map((group) => ({
+    id: group.id,
+    name: group.name,
+    amount: data.expenses.reduce(
+      (sum, expense) => (groupOfCategory.get(expense.categoryId) === group.id ? sum + expense.amount : sum),
+      0,
+    ),
+  }));
   const left = daysLeftInMonth(year, month);
   const goalMet = remaining >= 0 && data.household.savingsGoal > 0;
   const reflection = note ?? data.reflection;
@@ -78,17 +90,26 @@ export function SummaryView() {
 
       <section className="hero-panel rounded-xl p-5">
         <p className="text-sm text-hero-muted">المتبقي للإنفاق لتحقيق هدف الادخار</p>
-        <p className="num mt-1 text-4xl font-semibold tracking-tight">
-          {formatMoney(remaining)}
-        </p>
-        <p className="mt-1 text-xs text-hero-muted">
-          {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
-        </p>
-        {remaining > 0 ? (
-          <p className="mt-1 text-xs text-hero-muted">
-            {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
-          </p>
-        ) : null}
+        {/* The month ring sits in the empty left corner beside the amount, so it
+            costs the card almost no extra height. */}
+        <div className="mt-1 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="num text-4xl font-semibold tracking-tight">
+              {formatMoney(remaining)}
+            </p>
+            <p className="mt-1 text-xs text-hero-muted">
+              {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
+            </p>
+            {remaining > 0 ? (
+              <p className="mt-1 text-xs text-hero-muted">
+                {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+              </p>
+            ) : null}
+          </div>
+          <div className="-ml-1 shrink-0">
+            <MonthRing slices={ringSlices} total={spent} income={data.household.monthlyIncome} />
+          </div>
+        </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
           <HeroStat
             label="الدخل"
