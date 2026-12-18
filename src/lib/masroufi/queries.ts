@@ -789,6 +789,31 @@ export const registerPushDevice = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const pushStatusInput = z.object({
+  token: z.string().trim().min(20).max(4096).optional(),
+});
+
+/** Is this phone actually registered for notifications? Asked by the settings row. */
+export const pushStatus = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => pushStatusInput.parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) return { registered: false, devices: 0 };
+    const rows = await sql<{ devices: string }>`
+      select count(*)::text as devices from push_devices where user_id = ${context.userId}
+    `;
+    const devices = Number(rows[0]?.devices ?? 0);
+    if (!data.token) return { registered: false, devices };
+    const match = await sql<{ token: string }>`
+      select token from push_devices
+      where token = ${data.token} and user_id = ${context.userId}
+      limit 1
+    `;
+    return { registered: Boolean(match[0]), devices };
+  });
+
 const homeRequestInput = z.object({
   title: z.string().trim().min(1).max(120),
   quantity: z.string().trim().min(1).max(40).default("1"),

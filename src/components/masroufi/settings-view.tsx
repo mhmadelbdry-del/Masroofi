@@ -11,6 +11,7 @@ import { useJoinRequestDetail, useMasroufiMutations, useSnapshot } from "@/lib/m
 import { BankSmsSettings } from "./bank-sms-settings";
 import { UndoDeletions } from "./undo-deletions";
 import { AppInfo } from "./app-info";
+import { NotificationsSettings } from "./notifications-settings";
 import { cn } from "@/lib/utils";
 import { useTheme, type MasroofiTheme } from "./theme";
 
@@ -320,6 +321,7 @@ function HouseholdSettings({
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">إعدادات التطبيق</h1>
 
+      <NotificationsSettings />
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
 

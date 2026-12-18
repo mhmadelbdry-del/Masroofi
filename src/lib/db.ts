@@ -18,6 +18,19 @@ const databaseUrl =
  */
 export const dbSource: DbSource = databaseUrl ? "neon" : "pglite";
 
+// A production deploy without DATABASE_URL used to come up on the embedded PGLite
+// database: the app looked fine and the data vanished. Preview builds and local
+// work still use PGLite on purpose, so the guard keys off VERCEL_ENV, not NODE_ENV.
+const productionWithoutDatabase =
+  typeof process !== "undefined" &&
+  process.env.VERCEL_ENV === "production" &&
+  dbSource === "pglite";
+if (productionWithoutDatabase) {
+  console.error(
+    "[db] DATABASE_URL is missing in production: refusing to run on the in-memory database",
+  );
+}
+
 /**
  * Minimal shared SQL surface, satisfied by both Neon and PGLite. Both the
  * tagged-template and `.query()` forms resolve to an array of row objects:
@@ -175,6 +188,9 @@ async function createSql(): Promise<Sql> {
       "@/lib/db is server-only — call getSql() from a createServerFn handler " +
         "or a server route loader, never from client code.",
     );
+  }
+  if (productionWithoutDatabase) {
+    throw new Error("DATABASE_URL مطلوب في الإنتاج");
   }
   return dbSource === "neon" ? createNeonSql() : createPgliteSql();
 }

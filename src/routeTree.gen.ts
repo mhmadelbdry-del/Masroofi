@@ -21,6 +21,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiBankBridgeRouteImport } from './routes/api/bank-bridge'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as CategoryCategoryIdRouteImport } from './routes/category.$categoryId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
@@ -84,6 +85,11 @@ const ApiBankBridgeRoute = ApiBankBridgeRouteImport.update({
   path: '/api/bank-bridge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CategoryCategoryIdRoute = CategoryCategoryIdRouteImport.update({
   id: '/category/$categoryId',
   path: '/category/$categoryId',
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/api/bank-bridge': typeof ApiBankBridgeRoute
+  '/api/health': typeof ApiHealthRoute
   '/category/$categoryId': typeof CategoryCategoryIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/api/bank-bridge': typeof ApiBankBridgeRoute
+  '/api/health': typeof ApiHealthRoute
   '/category/$categoryId': typeof CategoryCategoryIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -141,6 +149,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/api/bank-bridge': typeof ApiBankBridgeRoute
+  '/api/health': typeof ApiHealthRoute
   '/category/$categoryId': typeof CategoryCategoryIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
@@ -159,6 +168,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/api/bank-bridge'
+    | '/api/health'
     | '/category/$categoryId'
     | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/api/bank-bridge'
+    | '/api/health'
     | '/category/$categoryId'
     | '/api/auth/$'
   id:
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/api/bank-bridge'
+    | '/api/health'
     | '/category/$categoryId'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
@@ -208,6 +220,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   ApiBankBridgeRoute: typeof ApiBankBridgeRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   CategoryCategoryIdRoute: typeof CategoryCategoryIdRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
@@ -298,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBankBridgeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/category/$categoryId': {
       id: '/category/$categoryId'
       path: '/category/$categoryId'
@@ -328,6 +348,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   ApiBankBridgeRoute: ApiBankBridgeRoute,
+  ApiHealthRoute: ApiHealthRoute,
   CategoryCategoryIdRoute: CategoryCategoryIdRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
