@@ -283,7 +283,7 @@ function HeroStat({
   return (
     <Tag
       {...(onEdit ? { type: "button" as const, onClick: onEdit } : {})}
-      className={`hero-stat flex min-h-[88px] flex-col justify-start rounded-md px-1.5 py-2.5 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
+      className={`hero-stat flex flex-col justify-start rounded-md px-1.5 pt-2 pb-2 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
     >
       {/* One line for the label, one for the amount: the three cards then put
           «الدخل» and «هدف الادخار» on the same line and the numbers line up. */}
