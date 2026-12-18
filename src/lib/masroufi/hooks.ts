@@ -210,8 +210,13 @@ export function useMasroufiMutations() {
   const remove = useMutation({
     mutationFn: (id: string) => deleteExpense({ data: { id } }),
     onMutate: (id) => dropFromCaches(id),
-    onSuccess: () => {
-      toast.success("حُذف المصروف");
+    onSuccess: (_result, id) => {
+      // Deleting an expense is ordinary work, so it goes straight through and the
+      // way back is the toast itself, not a dialog in front of it.
+      toast.success("حُذف المصروف", {
+        duration: 6000,
+        action: { label: "تراجع", onClick: () => restore.mutate([{ kind: "expense", id }]) },
+      });
       void invalidate();
     },
     onError: (e, _id, context) => {
@@ -304,8 +309,11 @@ export function useMasroufiMutations() {
 
   const homeRequestRemove = useMutation({
     mutationFn: (id: string) => deleteHomeRequest({ data: { id } }),
-    onSuccess: () => {
-      toast.success("تم حذف الطلب");
+    onSuccess: (_result, id) => {
+      toast.success("تم حذف الطلب", {
+        duration: 6000,
+        action: { label: "تراجع", onClick: () => restore.mutate([{ kind: "request", id }]) },
+      });
       void invalidate();
     },
     onError: (e) => fail(e, "تعذر حذف الطلب"),

@@ -164,7 +164,7 @@ export function ExpensesView() {
               onMovePrevious={() => mut.move.mutate({ id: e.id, direction: "previous" })}
               onMoveNext={() => mut.move.mutate({ id: e.id, direction: "next" })}
               onDelete={() => {
-                if (window.confirm(`حذف مصروف «${e.description}»؟`)) mut.remove.mutate(e.id);
+                mut.remove.mutate(e.id);
               }}
               onMoveToCategory={(categoryId) =>
                 mut.moveToCategory.mutate({
@@ -208,7 +208,6 @@ export function ExpensesView() {
                 variant="outline"
                 className="w-full text-danger"
                 onClick={() => {
-                  if (!window.confirm(`حذف مصروف «${editing.description}»؟`)) return;
                   mut.remove.mutate(editing.id);
                   setEditing(null);
                 }}

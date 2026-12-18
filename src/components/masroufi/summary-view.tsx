@@ -250,7 +250,6 @@ export function SummaryView() {
                 variant="outline"
                 className="w-full text-danger"
                 onClick={() => {
-                  if (!window.confirm(`حذف مصروف «${editing.description}»؟`)) return;
                   mut.remove.mutate(editing.id);
                   setEditing(null);
                 }}

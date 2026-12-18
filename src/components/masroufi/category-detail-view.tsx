@@ -173,7 +173,7 @@ function CategoryExpenseRow({
             aria-label={`حذف ${expense.description}`}
             disabled={mut.remove.isPending}
             onClick={() => {
-              if (window.confirm(`حذف مصروف «${expense.description}»؟`)) mut.remove.mutate(expense.id);
+              mut.remove.mutate(expense.id);
             }}
             className="grid size-8 shrink-0 place-items-center rounded-full text-muted disabled:opacity-40"
           >

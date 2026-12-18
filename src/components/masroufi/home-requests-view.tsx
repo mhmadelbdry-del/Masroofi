@@ -156,7 +156,6 @@ export function HomeRequestsView() {
 
   const deleteSelected = () => {
     if (selectedRequests.length === 0) return;
-    if (!window.confirm(`حذف ${selectedRequests.length} طلب من قائمة المنزل؟`)) return;
     selectedRequests.forEach((request) => mut.homeRequestRemove.mutate(request.id));
     clearSelection();
   };
