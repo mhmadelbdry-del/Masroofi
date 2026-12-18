@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,6 +15,8 @@ import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { useMonth } from "@/lib/masroufi/month-store";
 import { ExpenseForm } from "./expense-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import type { Expense } from "@/lib/masroufi/types";
 
 export function SummaryView() {
@@ -24,6 +26,11 @@ export function SummaryView() {
   const [note, setNote] = useState<string | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [recentOpen, setRecentOpen] = useState(false);
+  // Income and the savings goal belong on this screen: they are the two numbers the
+  // summary is made of, and changing them should not mean a trip to settings.
+  const [planOpen, setPlanOpen] = useState(false);
+  const [incomeDraft, setIncomeDraft] = useState("");
+  const [goalDraft, setGoalDraft] = useState("");
 
   if (!data?.household || !data.me) return null;
 
@@ -73,7 +80,19 @@ export function SummaryView() {
         <p className="mt-1 text-xs text-hero-muted">
           {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
         </p>
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-md text-xs font-medium text-hero-fg/90 underline underline-offset-2"
+          onClick={() => {
+            setIncomeDraft(String(data.household?.monthlyIncome ?? 0));
+            setGoalDraft(String(data.household?.savingsGoal ?? 0));
+            setPlanOpen(true);
+          }}
+        >
+          <Pencil className="size-3.5" aria-hidden />
+          عدّل الدخل أو هدف الادخار
+        </button>
+        <div className="mt-4 grid grid-cols-3 gap-2">
           <HeroStat label="الدخل" value={formatMoney(data.household.monthlyIncome)} />
           <HeroStat label="إجمالي المصروف" value={formatMoney(spent)} />
           <HeroStat
@@ -84,6 +103,40 @@ export function SummaryView() {
           />
         </div>
       </section>
+
+      <Dialog open={planOpen} onOpenChange={setPlanOpen}>
+        <DialogContent title="الدخل وهدف الادخار">
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const income = Number(incomeDraft);
+              const goal = Number(goalDraft);
+              if (!Number.isFinite(income) || income < 0 || !Number.isFinite(goal) || goal < 0) return;
+              mut.household.mutate({
+                monthlyIncome: income,
+                savingsGoal: goal,
+                members: data.members.map((member) => ({ id: member.id, name: member.name })),
+              });
+              setPlanOpen(false);
+            }}
+          >
+            <div className="space-y-1">
+              <Label htmlFor="plan-income">الدخل الشهري</Label>
+              <Input id="plan-income" type="number" inputMode="decimal" min="0" value={incomeDraft}
+                onChange={(event) => setIncomeDraft(event.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="plan-goal">هدف الادخار</Label>
+              <Input id="plan-goal" type="number" inputMode="decimal" min="0" value={goalDraft}
+                onChange={(event) => setGoalDraft(event.target.value)} />
+            </div>
+            <Button type="submit" className="w-full" disabled={mut.household.isPending}>
+              {mut.household.isPending ? "بيحفظ…" : "احفظ"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <section className="paper-card rounded-lg p-4">
         <div className="mb-3 flex items-center justify-between">

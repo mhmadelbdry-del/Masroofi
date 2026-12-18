@@ -2,30 +2,19 @@ package com.masareefy.app;
 
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.util.TypedValue;
 import android.webkit.WebView;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.core.content.res.ResourcesCompat;
 
-import android.graphics.fonts.Font;
-import android.graphics.fonts.FontFamily;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -41,32 +30,9 @@ public class MainActivity extends BridgeActivity {
     private static final String BACK_PROBE =
             "(function(){try{return window.__masroofiHandleBack?window.__masroofiHandleBack()===true:false}catch(e){return false}})()";
 
-    /**
-     * The page comes from the site, so the first thing the WebView can show is however
-     * long the remote document and its scripts take. This cover is drawn from the APK
-     * the instant the activity starts, so tapping the icon always produces a frame, and
-     * it leaves as soon as the page has painted something of its own.
-     */
-    private static final long COVER_MAX_MS = 8000L;
-    private static final String SPLASH_VERSE = "﴿ وَكَفَىٰ بِٱللَّهِ حَسِیبࣰا ﴾";
-    private static final String SPLASH_AUTHOR = "التطبيق بواسطة م محمد البدري";
-    private static final String SPLASH_LABEL = "جاري التحميل…";
-    /**
-     * The page says when it is really on the glass: the splash component marks
-     * data-masroofi-splash after its first frame, the app shell marks data-masroofi-app.
-     * Waiting for either is exact; the old text test lifted the cover on a paint that
-     * was only the page background, which is the cream flash he saw.
-     */
-    private static final String FIRST_PAINT_PROBE =
-            "(function(){try{var d=document.documentElement;if(!d)return false;"
-            + "if(d.getAttribute('data-masroofi-painted')==='ready')return true;"
-            + "if(d.getAttribute('data-masroofi-splash')==='ready')return true;"
-            + "if(d.getAttribute('data-masroofi-app')==='ready')return true;"
-            + "return !!document.querySelector('.nav-float');}catch(e){return false}})()";
 
     private long lastBackPressAt = 0L;
     private OnBackPressedCallback backCallback;
-    private View launchCover;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
@@ -91,8 +57,6 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, backCallback);
         paintShellBackground();
         acceptFromNotification(getIntent());
-        showLaunchCover();
-        watchFirstPaint();
         AppUpdater.scheduleBackgroundCheck(this);
         UpdateNotifications.cancel(this);
         handleUpdateRequest(getIntent());
@@ -114,157 +78,6 @@ public class MainActivity extends BridgeActivity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private void showLaunchCover() {
-        try {
-            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-            int background = dark ? 0xFF14120F : 0xFFF3EFE6;
-            int foreground = dark ? 0xFFF2ECE2 : 0xFF1C2B2A;
-            int muted = dark ? 0xFFB3A89A : 0xFF5D6B68;
-            int width = getResources().getDisplayMetrics().widthPixels;
-            int markSize = Math.min(Math.round(width * 0.66f), dp(260));
-
-            LinearLayout column = new LinearLayout(this);
-            column.setOrientation(LinearLayout.VERTICAL);
-            column.setGravity(Gravity.CENTER);
-            column.setBackgroundColor(background);
-            column.setPadding(dp(24), 0, dp(24), 0);
-
-            ImageView mark = new ImageView(this);
-            mark.setImageResource(R.drawable.splash_mark);
-            mark.setScaleType(ImageView.ScaleType.FIT_XY);
-            GradientDrawable rounded = new GradientDrawable();
-            rounded.setColor(0xFF0B3F3C);
-            rounded.setCornerRadius(markSize * 0.25f);
-            mark.setBackground(rounded);
-            mark.setClipToOutline(true);
-
-            TextView verse = coverLine(SPLASH_VERSE, 24f, 32, foreground);
-            verse.setTypeface(coverTypeface("fonts/aref_ruqaa_bold.ttf", R.font.aref_ruqaa_bold, Typeface.SERIF, true));
-            TextView author = coverLine(SPLASH_AUTHOR, 16f, 24, foreground);
-            author.setTypeface(coverTypeface("fonts/aref_ruqaa_regular.ttf", R.font.aref_ruqaa_regular, Typeface.SERIF, true));
-            TextView label = coverLine(SPLASH_LABEL, 14f, 20, muted);
-            label.setTypeface(coverTypeface("fonts/plex_arabic_regular.ttf", R.font.plex_arabic_regular, Typeface.SANS_SERIF, false));
-
-            column.addView(mark, new LinearLayout.LayoutParams(markSize, markSize));
-            LinearLayout.LayoutParams verseParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            // The page's flex gap (16) plus the verse's own mt-2 (8).
-            verseParams.topMargin = dp(24);
-            column.addView(verse, verseParams);
-            LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            authorParams.topMargin = dp(16);
-            column.addView(author, authorParams);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(16);
-            column.addView(label, labelParams);
-
-            addContentView(column, new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            launchCover = column;
-        } catch (Throwable ignored) {
-            // A missing cover is only a slower-looking start, never a broken one.
-        }
-    }
-
-    /**
-     * The cover's type comes from the same files the page serves: the two Aref Ruqaa cuts
-     * and the IBM Plex Arabic the label uses. They travel inside the APK (assets/fonts), so
-     * the cover never waits for the network and never renders in a look-alike font.
-     */
-    private Typeface coverTypeface(String assetPath, int fontRes, Typeface fallback, boolean withMarkFallback) {
-        Typeface primary = null;
-        try {
-            primary = Typeface.createFromAsset(getAssets(), assetPath);
-        } catch (Throwable missingAsset) {
-            primary = null;
-        }
-        if (primary == null) {
-            try {
-                primary = ResourcesCompat.getFont(this, fontRes);
-            } catch (Throwable missingRes) {
-                primary = null;
-            }
-        }
-        if (primary == null) {
-            return fallback;
-        }
-        if (withMarkFallback && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                // Aref Ruqaa has no U+08F0; Plex Arabic (also in the APK) does, so the verse
-                // renders exactly like the page instead of depending on the phone's fonts.
-                FontFamily primaryFamily = new FontFamily.Builder(new Font.Builder(getAssets(), assetPath).build()).build();
-                FontFamily markFamily = new FontFamily.Builder(
-                        new Font.Builder(getAssets(), "fonts/plex_arabic_regular.ttf").build()).build();
-                return new Typeface.CustomFallbackBuilder(primaryFamily).addCustomFallback(markFamily).build();
-            } catch (Throwable ignored) {
-                // Plain primary below still renders every other glyph.
-            }
-        }
-        return primary;
-    }
-
-    private TextView coverLine(String text, float sizeDp, int lineBoxDp, int colour) {
-        TextView line = new TextView(this);
-        line.setText(text);
-        line.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp);
-        line.setHeight(dp(lineBoxDp));
-        line.setTextColor(colour);
-        line.setGravity(Gravity.CENTER);
-        line.setIncludeFontPadding(false);
-        return line;
-    }
-
-    /** Leaves on the first frame the page itself paints, or after the cap if it never does. */
-    private void watchFirstPaint() {
-        final long deadline = SystemClock.uptimeMillis() + COVER_MAX_MS;
-        final Runnable[] step = new Runnable[1];
-        step[0] = () -> {
-            WebView web = currentWebView();
-            if (web == null || SystemClock.uptimeMillis() > deadline) {
-                hideLaunchCover();
-                return;
-            }
-            try {
-                web.evaluateJavascript(FIRST_PAINT_PROBE, value -> {
-                    if ("true".equals(value)) {
-                        hideLaunchCover();
-                        return;
-                    }
-                    main.postDelayed(step[0], 120L);
-                });
-            } catch (Throwable probeFailed) {
-                hideLaunchCover();
-            }
-        };
-        main.postDelayed(step[0], 120L);
-    }
-
-    private void hideLaunchCover() {
-        final View cover = launchCover;
-        launchCover = null;
-        if (cover == null) {
-            return;
-        }
-        try {
-            cover.animate().alpha(0f).setDuration(160L).withEndAction(() -> remove(cover)).start();
-        } catch (Throwable ignored) {
-            remove(cover);
-        }
-    }
-
-    private void remove(View view) {
-        try {
-            ViewParent parent = view.getParent();
-            if (parent instanceof ViewGroup) {
-                ((ViewGroup) parent).removeView(view);
-            }
-        } catch (Throwable ignored) {
-            // Already gone.
-        }
     }
 
     /** A warm start (the app was already open) arrives here instead of onCreate. */

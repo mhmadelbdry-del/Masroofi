@@ -9,7 +9,7 @@ const escape = () => {
 
 type BackHost = Window & { __masroofiHandleBack?: () => boolean };
 
-export function installAndroidBackHandler() {
+export function installAndroidBackHandler(goHome?: () => void) {
   const host = window as BackHost;
   host.__masroofiHandleBack = () => {
     const openSelect = document.querySelector<HTMLElement>('[data-inline-select-open="true"]');
@@ -27,6 +27,13 @@ export function installAndroidBackHandler() {
     );
     if (openGroup) {
       openGroup.click();
+      return true;
+    }
+    // Nothing left to close: one press takes him to the month summary rather than
+    // walking back through every screen he happened to visit.
+    const path = window.location.pathname;
+    if (goHome && path !== "/" && !path.startsWith("/login") && !path.startsWith("/onboarding")) {
+      goHome();
       return true;
     }
     return false;

@@ -51,7 +51,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   const { data } = useSnapshot();
   const me = data?.me;
-  useEffect(() => installAndroidBackHandler(), []);
+  const backRouter = useRouter();
+  useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
 
   // The four tabs sit side by side in one strip that follows his finger.
   const pageRef = useRef<HTMLElement>(null);

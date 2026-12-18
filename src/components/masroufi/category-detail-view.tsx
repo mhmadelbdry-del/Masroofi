@@ -1,11 +1,12 @@
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { useCategoryDetail, useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { ExpenseForm } from "./expense-form";
 import { MoveExpenseButton, MoveExpensePanel } from "./move-expense";
 import { useMonth } from "@/lib/masroufi/month-store";
@@ -16,6 +17,11 @@ const TONE_LABEL = { ok: "ضمن الحد", warn: "قارب الحد", over: "ت
 export function CategoryDetailView({ categoryId }: { categoryId: string }) {
   const { data, isLoading, error } = useCategoryDetail(categoryId);
   const { year, month } = useMonth();
+  // Adding from here saves straight onto this category: he should not have to walk
+  // back to the expenses tab to record something he is already looking at.
+  const [addOpen, setAddOpen] = useState(false);
+  const { data: snap } = useSnapshot();
+  const mut = useMasroufiMutations();
   const monthLabel = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric" }).format(
     new Date(year, month - 1, 1),
   );
@@ -90,6 +96,10 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
           <h2 className="font-semibold">مصروفات {monthLabel}</h2>
           <span className="num text-xs text-muted">{expenses.length}</span>
         </div>
+        <Button type="button" className="w-full" onClick={() => setAddOpen(true)}>
+          <Plus className="size-4" aria-hidden />
+          أضف مصروف على {category.name}
+        </Button>
         {expenses.length === 0 ? (
           <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">
             مفيش مصروفات في الفئة دي الشهر ده.
@@ -102,6 +112,24 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
           </ul>
         )}
       </section>
+
+      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+        <DialogContent title={`مصروف جديد على ${category.name}`}>
+          {snap && snap.me ? (
+            <ExpenseForm
+              categories={snap.categories}
+              me={snap.me}
+              pending={mut.add.isPending}
+              initial={{ description: "", categoryId: category.id }}
+              submitLabel="احفظ المصروف"
+              onSubmit={(payload) => {
+                mut.add.mutate({ ...payload, accountingYear: year, accountingMonth: month });
+                setAddOpen(false);
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
