@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "543134482060",
+    "project_id": "masroofi-8b7a0",
+    "storage_bucket": "masroofi-8b7a0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:543134482060:android:d9901c6e6654c451a005a9",
+        "android_client_info": {
+          "package_name": "com.masareefy.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3Hm-rUoKoKfcbk3Stw3wL8f_oWKxXUFU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:543134482060:android:4fdac2fe3fb3c650a005a9",
+        "android_client_info": {
+          "package_name": "com.masroofi.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3Hm-rUoKoKfcbk3Stw3wL8f_oWKxXUFU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
