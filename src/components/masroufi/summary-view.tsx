@@ -28,9 +28,13 @@ export function SummaryView() {
   const [recentOpen, setRecentOpen] = useState(false);
   // Income and the savings goal belong on this screen: they are the two numbers the
   // summary is made of, and changing them should not mean a trip to settings.
-  const [planOpen, setPlanOpen] = useState(false);
-  const [incomeDraft, setIncomeDraft] = useState("");
-  const [goalDraft, setGoalDraft] = useState("");
+  const [planField, setPlanField] = useState<"income" | "goal" | null>(null);
+  const [planDraft, setPlanDraft] = useState("");
+
+  function openPlan(field: "income" | "goal") {
+    setPlanDraft(String(field === "goal" ? (data?.household?.savingsGoal ?? 0) : (data?.household?.monthlyIncome ?? 0)));
+    setPlanField(field);
+  }
 
   if (!data?.household || !data.me) return null;
 
@@ -80,56 +84,49 @@ export function SummaryView() {
         <p className="mt-1 text-xs text-hero-muted">
           {left > 0 ? `باقي ${left} يوم` : "انتهى الشهر"}
         </p>
-        <button
-          type="button"
-          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-md text-xs font-medium text-hero-fg/90 underline underline-offset-2"
-          onClick={() => {
-            setIncomeDraft(String(data.household?.monthlyIncome ?? 0));
-            setGoalDraft(String(data.household?.savingsGoal ?? 0));
-            setPlanOpen(true);
-          }}
-        >
-          <Pencil className="size-3.5" aria-hidden />
-          عدّل الدخل أو هدف الادخار
-        </button>
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <HeroStat label="الدخل" value={formatMoney(data.household.monthlyIncome)} />
+          <HeroStat
+            label="الدخل"
+            value={formatMoney(data.household.monthlyIncome)}
+            onEdit={() => openPlan("income")}
+          />
           <HeroStat label="إجمالي المصروف" value={formatMoney(spent)} />
           <HeroStat
             label="هدف الادخار"
             value={formatMoney(data.household.savingsGoal)}
-            hint={goalMet ? "الهدف مُتحقِق" : "غير متحقق"}
+            hint={goalMet ? "مُتحقِق" : "غير متحقّق"}
             tone={goalMet ? "normal" : "danger"}
+            onEdit={() => openPlan("goal")}
           />
         </div>
       </section>
 
-      <Dialog open={planOpen} onOpenChange={setPlanOpen}>
-        <DialogContent title="الدخل وهدف الادخار">
+      <Dialog open={planField !== null} onOpenChange={(open) => setPlanField(open ? planField : null)}>
+        <DialogContent title={planField === "goal" ? "هدف الادخار" : "الدخل الشهري"}>
           <form
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
-              const income = Number(incomeDraft);
-              const goal = Number(goalDraft);
-              if (!Number.isFinite(income) || income < 0 || !Number.isFinite(goal) || goal < 0) return;
+              const entered = Number(planDraft);
+              if (!Number.isFinite(entered) || entered < 0) return;
               mut.household.mutate({
-                monthlyIncome: income,
-                savingsGoal: goal,
+                monthlyIncome: planField === "income" ? entered : (data?.household?.monthlyIncome ?? 0),
+                savingsGoal: planField === "goal" ? entered : (data?.household?.savingsGoal ?? 0),
                 members: data.members.map((member) => ({ id: member.id, name: member.name })),
               });
-              setPlanOpen(false);
+              setPlanField(null);
             }}
           >
             <div className="space-y-1">
-              <Label htmlFor="plan-income">الدخل الشهري</Label>
-              <Input id="plan-income" type="number" inputMode="decimal" min="0" value={incomeDraft}
-                onChange={(event) => setIncomeDraft(event.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="plan-goal">هدف الادخار</Label>
-              <Input id="plan-goal" type="number" inputMode="decimal" min="0" value={goalDraft}
-                onChange={(event) => setGoalDraft(event.target.value)} />
+              <Input
+                id={planField === "goal" ? "plan-goal" : "plan-income"}
+                aria-label={planField === "goal" ? "هدف الادخار" : "الدخل الشهري"}
+                type="number"
+                inputMode="decimal"
+                min="0"
+                value={planDraft}
+                onChange={(event) => setPlanDraft(event.target.value)}
+              />
             </div>
             <Button type="submit" className="w-full" disabled={mut.household.isPending}>
               {mut.household.isPending ? "بيحفظ…" : "احفظ"}
@@ -266,16 +263,35 @@ export function SummaryView() {
   );
 }
 
-function HeroStat({ label, value, hint, tone = "normal" }: { label: string; value: string; hint?: string; tone?: "normal" | "danger" }) {
+function HeroStat({
+  label,
+  value,
+  hint,
+  tone = "normal",
+  onEdit,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "normal" | "danger";
+  onEdit?: () => void;
+}) {
+  const Tag = onEdit ? "button" : "div";
   return (
-    <div className={`hero-stat rounded-md px-2.5 py-2 ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}>
-      <p className="text-xs text-hero-muted">{label}</p>
+    <Tag
+      {...(onEdit ? { type: "button" as const, onClick: onEdit } : {})}
+      className={`hero-stat rounded-md px-2.5 py-2 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
+    >
+      <span className="flex items-center gap-1 text-xs text-hero-muted">
+        {label}
+        {onEdit ? <Pencil className="size-3" aria-hidden /> : null}
+      </span>
       <p className="num mt-0.5 text-sm font-semibold">{value}</p>
       {hint ? (
-        <Badge tone={tone === "danger" ? "over" : "hero"} className="mt-1">
+        <Badge tone={tone === "danger" ? "over" : "hero"} className="mt-1 whitespace-nowrap px-1.5 text-[10px]">
           {hint}
         </Badge>
       ) : null}
-    </div>
+    </Tag>
   );
 }

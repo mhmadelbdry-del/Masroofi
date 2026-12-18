@@ -4,6 +4,12 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.widget.Button;
+import android.view.Gravity;
+import android.util.TypedValue;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -27,11 +33,22 @@ import com.getcapacitor.BridgeActivity;
  */
 public class MainActivity extends BridgeActivity {
     private static final long EXIT_WINDOW_MS = 2000L;
+    /** How long the page gets before the shell says the network is missing. */
+    private static final long OFFLINE_AFTER_MS = 8000L;
+    private static final String PAINT_PROBE =
+            "(function(){try{"
+            + "var d=document.documentElement,b=document.body;"
+            + "if(d&&d.getAttribute('data-masroufi-painted')==='ready')return true;"
+            + "if(!b||!document.getElementsByTagName('main').length)return false;"
+            + "return (b.innerText||'').trim().length>0;"
+            + "}catch(e){return false}})()";
     private static final String BACK_PROBE =
             "(function(){try{return window.__masroofiHandleBack?window.__masroofiHandleBack()===true:false}catch(e){return false}})()";
 
 
     private long lastBackPressAt = 0L;
+    private View offlineCard;
+    private boolean pagePainted;
     private OnBackPressedCallback backCallback;
     private final Handler main = new Handler(Looper.getMainLooper());
 
@@ -58,6 +75,8 @@ public class MainActivity extends BridgeActivity {
         paintShellBackground();
         acceptFromNotification(getIntent());
         AppUpdater.scheduleBackgroundCheck(this);
+        watchForFirstPaint();
+        main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_AFTER_MS);
         UpdateNotifications.cancel(this);
         handleUpdateRequest(getIntent());
         // The update offer is the shell's own: it must not wait for the page, and it
@@ -78,6 +97,109 @@ public class MainActivity extends BridgeActivity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * The page comes from the site, so a phone without a network would sit on an empty
+     * cream window. This card only appears if nothing has painted after eight seconds,
+     * and leaves the moment the page does paint.
+     */
+    private void watchForFirstPaint() {
+        final Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            WebView web = currentWebView();
+            if (web == null) {
+                main.postDelayed(step[0], 700L);
+                return;
+            }
+            try {
+                web.evaluateJavascript(PAINT_PROBE, value -> {
+                    if ("true".equals(value)) {
+                        pagePainted = true;
+                        hideOfflineCard();
+                        return;
+                    }
+                    main.postDelayed(step[0], 700L);
+                });
+            } catch (Throwable ignored) {
+                main.postDelayed(step[0], 700L);
+            }
+        };
+        main.postDelayed(step[0], 700L);
+    }
+
+    private void showOfflineIfStillBlank() {
+        if (pagePainted || offlineCard != null || isFinishing()) {
+            return;
+        }
+        try {
+            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            int background = dark ? 0xFF14120F : 0xFFF3EFE6;
+            int foreground = dark ? 0xFFF2ECE2 : 0xFF1C2B2A;
+
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER);
+            column.setBackgroundColor(background);
+            column.setPadding(dp(24), 0, dp(24), 0);
+
+            TextView message = new TextView(this);
+            message.setText("مفيش اتصال بالإنترنت، جرّب تاني");
+            message.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
+            message.setTextColor(foreground);
+            message.setGravity(Gravity.CENTER);
+            try {
+                Typeface plex = Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf");
+                message.setTypeface(plex);
+            } catch (Throwable ignored) {
+                // System font is fine for one line.
+            }
+
+            Button retry = new Button(this);
+            retry.setText("إعادة المحاولة");
+            retry.setAllCaps(false);
+            LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            retryParams.topMargin = dp(20);
+            retry.setOnClickListener(v -> {
+                hideOfflineCard();
+                pagePainted = false;
+                try {
+                    WebView web = currentWebView();
+                    if (web != null) {
+                        web.reload();
+                    }
+                } catch (Throwable ignored) {
+                    // Nothing else to try.
+                }
+                watchForFirstPaint();
+                main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_AFTER_MS);
+            });
+
+            column.addView(message);
+            column.addView(retry, retryParams);
+            addContentView(column, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            offlineCard = column;
+        } catch (Throwable ignored) {
+            // A missing card is only a blank window, never a crash.
+        }
+    }
+
+    private void hideOfflineCard() {
+        final View card = offlineCard;
+        offlineCard = null;
+        if (card == null) {
+            return;
+        }
+        try {
+            ViewParent parent = card.getParent();
+            if (parent instanceof ViewGroup) {
+                ((ViewGroup) parent).removeView(card);
+            }
+        } catch (Throwable ignored) {
+            // Already gone.
+        }
     }
 
     /** A warm start (the app was already open) arrives here instead of onCreate. */

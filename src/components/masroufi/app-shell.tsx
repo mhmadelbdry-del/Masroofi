@@ -54,6 +54,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const backRouter = useRouter();
   useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
 
+  // The Android shell watches this to know the page really drew, so it never covers
+  // a working screen and never leaves a blank one behind.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-masroufi-painted", "ready");
+  }, []);
+
   // The four tabs sit side by side in one strip that follows his finger.
   const pageRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
