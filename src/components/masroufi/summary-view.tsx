@@ -276,10 +276,14 @@ function HeroStat({
   onEdit?: () => void;
 }) {
   const Tag = onEdit ? "button" : "div";
+  // 20px is the size he knows. Only an unusually long amount steps down, so it
+  // never touches the card's edge.
+  const digits = value.replace(/\D/g, "").length;
+  const valueSize = digits >= 9 ? "text-base" : digits >= 7 ? "text-lg" : "text-xl";
   return (
     <Tag
       {...(onEdit ? { type: "button" as const, onClick: onEdit } : {})}
-      className={`hero-stat flex min-h-[86px] flex-col justify-start rounded-md px-2 py-2.5 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
+      className={`hero-stat flex min-h-[88px] flex-col justify-start rounded-md px-1.5 py-2.5 text-start ${onEdit ? "cursor-pointer" : ""} ${tone === "danger" ? "bg-[#b42318]/85 text-white" : "bg-surface/10"}`}
     >
       {/* One line for the label, one for the amount: the three cards then put
           «الدخل» and «هدف الادخار» on the same line and the numbers line up. */}
@@ -287,7 +291,7 @@ function HeroStat({
         {label}
         {onEdit ? <Pencil className="size-3 shrink-0" aria-hidden /> : null}
       </span>
-      <span className="num mt-1.5 block whitespace-nowrap text-center text-lg font-semibold leading-none">
+      <span className={`num mt-1.5 block whitespace-nowrap text-center font-semibold leading-none ${valueSize}`}>
         {value}
       </span>
       {/* The hint row is reserved in every card so the three amounts stay on one line. */}
