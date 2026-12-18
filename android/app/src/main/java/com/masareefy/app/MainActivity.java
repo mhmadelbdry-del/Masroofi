@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +23,9 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.res.ResourcesCompat;
+
+import android.graphics.fonts.Font;
+import android.graphics.fonts.FontFamily;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -79,6 +83,9 @@ public class MainActivity extends BridgeActivity {
         acceptFromNotification(getIntent());
         showLaunchCover();
         watchFirstPaint();
+        AppUpdater.scheduleBackgroundCheck(this);
+        UpdateNotifications.cancel(this);
+        handleUpdateRequest(getIntent());
         // The update offer is the shell's own: it must not wait for the page, and it
         // must keep working when the deployed page is old or the site is unreachable.
         AppUpdater.checkOnLaunch(this);
@@ -124,7 +131,9 @@ public class MainActivity extends BridgeActivity {
             mark.setClipToOutline(true);
 
             TextView verse = coverLine(SPLASH_VERSE, 24f, foreground, R.font.aref_ruqaa_bold, Typeface.SERIF);
+            verse.setTypeface(verseTypeface(R.font.aref_ruqaa_bold));
             TextView author = coverLine(SPLASH_AUTHOR, 16f, foreground, R.font.aref_ruqaa_regular, Typeface.SERIF);
+            author.setTypeface(verseTypeface(R.font.aref_ruqaa_regular));
             TextView label = coverLine(SPLASH_LABEL, 14f, muted, R.font.plex_arabic_regular, Typeface.SANS_SERIF);
 
             column.addView(mark, new LinearLayout.LayoutParams(markSize, markSize));
@@ -148,6 +157,32 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable ignored) {
             // A missing cover is only a slower-looking start, never a broken one.
         }
+    }
+
+    /**
+     * Aref Ruqaa has no glyph for U+08F0 (the open fathatan in «حَسِیبࣰا»); the web app
+     * renders that one mark from the phone's own Arabic font. Pinning a bundled fallback
+     * makes the cover do the same on every device instead of trusting the font set.
+     */
+    private Typeface verseTypeface(int primaryFont) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                FontFamily primary = new FontFamily.Builder(new Font.Builder(getResources(), primaryFont).build()).build();
+                FontFamily fallback = new FontFamily.Builder(new Font.Builder(getResources(), R.font.plex_arabic_regular).build()).build();
+                return new Typeface.CustomFallbackBuilder(primary).addCustomFallback(fallback).build();
+            } catch (Throwable ignored) {
+                // Falls through to the plain typeface below.
+            }
+        }
+        try {
+            Typeface face = ResourcesCompat.getFont(this, primaryFont);
+            if (face != null) {
+                return face;
+            }
+        } catch (Throwable ignored) {
+            // Nothing to do.
+        }
+        return Typeface.SERIF;
     }
 
     private TextView coverLine(String text, float sizeSp, int colour, int fontRes, Typeface fallback) {
@@ -222,6 +257,21 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         acceptFromNotification(intent);
+        handleUpdateRequest(intent);
+    }
+
+    /** The update notification's tap: the app opens on the update dialog, not on a silent home screen. */
+    private void handleUpdateRequest(Intent intent) {
+        try {
+            if (intent == null || !intent.getBooleanExtra(AppUpdater.EXTRA_UPDATE_REQUEST, false)) {
+                return;
+            }
+            intent.removeExtra(AppUpdater.EXTRA_UPDATE_REQUEST);
+            UpdateNotifications.cancel(this);
+            main.postDelayed(() -> AppUpdater.checkNow(this), 700L);
+        } catch (Throwable ignored) {
+            // Never take the app down because of a notification tap.
+        }
     }
 
     /**

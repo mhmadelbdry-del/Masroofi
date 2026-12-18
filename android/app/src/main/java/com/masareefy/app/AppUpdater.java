@@ -29,7 +29,13 @@ final class AppUpdater {
 
     private static final String PREFS = "masroufi_updater";
     private static final String KEY_LAST_CHECK = "last_check_at";
-    private static final String KEY_DECLINED = "declined_version";
+    /** Also read by the background worker, so a version he said «مش دلوقتي» to is never announced. */
+    static final String KEY_DECLINED = "declined_version";
+    /** The version the background check already told him about: one notification per version. */
+    static final String KEY_NOTIFIED = "notified_version";
+    /** Set by the update notification's tap: open the app and go straight to the update dialog. */
+    static final String EXTRA_UPDATE_REQUEST = "com.masareefy.app.UPDATE_REQUEST";
+    private static final String WORK_NAME = "masroufi-update-check";
     private static final String KEY_PENDING = "pending_apk";
     /** Four checks a day is plenty for a build that ships every few days, and it keeps us far from GitHub's limit. */
     private static final long CHECK_EVERY_MS = 6L * 60L * 60L * 1000L;
@@ -48,6 +54,28 @@ final class AppUpdater {
     /** Called once the shell is up. Quiet unless there is something newer to offer. */
     static void checkOnLaunch(Activity activity) {
         check(activity, false);
+    }
+
+    /**
+     * The check that runs while the app is closed: WorkManager wakes it about once a
+     * day, only with a network, and the battery cost is one HTTPS request. Enqueued as
+     * unique work with KEEP, so opening the app a hundred times still leaves one job.
+     */
+    static void scheduleBackgroundCheck(Context context) {
+        try {
+            androidx.work.Constraints constraints = new androidx.work.Constraints.Builder()
+                    .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+                    .build();
+            androidx.work.PeriodicWorkRequest request = new androidx.work.PeriodicWorkRequest.Builder(
+                    UpdateWorker.class, 24L, java.util.concurrent.TimeUnit.HOURS)
+                    .setConstraints(constraints)
+                    .setInitialDelay(2L, java.util.concurrent.TimeUnit.HOURS)
+                    .build();
+            androidx.work.WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    WORK_NAME, androidx.work.ExistingPeriodicWorkPolicy.KEEP, request);
+        } catch (Throwable ignored) {
+            // A device that refuses the job still has the launch check and the button.
+        }
     }
 
     /** His «تحقق من التحديث»: always talks, even when there is nothing new. */
