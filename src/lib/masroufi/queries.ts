@@ -8,6 +8,12 @@ import { matchRecordedKeys } from "./bank-sms-match";
 import { cairoParts } from "./format";
 import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot, RecurringExpense } from "./types";
 
+/** One CSV cell: quoted when it holds a comma, a quote or a line break. */
+function csvCell(value: string): string {
+  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -1211,6 +1217,74 @@ export const recordRecurring = createServerFn({ method: "POST" })
       created += 1;
     }
     return { created };
+  });
+
+/** Every expense of the household as CSV text, for a backup he keeps himself. */
+export const exportBackup = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }): Promise<string> => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    const rows = await sql<{
+      day: string;
+      year: number;
+      month: number;
+      category: string;
+      group_name: string | null;
+      description: string;
+      amount: string | number;
+      created_by: string;
+      updated_by: string;
+    }>`
+      select
+        to_char(e.occurred_at at time zone 'Africa/Cairo', 'YYYY-MM-DD') as day,
+        e.accounting_year as year,
+        e.accounting_month as month,
+        c.name as category,
+        g.name as group_name,
+        e.description,
+        e.amount,
+        cm.name as created_by,
+        um.name as updated_by
+      from expenses e
+      join categories c on c.id = e.category_id
+      left join category_groups g on g.id = c.group_id
+      join household_members cm on cm.id = e.created_by_member_id
+      join household_members um on um.id = e.updated_by_member_id
+      where e.household_id = ${mine.household_id} and e.deleted_at is null
+      order by e.occurred_at asc
+    `;
+
+    const header = [
+      "التاريخ",
+      "السنة المحاسبية",
+      "الشهر المحاسبي",
+      "الفئة",
+      "الفئة الرئيسية",
+      "البيان",
+      "المبلغ",
+      "سجّله",
+      "عدّله",
+    ];
+    const lines = rows.map((row) =>
+      [
+        row.day,
+        String(row.year),
+        String(row.month),
+        row.category,
+        row.group_name ?? "",
+        row.description,
+        String(num(row.amount)),
+        row.created_by,
+        row.updated_by,
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+    // The BOM is what makes Excel read the Arabic as Arabic instead of mojibake.
+    return `\uFEFF${[header.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`;
   });
 
 const moveExpenseInput = z.object({
