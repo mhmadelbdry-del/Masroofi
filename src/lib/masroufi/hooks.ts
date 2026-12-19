@@ -31,6 +31,10 @@ import {
   updateExpense,
   updateHousehold,
   upsertCategory,
+  listRecurring,
+  saveRecurring,
+  archiveRecurring,
+  recordRecurring,
 } from "./queries";
 import type { CategoryDetail, DeletionKind } from "./queries";
 import type { MonthSnapshot } from "./types";
@@ -53,6 +57,16 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
     refetchInterval: 45000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    retry: (count, error) => !isUnauthorized(error) && count < 2,
+  });
+}
+
+/** The month's recurring bills and whether each one is already recorded. */
+export function useRecurring(year: number, month: number, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ["recurring", year, month],
+    queryFn: () => listRecurring({ data: { year, month } }),
     retry: (count, error) => !isUnauthorized(error) && count < 2,
   });
 }
@@ -404,6 +418,40 @@ export function useMasroufiMutations() {
     onError: (e) => fail(e, "تعذر معالجة طلب الانضمام"),
   });
 
+  const saveBill = useMutation({
+    mutationFn: (data: {
+      id?: string;
+      title: string;
+      amount: number;
+      categoryId: string;
+      dayOfMonth: number;
+    }) => saveRecurring({ data }),
+    onSuccess: () => {
+      toast.success("تم حفظ المصروف المتكرر");
+      void qc.invalidateQueries({ queryKey: ["recurring"] });
+    },
+    onError: (e) => fail(e, "تعذر حفظ المصروف المتكرر"),
+  });
+
+  const removeBill = useMutation({
+    mutationFn: (id: string) => archiveRecurring({ data: { id } }),
+    onSuccess: () => {
+      toast.success("أُزيل المصروف المتكرر");
+      void qc.invalidateQueries({ queryKey: ["recurring"] });
+    },
+    onError: (e) => fail(e, "تعذر إزالة المصروف المتكرر"),
+  });
+
+  const recordBills = useMutation({
+    mutationFn: (ids: string[]) => recordRecurring({ data: { ids, year, month } }),
+    onSuccess: (result) => {
+      toast.success(result.created === 1 ? "اتسجل المصروف" : `اتسجل ${result.created} مصروفات`);
+      void qc.invalidateQueries({ queryKey: ["recurring"] });
+      void invalidate();
+    },
+    onError: (e) => fail(e, "تعذر تسجيل المصروف"),
+  });
+
   return {
     add,
     move,
@@ -412,6 +460,9 @@ export function useMasroufiMutations() {
     remove,
     saveCat,
     hideCat,
+    saveBill,
+    removeBill,
+    recordBills,
     saveGroup,
     removeGroup,
     household,

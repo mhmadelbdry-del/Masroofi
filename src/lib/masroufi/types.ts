@@ -98,6 +98,18 @@ export type Expense = {
   updatedByName: string;
 };
 
+/** A bill that comes back every month, held as a template to record. */
+export type RecurringExpense = {
+  id: string;
+  title: string;
+  amount: number;
+  categoryId: string;
+  categoryName: string;
+  dayOfMonth: number;
+  /** Whether this month already has the expense the template makes. */
+  recordedThisMonth: boolean;
+};
+
 export type MonthSnapshot = {
   household: Household | null;
   members: Member[];

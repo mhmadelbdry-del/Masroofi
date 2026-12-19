@@ -6,7 +6,7 @@ import { authMiddleware } from "@/lib/auth/middleware";
 import { DEFAULT_CATEGORIES, DEFAULT_GROUPS } from "./defaults";
 import { matchRecordedKeys } from "./bank-sms-match";
 import { cairoParts } from "./format";
-import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot } from "./types";
+import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot, RecurringExpense } from "./types";
 
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : Number(v);
@@ -1042,6 +1042,175 @@ export const addExpense = createServerFn({ method: "POST" })
       body: `${mine.member_name} سجّل: ${data.description} — ${data.amount}`,
     });
     return { id };
+  });
+
+const recurringPeriod = z.object({
+  year: z.number().int().min(2020).max(2100),
+  month: z.number().int().min(1).max(12),
+});
+
+/** The templates that repeat every month, with whether this month has them yet. */
+export const listRecurring = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => recurringPeriod.parse(d))
+  .handler(async ({ context, data }): Promise<RecurringExpense[]> => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) return [];
+    const rows = await sql<{
+      id: string;
+      title: string;
+      amount: string | number;
+      category_id: string;
+      category_name: string;
+      day_of_month: number;
+      recorded: boolean;
+    }>`
+      select
+        r.id,
+        r.title,
+        r.amount,
+        r.category_id,
+        c.name as category_name,
+        r.day_of_month,
+        exists (
+          select 1 from expenses e
+          where e.recurring_expense_id = r.id
+            and e.household_id = r.household_id
+            and e.accounting_year = ${data.year}
+            and e.accounting_month = ${data.month}
+            and e.deleted_at is null
+        ) as recorded
+      from recurring_expenses r
+      join categories c on c.id = r.category_id
+      where r.household_id = ${mine.household_id} and r.active = true
+      order by r.day_of_month asc, r.created_at asc
+    `;
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      amount: num(r.amount),
+      categoryId: r.category_id,
+      categoryName: r.category_name,
+      dayOfMonth: num(r.day_of_month),
+      recordedThisMonth: r.recorded === true,
+    }));
+  });
+
+const saveRecurringInput = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(60),
+  amount: z.number().positive().max(1_000_000),
+  categoryId: z.string().uuid(),
+  dayOfMonth: z.number().int().min(1).max(28),
+});
+
+export const saveRecurring = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => saveRecurringInput.parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    const cats = await sql<{ id: string }>`
+      select id from categories
+      where id = ${data.categoryId} and household_id = ${mine.household_id} and archived = false
+    `;
+    if (!cats[0]) throw new Error("الفئة غير موجودة");
+
+    if (data.id) {
+      await sql`
+        update recurring_expenses
+        set title = ${data.title}, amount = ${data.amount}, category_id = ${data.categoryId},
+          day_of_month = ${data.dayOfMonth}
+        where id = ${data.id} and household_id = ${mine.household_id}
+      `;
+      return { id: data.id };
+    }
+
+    const id = crypto.randomUUID();
+    await sql`
+      insert into recurring_expenses
+        (id, household_id, title, amount, category_id, day_of_month, created_by_member_id)
+      values (${id}, ${mine.household_id}, ${data.title}, ${data.amount}, ${data.categoryId},
+        ${data.dayOfMonth}, ${mine.member_id})
+    `;
+    return { id };
+  });
+
+export const archiveRecurring = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+    await sql`
+      update recurring_expenses set active = false
+      where id = ${data.id} and household_id = ${mine.household_id}
+    `;
+    return { ok: true };
+  });
+
+/** Record the month's expense for each template that has not been recorded yet. */
+export const recordRecurring = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((d: unknown) =>
+    z
+      .object({
+        ids: z.array(z.string().uuid()).min(1).max(40),
+        year: z.number().int().min(2020).max(2100),
+        month: z.number().int().min(1).max(12),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const sql = await getSql();
+    const mine = await membership(sql, context.userId);
+    if (!mine) throw new Error("لا يوجد بيت مرتبط بحسابك");
+
+    let created = 0;
+    for (const id of data.ids) {
+      const rows = await sql<{
+        title: string;
+        amount: string | number;
+        category_id: string;
+        day_of_month: number;
+      }>`
+        select title, amount, category_id, day_of_month
+        from recurring_expenses
+        where id = ${id} and household_id = ${mine.household_id} and active = true
+        limit 1
+      `;
+      const template = rows[0];
+      if (!template) continue;
+
+      const already = await sql<{ one: number }>`
+        select 1 as one from expenses
+        where recurring_expense_id = ${id} and household_id = ${mine.household_id}
+          and accounting_year = ${data.year} and accounting_month = ${data.month}
+          and deleted_at is null
+        limit 1
+      `;
+      if (already.length) continue;
+
+      await sql`
+        insert into expenses (
+          id, household_id, category_id, description, amount, occurred_at,
+          accounting_year, accounting_month,
+          created_by_member_id, updated_by_member_id, recurring_expense_id
+        ) values (
+          ${crypto.randomUUID()}, ${mine.household_id}, ${template.category_id},
+          ${template.title}, ${num(template.amount)},
+          make_timestamptz(${data.year}, ${data.month}, ${num(template.day_of_month)}, 12, 0, 0, 'Africa/Cairo'),
+          ${data.year}, ${data.month},
+          ${mine.member_id}, ${mine.member_id}, ${id}
+        )
+      `;
+      created += 1;
+    }
+    return { created };
   });
 
 const moveExpenseInput = z.object({

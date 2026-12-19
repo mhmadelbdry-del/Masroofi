@@ -15,6 +15,7 @@ import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { useMonth } from "@/lib/masroufi/month-store";
 import { requestRingZoom } from "@/lib/masroufi/ring-zoom";
 import { MonthRing } from "./month-ring";
+import { RecurringCard } from "./recurring-card";
 import { ExpenseForm } from "./expense-form";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -151,6 +152,8 @@ export function SummaryView() {
           />
         </div>
       </section>
+
+      <RecurringCard />
 
       <Dialog open={planField !== null} onOpenChange={(open) => setPlanField(open ? planField : null)}>
         <DialogContent title={planField === "goal" ? "هدف الادخار" : "الدخل الشهري"}>

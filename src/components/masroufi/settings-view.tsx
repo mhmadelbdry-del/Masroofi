@@ -12,6 +12,7 @@ import { BankSmsSettings } from "./bank-sms-settings";
 import { UndoDeletions } from "./undo-deletions";
 import { AppInfo } from "./app-info";
 import { NotificationsSettings } from "./notifications-settings";
+import { RecurringSettings } from "./recurring-settings";
 import { cn } from "@/lib/utils";
 import { useTheme, type MasroofiTheme } from "./theme";
 
@@ -324,6 +325,8 @@ function HouseholdSettings({
       <NotificationsSettings />
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
+
+      <RecurringSettings />
 
       <UndoDeletions />
 
