@@ -71,8 +71,12 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
       cacheSnapshot(year, month, data);
       return data;
     },
-    // With no network the month he last saw still opens, marked with its age.
-    placeholderData: cached ? withQueued(year, month, cached.data) : undefined,
+    // The copy on the phone is the starting point, not a placeholder: React Query
+    // drops a placeholder as soon as a fetch fails, which is exactly the case this
+    // exists for. As initial data it stays on screen with no network, marked with
+    // its age by the offline strip.
+    initialData: cached ? withQueued(year, month, cached.data) : undefined,
+    initialDataUpdatedAt: cached?.at ?? 0,
     refetchInterval: 45000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
