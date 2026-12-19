@@ -238,50 +238,69 @@ export function AnalyticsRing() {
               )}
             </svg>
 
-            {empty ? null : marks.map((arc) => (
-              <span
-                key={`${arc.id}-badge`}
-                aria-hidden
-                className={cn(
-                  "absolute grid place-items-center rounded-full",
-                  arc.amount > 0 ? "" : "opacity-40",
-                )}
-                style={{
-                  width: BADGE,
-                  height: BADGE,
-                  left: centerX + arc.bx - BADGE / 2,
-                  top: centerY + arc.by - BADGE / 2,
-                  backgroundColor: arc.color,
-                  color: "#0f2f2b",
-                  // A hairline of card colour so the badge reads as a button on the
-                  // arc, not as a bump in it.
-                  boxShadow: "0 0 0 2px var(--surface, #fff)",
-                }}
-              >
-                <arc.Icon className="size-3.5" />
-              </span>
-            ))}
+            {empty ? null : marks.map((arc) => {
+              // The badge and the name are part of the slice they sit on: tapping
+              // either opens the group, exactly as tapping the arc does.
+              const canDrill = !openGroup && arc.amount > 0;
+              return (
+                <button
+                  type="button"
+                  key={`${arc.id}-badge`}
+                  disabled={!canDrill}
+                  aria-hidden={canDrill ? undefined : true}
+                  aria-label={canDrill ? `افتح فئات ${arc.name}` : undefined}
+                  onClick={canDrill ? () => setOpenGroupId(arc.id) : undefined}
+                  className={cn(
+                    "absolute grid place-items-center rounded-full",
+                    // A finger needs more than a 26px dot: this widens the touch
+                    // area without moving the badge itself.
+                    canDrill && "cursor-pointer before:absolute before:-inset-2 before:content-['']",
+                    arc.amount > 0 ? "" : "opacity-40",
+                  )}
+                  style={{
+                    width: BADGE,
+                    height: BADGE,
+                    left: centerX + arc.bx - BADGE / 2,
+                    top: centerY + arc.by - BADGE / 2,
+                    backgroundColor: arc.color,
+                    color: "#0f2f2b",
+                    // A hairline of card colour so the badge reads as a button on the
+                    // arc, not as a bump in it.
+                    boxShadow: "0 0 0 2px var(--surface, #fff)",
+                  }}
+                >
+                  <arc.Icon className="size-3.5" />
+                </button>
+              );
+            })}
 
-            {empty ? null : marks.map((arc) => (
-              <span
-                key={`${arc.id}-label`}
-                aria-hidden
-                className={cn("absolute", arc.amount > 0 ? "" : "opacity-50")}
-                style={{
-                  left: centerX + arc.lx,
-                  top: centerY + arc.ly,
-                  width: LABEL_W,
-                  height: LABEL_H,
-                  textAlign: arc.side === "right" ? "left" : arc.side === "left" ? "right" : "center",
-                }}
-              >
-                <span className="block text-[10px] leading-[11px] text-muted">{arc.name}</span>
-                <span className="num mt-0.5 block text-[11px] font-semibold leading-[13px]">{formatMoney(arc.amount)}</span>
-                <span className="num mt-0.5 block text-[10px] leading-[11px] text-subtle">
-                  {Math.round(arc.fraction * 100)}%
-                </span>
-              </span>
-            ))}
+            {empty ? null : marks.map((arc) => {
+              const canDrill = !openGroup && arc.amount > 0;
+              return (
+                <button
+                  type="button"
+                  key={`${arc.id}-label`}
+                  disabled={!canDrill}
+                  aria-hidden={canDrill ? undefined : true}
+                  aria-label={canDrill ? `افتح فئات ${arc.name}` : undefined}
+                  onClick={canDrill ? () => setOpenGroupId(arc.id) : undefined}
+                  className={cn("absolute", canDrill && "cursor-pointer", arc.amount > 0 ? "" : "opacity-50")}
+                  style={{
+                    left: centerX + arc.lx,
+                    top: centerY + arc.ly,
+                    width: LABEL_W,
+                    height: LABEL_H,
+                    textAlign: arc.side === "right" ? "left" : arc.side === "left" ? "right" : "center",
+                  }}
+                >
+                  <span className="block text-[10px] leading-[11px] text-muted">{arc.name}</span>
+                  <span className="num mt-0.5 block text-[11px] font-semibold leading-[13px]">{formatMoney(arc.amount)}</span>
+                  <span className="num mt-0.5 block text-[10px] leading-[11px] text-subtle">
+                    {Math.round(arc.fraction * 100)}%
+                  </span>
+                </button>
+              );
+            })}
 
             <div
               className="pointer-events-none absolute flex flex-col items-center justify-center text-center"

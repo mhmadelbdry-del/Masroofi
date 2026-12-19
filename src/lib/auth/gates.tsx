@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { authEnabled, signOut } from "./client";
-import { useCurrentUser, useCurrentUserState } from "./use-current-user";
+import { rememberUser, useCurrentUser, useCurrentUserState } from "./use-current-user";
 
 /**
  * Auth state components — plain wrappers around `useCurrentUserState()`.
@@ -76,6 +76,8 @@ export function UserButton() {
           disabled={signingOut}
           onClick={() => {
             setSigningOut(true);
+            // The offline shortcut must not outlive the session it stood in for.
+            rememberUser(null);
             // Success navigates away; on failure re-enable so it can be retried.
             void signOut().catch(() => setSigningOut(false));
           }}

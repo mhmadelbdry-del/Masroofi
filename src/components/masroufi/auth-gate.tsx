@@ -1,5 +1,5 @@
 import { RedirectToSignIn } from "@/lib/auth/gates";
-import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { rememberUser, useCurrentUserState } from "@/lib/auth/use-current-user";
 import { isUnauthorized } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { Navigate } from "@tanstack/react-router";
@@ -42,6 +42,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { user, isPending } = useCurrentUserState();
   const startup = useStartupAnimation();
   const snapshot = useSnapshot({ enabled: !!user && !isPending });
+  // Remembered so a phone with no network opens on this person's book instead of
+  // a sign-in screen that needs the network to work (see use-current-user).
+  const userId = user?.isDevFallback ? null : (user?.id ?? null);
+  const userName = user?.displayName ?? null;
+  const userEmail = user?.primaryEmail ?? null;
+  const userImage = user?.profileImageUrl ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    rememberUser({ id: userId, displayName: userName, primaryEmail: userEmail, profileImageUrl: userImage, isDevFallback: false });
+  }, [userId, userName, userEmail, userImage]);
   if (isPending || !startup.complete || (!!user && snapshot.isPending)) return <Splash label={isPending ? "جاري التحميل…" : "نجهّز دفتر البيت…"} />;
   if (!user) return <RedirectToSignIn />;
   return <>{children}</>;
@@ -51,7 +61,9 @@ export function HouseholdGate({ children }: { children: ReactNode }) {
   const { data, isPending, error } = useSnapshot();
   if (isPending) return <Splash label="نجهّز دفتر البيت…" />;
   if (error && isUnauthorized(error)) return <RedirectToSignIn />;
-  if (error) {
+  // A failed refresh is not a reason to hide the book we already have on the
+  // phone: the last copy stays on screen until the network comes back.
+  if (error && !data?.household) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
         <p className="text-fg">تعذر تحميل البيانات</p>
