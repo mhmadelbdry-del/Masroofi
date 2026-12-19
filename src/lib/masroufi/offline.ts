@@ -231,6 +231,13 @@ export function refusedExpenses(): QueuedExpense[] {
   return readQueue().filter((item) => Boolean(item.failedAt));
 }
 
+/** «امسح»: he looked at it and does not want it. Gone from the phone, never sent. */
+export function deleteRefused(): number {
+  const refused = refusedExpenses();
+  for (const item of refused) dequeueExpense(item.id);
+  return refused.length;
+}
+
 export function retryAllRefused(): number {
   const refused = refusedExpenses();
   for (const item of refused) retryQueued(item.id);
