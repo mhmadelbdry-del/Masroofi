@@ -20,9 +20,9 @@ export function updaterSupported(): boolean {
 }
 
 /**
- * «تحقق من التحديث»: asks the shell right now, ignoring the once-every-six-hours
- * window of the automatic check. The shell shows the same update dialog the launch
- * check shows, so a newer version is never just a line of text here.
+ * «تحقق من التحديث»: asks the shell right now, ignoring the minute the launch check
+ * waits out. The shell shows the same update dialog the launch check shows, so a
+ * newer version is never just a line of text here.
  */
 export async function checkForUpdate(): Promise<UpdateStatus> {
   return AppUpdaterPlugin.check({ interactive: true });

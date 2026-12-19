@@ -37,8 +37,12 @@ final class AppUpdater {
     static final String EXTRA_UPDATE_REQUEST = "com.masareefy.app.UPDATE_REQUEST";
     private static final String WORK_NAME = "masroufi-update-check";
     private static final String KEY_PENDING = "pending_apk";
-    /** Four checks a day is plenty for a build that ships every few days, and it keeps us far from GitHub's limit. */
-    private static final long CHECK_EVERY_MS = 6L * 60L * 60L * 1000L;
+    /**
+     * Every open asks the feed, so a new build reaches him the next time he opens the
+     * app instead of up to six hours later. The minute only stops a rotation or a
+     * quick reopen from asking twice.
+     */
+    private static final long LAUNCH_COOLDOWN_MS = 60L * 1000L;
     private static final int TIMEOUT_MS = 20000;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -53,6 +57,11 @@ final class AppUpdater {
 
     /** Called once the shell is up. Quiet unless there is something newer to offer. */
     static void checkOnLaunch(Activity activity) {
+        check(activity, false);
+    }
+
+    /** Back in the app after being away: the same check, the same minute's guard. */
+    static void checkOnResume(Activity activity) {
         check(activity, false);
     }
 
@@ -89,13 +98,17 @@ final class AppUpdater {
         }
         final String current = versionName(activity);
         final SharedPreferences prefs = prefs(activity);
-        if (!interactive && System.currentTimeMillis() - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_EVERY_MS) {
+        final long now = System.currentTimeMillis();
+        if (!interactive && !UpdatePolicy.shouldCheckOnLaunch(now, prefs.getLong(KEY_LAST_CHECK, 0L), LAUNCH_COOLDOWN_MS)) {
             return;
         }
         if (busy) {
             return;
         }
         busy = true;
+        // Recorded as the attempt starts, so a phone with no network still waits the
+        // minute out instead of firing a request on every resume.
+        prefs.edit().putLong(KEY_LAST_CHECK, now).apply();
         new Thread(() -> {
             UpdateCheck.Info info = null;
             Exception failure = null;
@@ -115,7 +128,6 @@ final class AppUpdater {
                         }
                         return;
                     }
-                    prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
                     if (found == null) {
                         if (interactive) {
                             Toast.makeText(activity, "عندك آخر نسخة (" + current + ")", Toast.LENGTH_LONG).show();
@@ -142,15 +154,22 @@ final class AppUpdater {
         if (activity.isFinishing()) {
             return;
         }
-        String size = info.apkSize > 0 ? " (" + Math.max(1, Math.round(info.apkSize / (1024.0 * 1024.0))) + " ميجا)" : "";
-        new AlertDialog.Builder(activity)
-                .setTitle("فيه نسخة جديدة " + info.versionName)
-                .setMessage("عندك " + current + ". النسخة الجديدة جاهزة" + size + ".\nتنزّلها وتثبّتها دلوقتي؟")
-                .setPositiveButton("حدّث", (dialog, which) -> download(activity, info))
-                .setNegativeButton("مش دلوقتي", (dialog, which) -> prefs(activity)
-                        .edit().putString(KEY_DECLINED, info.versionName).apply())
+        // Two answers and nothing else: update now, or later. «تأجيل» silences this
+        // version for good; tapping outside counts as the same answer, so an open
+        // never asks twice about a version he already waved away.
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(UpdateDialog.TITLE)
+                .setMessage(UpdateDialog.message(info, current))
+                .setPositiveButton(UpdateDialog.UPDATE, (d, which) -> download(activity, info))
+                .setNegativeButton(UpdateDialog.LATER, (d, which) -> decline(activity, info))
                 .setCancelable(true)
-                .show();
+                .create();
+        dialog.setOnCancelListener(d -> decline(activity, info));
+        dialog.show();
+    }
+
+    private static void decline(Activity activity, UpdateCheck.Info info) {
+        prefs(activity).edit().putString(KEY_DECLINED, info.versionName).apply();
     }
 
     private static void download(final Activity activity, final UpdateCheck.Info info) {

@@ -90,6 +90,9 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         AppUpdater.resumePending(this);
+        // Coming back to the app is an open too: a version that shipped while it was
+        // in the background is offered here, not at the next cold start.
+        AppUpdater.checkOnResume(this);
     }
 
     private int shellColour(boolean dark) {

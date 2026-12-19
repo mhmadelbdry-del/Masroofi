@@ -24,6 +24,20 @@ public class UpdatePolicyTest {
         assertTrue(UpdatePolicy.shouldNotify("4.25", "4.23", "4.24", ""));
     }
 
+    /** Every open asks; the minute is only there so one open does not ask twice. */
+    @Test
+    public void everyLaunchChecksTheFeed() {
+        long minute = 60_000L;
+        // first launch after install: nothing recorded yet
+        assertTrue(UpdatePolicy.shouldCheckOnLaunch(1_000L, 0L, minute));
+        // reopening the app two hours after the last check still checks
+        assertTrue(UpdatePolicy.shouldCheckOnLaunch(2L * 60L * 60L * 1000L, 1_000L, minute));
+        // a rotation or an immediate reopen does not
+        assertFalse(UpdatePolicy.shouldCheckOnLaunch(1_030L, 1_000L, minute));
+        // the next open after the minute does
+        assertTrue(UpdatePolicy.shouldCheckOnLaunch(61_000L, 1_000L, minute));
+    }
+
     @Test
     public void silenceWhenThereIsNothingNewer() {
         assertFalse(UpdatePolicy.shouldNotify("4.23", "4.23", "", ""));
