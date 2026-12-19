@@ -69,7 +69,7 @@ export function ExpensesView() {
       </div>
 
       <section className="paper-card rounded-lg p-4">
-        <h2 className="mb-3 font-semibold">إضافة سريعة لمصروف</h2>
+        <h2 className="mb-3 font-semibold">إضافة مصروف</h2>
         <ExpenseForm
           categories={data.categories}
           me={data.me}

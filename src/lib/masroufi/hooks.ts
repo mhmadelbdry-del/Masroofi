@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isUnauthorized } from "@/lib/utils";
@@ -38,6 +39,16 @@ import {
 } from "./queries";
 import type { CategoryDetail, DeletionKind } from "./queries";
 import type { MonthSnapshot } from "./types";
+import {
+  cacheSnapshot,
+  dequeueExpense,
+  enqueueExpense,
+  isNetworkError,
+  queuedAsExpense,
+  queuedExpenses,
+  readSnapshotCache,
+  withQueued,
+} from "./offline";
 
 function fail(error: unknown, fallback: string) {
   if (isUnauthorized(error)) {
@@ -50,15 +61,78 @@ function fail(error: unknown, fallback: string) {
 
 export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
   const { year, month } = useMonth();
+  const cached = readSnapshotCache(year, month);
   return useQuery({
     enabled,
     queryKey: ["snapshot", year, month],
-    queryFn: () => getMonthSnapshot({ data: { year, month } }),
+    queryFn: async () => {
+      const data = await getMonthSnapshot({ data: { year, month } });
+      // Keep the month on the phone, so a dead network still opens it.
+      cacheSnapshot(year, month, data);
+      return data;
+    },
+    // With no network the month he last saw still opens, marked with its age.
+    placeholderData: cached ? withQueued(year, month, cached.data) : undefined,
     refetchInterval: 45000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: (count, error) => !isUnauthorized(error) && count < 2,
   });
+}
+
+/** The time the copy on this phone was last written, or null if there is none. */
+export function cachedSnapshotAt(year: number, month: number): number | null {
+  return readSnapshotCache(year, month)?.at ?? null;
+}
+
+/**
+ * Sends what was saved while the network was gone, once, as soon as it is back.
+ * Runs on the online event, when the app comes back to the front, and on load.
+ */
+export function useOfflineSync() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    let flushing = false;
+    const flush = async () => {
+      if (flushing || !navigator.onLine) return;
+      const items = queuedExpenses();
+      if (!items.length) return;
+      flushing = true;
+      let synced = 0;
+      for (const item of items) {
+        try {
+          await addExpense({
+            data: {
+              description: item.description,
+              amount: item.amount,
+              categoryId: item.categoryId,
+              occurredAt: item.occurredAt,
+              accountingYear: item.accountingYear,
+              accountingMonth: item.accountingMonth,
+            },
+          });
+          dequeueExpense(item.id);
+          synced += 1;
+        } catch (error) {
+          if (isNetworkError(error)) break;
+          // The server refused it: drop it so it never blocks the ones behind it.
+          dequeueExpense(item.id);
+        }
+      }
+      flushing = false;
+      if (synced > 0) {
+        toast.success(synced === 1 ? "اتزامن المصروف" : `اتزامن ${synced} مصروفات`);
+        void qc.invalidateQueries({ queryKey: ["snapshot"] });
+      }
+    };
+    window.addEventListener("online", flush);
+    document.addEventListener("visibilitychange", flush);
+    void flush();
+    return () => {
+      window.removeEventListener("online", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, [qc]);
 }
 
 /** The month's recurring bills and whether each one is already recorded. */
@@ -138,7 +212,36 @@ export function useMasroufiMutations() {
       toast.success("تم حفظ المصروف");
       void invalidate();
     },
-    onError: (e) => fail(e, "تعذر حفظ المصروف"),
+    onError: (error, data) => {
+      if (!isNetworkError(error)) {
+        fail(error, "تعذر حفظ المصروف");
+        return;
+      }
+      // The phone keeps it and sends it the moment the network is back.
+      const snapshot = qc.getQueryData<MonthSnapshot>(["snapshot", year, month]);
+      const category = snapshot?.categories.find((item) => item.id === data.categoryId);
+      const queued = enqueueExpense({
+        description: data.description,
+        amount: data.amount,
+        categoryId: data.categoryId,
+        categoryName: category?.name ?? "",
+        categoryGroupName: category?.groupName ?? "",
+        occurredAt: new Date().toISOString(),
+        accountingYear: data.accountingYear,
+        accountingMonth: data.accountingMonth,
+      });
+      if (snapshot) {
+        const row = queuedAsExpense(queued, snapshot.me?.memberId ?? "", snapshot.me?.name ?? "");
+        qc.setQueryData<MonthSnapshot>(["snapshot", year, month], {
+          ...snapshot,
+          expenses: [row, ...snapshot.expenses],
+          categories: snapshot.categories.map((item) =>
+            item.id === data.categoryId ? { ...item, spent: item.spent + data.amount } : item,
+          ),
+        });
+      }
+      toast.success("مفيش نت — المصروف محفوظ وهيتزامن أول ما النت يرجع");
+    },
   });
 
   const move = useMutation({

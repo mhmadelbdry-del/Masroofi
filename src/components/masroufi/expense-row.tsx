@@ -70,7 +70,14 @@ export function ExpenseRow({
           aria-label={`${expense.description}. اضغط مطولاً لعرض الإجراءات`}
         />
         <div className="pointer-events-none relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
-          <p className="min-w-0 truncate font-medium text-fg">{expense.description}</p>
+          <p className="flex min-w-0 items-center gap-1.5 font-medium text-fg">
+            <span className="truncate">{expense.description}</span>
+            {expense.pendingSync ? (
+              <span className="shrink-0 rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-warn">
+                هيتزامن
+              </span>
+            ) : null}
+          </p>
           <span className="flex items-center gap-1 justify-self-end">
             <span className="num text-base font-semibold text-fg">
               {formatMoney(expense.amount, { fixed: true })}

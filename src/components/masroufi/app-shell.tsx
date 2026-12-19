@@ -2,7 +2,7 @@ import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { ClipboardList, LayoutGrid, LineChart, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSnapshot } from "@/lib/masroufi/hooks";
+import { useOfflineSync, useSnapshot } from "@/lib/masroufi/hooks";
 import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { cairoParts } from "@/lib/masroufi/format";
@@ -13,6 +13,7 @@ import { ExpensesView } from "./expenses-view";
 import { BudgetView } from "./budget-view";
 import { HomeRequestsView } from "./home-requests-view";
 import { AnalyticsView } from "./analytics-view";
+import { OfflineBar } from "./offline-bar";
 import { initializePushNotifications } from "@/lib/masroufi/push-client";
 import { Logo } from "./logo";
 import { PendingBankExpense } from "./pending-bank-expense";
@@ -52,6 +53,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
   const { data } = useSnapshot();
+  // Anything saved while the network was gone goes out the moment it is back.
+  useOfflineSync();
   const me = data?.me;
   const backRouter = useRouter();
   useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
@@ -295,6 +298,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      <OfflineBar />
       <main ref={pageRef} className="flex-1 pt-4 pb-32" style={{ touchAction: "pan-y" }}>
         <div className="px-4">
           {me ? <PendingBankSms /> : null}

@@ -65,6 +65,18 @@ export const Route = createRootRoute({
 function RootDocument() {
   // The shell's launch cover waits for this: marked two frames after the first paint,
   // so it means "something of the page is really on the glass", not "the DOM parsed".
+  // The shell itself is cached, so the app opens with no network at all. Only in a
+  // production build: a cached dev bundle would hide every change he makes.
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    if (!("serviceWorker" in navigator)) return;
+    const register = () => {
+      void navigator.serviceWorker.register("/sw.js").catch(() => {});
+    };
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register, { once: true });
+  }, []);
+
   useEffect(() => {
     let inner = 0;
     const outer = requestAnimationFrame(() => {

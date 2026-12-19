@@ -96,6 +96,8 @@ export type Expense = {
   createdByName: string;
   updatedByMemberId: string;
   updatedByName: string;
+  /** Saved on the phone and waiting for the network; not on the server yet. */
+  pendingSync?: boolean;
 };
 
 /** A bill that comes back every month, held as a template to record. */
