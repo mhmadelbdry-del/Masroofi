@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { isUnauthorized } from "@/lib/utils";
 import { useMonth } from "./month-store";
+import { cacheResult, readCachedResult } from "./offline";
 import {
   addExpense,
   addHomeRequest,
@@ -57,6 +58,30 @@ function fail(error: unknown, fallback: string) {
   }
   const message = error instanceof Error ? error.message : fallback;
   toast.error(message);
+}
+
+/**
+ * A server answer that survives the network. The copy on the phone is passed as
+ * initial data, not as a placeholder: React Query throws a placeholder away when
+ * the refresh fails, which is the one moment the copy matters.
+ */
+function useCachedQuery<T>(key: string, queryFn: () => Promise<T>, options: { refetchOnWindowFocus?: boolean } = {}) {
+  const cached = readCachedResult<T>(key);
+  return useQuery({
+    queryKey: [key],
+    queryFn: async () => {
+      const data = await queryFn();
+      cacheResult(key, data);
+      return data;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.at ?? 0,
+    // With no network there is nothing to wait for: fail at once so the screen can
+    // say it needs the network instead of spinning through retries.
+    retry: (count: number, error: unknown) =>
+      typeof navigator === "undefined" || navigator.onLine !== false ? !isUnauthorized(error) && count < 2 : false,
+    ...options,
+  });
 }
 
 export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
@@ -141,11 +166,20 @@ export function useOfflineSync() {
 
 /** The month's recurring bills and whether each one is already recorded. */
 export function useRecurring(year: number, month: number, enabled = true) {
+  const key = `recurring-${year}-${month}`;
+  const cached = enabled ? readCachedResult<Awaited<ReturnType<typeof listRecurring>>>(key) : null;
   return useQuery({
     enabled,
     queryKey: ["recurring", year, month],
-    queryFn: () => listRecurring({ data: { year, month } }),
-    retry: (count, error) => !isUnauthorized(error) && count < 2,
+    queryFn: async () => {
+      const data = await listRecurring({ data: { year, month } });
+      cacheResult(key, data);
+      return data;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.at ?? 0,
+    retry: (count, error) =>
+      typeof navigator === "undefined" || navigator.onLine !== false ? !isUnauthorized(error) && count < 2 : false,
   });
 }
 
@@ -591,18 +625,24 @@ export function useMasroufiMutations() {
 
 export function useCategoryDetail(id: string) {
   const { year, month } = useMonth();
+  const key = `category-detail-${id}-${year}-${month}`;
+  const cached = readCachedResult<Awaited<ReturnType<typeof getCategoryDetail>>>(key);
   return useQuery({
     queryKey: ["category-detail", id, year, month],
-    queryFn: () => getCategoryDetail({ data: { id, year, month } }),
+    queryFn: async () => {
+      const data = await getCategoryDetail({ data: { id, year, month } });
+      cacheResult(key, data);
+      return data;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.at ?? 0,
     refetchOnWindowFocus: true,
   });
 }
 
 /** The three lines of the analysis tab: one point per month, zero where nothing was spent. */
 export function useGroupTrend(months = 6) {
-  return useQuery({
-    queryKey: ["group-trend", months],
-    queryFn: () => getGroupTrend({ data: { months } }),
+  return useCachedQuery(`group-trend-${months}`, () => getGroupTrend({ data: { months } }), {
     refetchOnWindowFocus: true,
   });
 }

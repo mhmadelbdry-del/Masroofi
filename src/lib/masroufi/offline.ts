@@ -25,6 +25,34 @@ export function readSnapshotCache(year: number, month: number): CachedSnapshot |
   }
 }
 
+const RESULT_PREFIX = "masroofi-result-";
+
+/**
+ * The last answer the server gave for a screen, kept on the phone. Not every
+ * screen fits in the month snapshot — the analysis tab's six months, the budget's
+ * recurring bills, a category's own list — and each of those used to go blank the
+ * moment the network did.
+ */
+export function cacheResult(key: string, data: unknown): void {
+  try {
+    window.localStorage.setItem(`${RESULT_PREFIX}${key}`, JSON.stringify({ at: Date.now(), data }));
+  } catch {
+    // Storage full or blocked: the screen still works, it just needs the network.
+  }
+}
+
+export function readCachedResult<T>(key: string): { at: number; data: T } | null {
+  try {
+    const raw = window.localStorage.getItem(`${RESULT_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at?: number; data?: T };
+    if (!parsed || parsed.data === undefined) return null;
+    return { at: typeof parsed.at === "number" ? parsed.at : 0, data: parsed.data };
+  } catch {
+    return null;
+  }
+}
+
 export type QueuedExpense = {
   /** Local id; the server's row gets its own when the queue drains. */
   id: string;

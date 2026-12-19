@@ -51,6 +51,25 @@ export function AnalyticsView() {
     return <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">جارٍ التحميل…</p>;
   }
 
+  // No answer and nothing saved on the phone. "Nothing spent" would be a lie: this
+  // month was never read, not read and found empty.
+  if (!data) {
+    return (
+      <div className="space-y-4">
+        <div>
+          <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
+          <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
+        </div>
+        <div className="paper-card rounded-lg p-6 text-center">
+          <p className="text-sm font-medium text-fg">التحليل محتاج نت أول مرة</p>
+          <p className="mt-1 text-sm text-muted">
+            افتح الشبكة مرة واحدة عشان أرقام الشهور تتحفظ على الجهاز، وبعدها هتلاقيها هنا أوفلاين.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (!allGroups.length) {
     return (
       <div className="space-y-4">

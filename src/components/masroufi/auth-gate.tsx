@@ -64,10 +64,15 @@ export function HouseholdGate({ children }: { children: ReactNode }) {
   // A failed refresh is not a reason to hide the book we already have on the
   // phone: the last copy stays on screen until the network comes back.
   if (error && !data?.household) {
+    // Offline with nothing saved is not a failure to explain in error words: the
+    // book simply has not been opened on this phone yet.
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-fg">تعذر تحميل البيانات</p>
-        <p className="text-sm text-muted">{error.message}</p>
+        <p className="text-fg">{offline ? "دفترك محتاج نت أول مرة" : "تعذر تحميل البيانات"}</p>
+        <p className="text-sm text-muted">
+          {offline ? "افتح الشبكة مرة واحدة عشان دفترك يتحفظ على الجهاز، وبعدها هيفتح أوفلاين." : error.message}
+        </p>
       </div>
     );
   }
