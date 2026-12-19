@@ -86,6 +86,8 @@ export function AnalyticsRing() {
       }));
 
   const total = slices.reduce((sum, slice) => sum + slice.amount, 0);
+  // Nothing spent yet: one quiet ring rather than a pile of faded badges.
+  const empty = total <= 0;
   const gapAngle = GAP / RADIUS;
 
   let from = 0;
@@ -210,7 +212,9 @@ export function AnalyticsRing() {
               role="img"
               aria-label={openGroup ? `فئات ${openGroup.name}` : "توزيع مصروف الشهر على الأقسام التلاتة"}
             >
-              {paths.map((path) =>
+              {empty ? (
+                <circle cx={0} cy={0} r={RADIUS} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-muted" opacity={0.4} />
+              ) : paths.map((path) =>
                 path ? (
                   <g key={path.id}>
                     <path d={path.d} fill="none" stroke={path.color} strokeWidth={STROKE} strokeLinecap="butt" />
@@ -233,7 +237,7 @@ export function AnalyticsRing() {
               )}
             </svg>
 
-            {marks.map((arc) => (
+            {empty ? null : marks.map((arc) => (
               <span
                 key={`${arc.id}-badge`}
                 aria-hidden
@@ -257,7 +261,7 @@ export function AnalyticsRing() {
               </span>
             ))}
 
-            {marks.map((arc) => (
+            {empty ? null : marks.map((arc) => (
               <span
                 key={`${arc.id}-label`}
                 aria-hidden

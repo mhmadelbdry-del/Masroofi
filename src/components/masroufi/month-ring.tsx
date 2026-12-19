@@ -33,6 +33,9 @@ export function MonthRing({
   onOpen?: () => void;
 }) {
   const sum = slices.reduce((acc, slice) => acc + Math.max(0, slice.amount), 0);
+  // A month with nothing spent yet has no slices to draw: one quiet ring says
+  // that better than three faded badges stacked on each other.
+  const empty = sum <= 0;
   const gapAngle = GAP / RADIUS;
 
   let from = 0;
@@ -149,14 +152,18 @@ export function MonthRing({
       }
     >
       <svg width={W} height={H} viewBox={`${minX} ${minY} ${W} ${H}`} role="img" aria-label="توزيع مصروف الشهر على الفئات الأساسية">
-        {paths.map((path) =>
-          path ? (
-            <path key={path.id} d={path.d} fill="none" stroke={path.color} strokeWidth={STROKE} strokeLinecap="butt" />
-          ) : null,
+        {empty ? (
+          <circle cx={0} cy={0} r={RADIUS} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-hero-muted" opacity={0.35} />
+        ) : (
+          paths.map((path) =>
+            path ? (
+              <path key={path.id} d={path.d} fill="none" stroke={path.color} strokeWidth={STROKE} strokeLinecap="butt" />
+            ) : null,
+          )
         )}
       </svg>
 
-      {marks.map((arc) => (
+      {empty ? null : marks.map((arc) => (
         <span
           key={`${arc.id}-badge`}
           aria-hidden
@@ -173,7 +180,7 @@ export function MonthRing({
         </span>
       ))}
 
-      {marks.map((arc) => (
+      {empty ? null : marks.map((arc) => (
         <span
           key={`${arc.id}-label`}
           aria-hidden
