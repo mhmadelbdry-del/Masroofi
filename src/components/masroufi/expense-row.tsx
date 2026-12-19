@@ -74,7 +74,7 @@ export function ExpenseRow({
             <span className="truncate">{expense.description}</span>
             {expense.pendingSync ? (
               <span className="shrink-0 rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-warn">
-                هيتزامن
+                {expense.queuedFailure ? "محتاج مراجعة" : "هيتزامن"}
               </span>
             ) : null}
           </p>

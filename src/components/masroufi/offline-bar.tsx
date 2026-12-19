@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { WifiOff } from "lucide-react";
+import { AlertTriangle, WifiOff } from "lucide-react";
 import { useMonth } from "@/lib/masroufi/month-store";
-import { queuedExpenses, readSnapshotCache } from "@/lib/masroufi/offline";
+import { pendingExpenses, readSnapshotCache, refusedExpenses, retryAllRefused } from "@/lib/masroufi/offline";
 
 function clockOf(at: number): string {
   try {
@@ -20,12 +20,14 @@ export function OfflineBar() {
   const [offline, setOffline] = useState(false);
   const [at, setAt] = useState<number | null>(null);
   const [waiting, setWaiting] = useState(0);
+  const [refused, setRefused] = useState(0);
 
   useEffect(() => {
     const refresh = () => {
       setOffline(!navigator.onLine);
       setAt(readSnapshotCache(year, month)?.at ?? null);
-      setWaiting(queuedExpenses().length);
+      setWaiting(pendingExpenses().length);
+      setRefused(refusedExpenses().length);
     };
     refresh();
     const onOffline = () => refresh();
@@ -42,7 +44,32 @@ export function OfflineBar() {
     };
   }, [year, month]);
 
-  if (!offline) return null;
+  if (!offline && refused === 0) return null;
+
+  if (!offline) {
+    // A refused expense is on the phone but not in the book: say so, and let him retry.
+    return (
+      <div className="mb-3 flex items-start gap-2 rounded-lg bg-warn/15 px-3 py-2 text-xs leading-5 text-fg">
+        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warn" />
+        <p className="flex-1">
+          <span className="num font-semibold">{refused}</span>{" "}
+          {refused === 1
+            ? "مصروف محتاج مراجعة — السيرفر رفضه، ومش محسوب في الشهر."
+            : "مصروفات محتاجة مراجعة — السيرفر رفضها، ومش محسوبة في الشهر."}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            retryAllRefused();
+            setRefused(0);
+          }}
+          className="shrink-0 rounded-full bg-bg-warm px-2.5 py-1 font-medium text-fg"
+        >
+          جرّب تاني
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mb-3 flex items-start gap-2 rounded-lg bg-warn/15 px-3 py-2 text-xs leading-5 text-fg">

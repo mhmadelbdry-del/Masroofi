@@ -43,15 +43,19 @@ function offlineKeys(): string[] {
   return keys;
 }
 
-/** Drops every offline copy except this owner's — the previous household's included. */
+/**
+ * Drops every offline copy except this owner's — the previous household's included.
+ * A waiting expense is the one thing that survives: it is money he already entered,
+ * it is stored under its owner's own key, and it is only ever read or sent by that
+ * owner. Deleting it on a sign-out would lose it without a word.
+ */
 export function clearOfflineDataExcept(owner: string | null): void {
   try {
     for (const key of offlineKeys()) {
+      if (key.startsWith(QUEUE_PREFIX)) continue;
       const mine =
         owner !== null &&
-        (key.startsWith(`${SNAPSHOT_PREFIX}${owner}-`) ||
-          key.startsWith(`${RESULT_PREFIX}${owner}-`) ||
-          key.startsWith(`${QUEUE_PREFIX}${owner}-`));
+        (key.startsWith(`${SNAPSHOT_PREFIX}${owner}-`) || key.startsWith(`${RESULT_PREFIX}${owner}-`));
       if (!mine) window.localStorage.removeItem(key);
     }
     for (const legacy of LEGACY_KEYS) window.localStorage.removeItem(legacy);
@@ -60,7 +64,10 @@ export function clearOfflineDataExcept(owner: string | null): void {
   }
 }
 
-/** Signing out: the phone keeps nothing that belongs to the account that just left. */
+/**
+ * Signing out: the month copies go, and so does who was here — but a waiting
+ * expense stays for its owner, unseen by anyone else, until they sign in again.
+ */
 export function clearOfflineData(): void {
   clearOfflineDataExcept(null);
   try {
@@ -142,6 +149,9 @@ export function readCachedResult<T>(key: string): { at: number; data: T } | null
 export type QueuedExpense = {
   /** Local id; the server's row gets its own when the queue drains. */
   id: string;
+  /** Set when the server refused it: it stays on the phone and on screen until he deals with it. */
+  failedAt?: number;
+  failure?: string;
   /** The account that saved it. An item is only ever sent under the account that made it. */
   owner: string;
   description: string;
@@ -199,6 +209,34 @@ export function dequeueExpense(id: string): void {
   writeQueue(readQueue().filter((item) => item.id !== id));
 }
 
+/** The server said no: keep it, with the reason, so it is never lost without a word. */
+export function markQueuedFailed(id: string, message: string): void {
+  writeQueue(
+    readQueue().map((item) => (item.id === id ? { ...item, failedAt: Date.now(), failure: message } : item)),
+  );
+}
+
+/** «جرّب تاني»: back in the queue as waiting, not as refused. */
+export function retryQueued(id: string): void {
+  writeQueue(readQueue().map((item) => (item.id === id ? { ...item, failedAt: undefined, failure: undefined } : item)));
+}
+
+/** Only what is still waiting to go out; a refused item waits for him, not for the timer. */
+export function pendingExpenses(): QueuedExpense[] {
+  return readQueue().filter((item) => !item.failedAt);
+}
+
+/** What the server refused: kept, out of the totals, and shown until he retries it. */
+export function refusedExpenses(): QueuedExpense[] {
+  return readQueue().filter((item) => Boolean(item.failedAt));
+}
+
+export function retryAllRefused(): number {
+  const refused = refusedExpenses();
+  for (const item of refused) retryQueued(item.id);
+  return refused.length;
+}
+
 /** True when the request never reached the server, rather than being refused by it. */
 export function isNetworkError(error: unknown): boolean {
   if (typeof navigator !== "undefined" && !navigator.onLine) return true;
@@ -209,8 +247,10 @@ export function isNetworkError(error: unknown): boolean {
 
 /** A cached month plus whatever is still waiting in the queue for it. */
 export function withQueued(year: number, month: number, data: MonthSnapshot): MonthSnapshot {
+  // A refused expense is not money in the book: it is not in this month's rows or
+  // totals. It is shown, with a way to try again, by the strip above the tabs.
   const waiting = readQueue().filter(
-    (item) => item.accountingYear === year && item.accountingMonth === month,
+    (item) => item.accountingYear === year && item.accountingMonth === month && !item.failedAt,
   );
   if (!waiting.length) return data;
   const memberId = data.me?.memberId ?? "";
@@ -245,5 +285,6 @@ export function queuedAsExpense(item: QueuedExpense, memberId: string, memberNam
     updatedByMemberId: memberId,
     updatedByName: memberName,
     pendingSync: true,
+    queuedFailure: item.failure ?? null,
   };
 }

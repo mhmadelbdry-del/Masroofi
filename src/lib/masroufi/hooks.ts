@@ -46,7 +46,9 @@ import {
   enqueueExpense,
   isNetworkError,
   queuedAsExpense,
-  queuedExpenses,
+  pendingExpenses,
+  markQueuedFailed,
+  retryQueued,
   readSnapshotCache,
   withQueued,
 } from "./offline";
@@ -92,9 +94,12 @@ export function useSnapshot({ enabled = true }: { enabled?: boolean } = {}) {
     queryKey: ["snapshot", year, month],
     queryFn: async () => {
       const data = await getMonthSnapshot({ data: { year, month } });
-      // Keep the month on the phone, so a dead network still opens it.
+      // Keep the month on the phone, so a dead network still opens it. The stored copy
+      // is the server's own answer; what he saved on the phone is added on the way out.
       cacheSnapshot(year, month, data);
-      return data;
+      // Anything still waiting — or refused and waiting for him to look at it — keeps
+      // its row on every load, not just on the first one.
+      return withQueued(year, month, data);
     },
     // The copy on the phone is the starting point, not a placeholder: React Query
     // drops a placeholder as soon as a fetch fails, which is exactly the case this
@@ -124,10 +129,11 @@ export function useOfflineSync() {
     let flushing = false;
     const flush = async () => {
       if (flushing || !navigator.onLine) return;
-      const items = queuedExpenses();
+      const items = pendingExpenses();
       if (!items.length) return;
       flushing = true;
       let synced = 0;
+      let refused = 0;
       for (const item of items) {
         try {
           await addExpense({
@@ -143,12 +149,23 @@ export function useOfflineSync() {
           dequeueExpense(item.id);
           synced += 1;
         } catch (error) {
-          if (isNetworkError(error)) break;
-          // The server refused it: drop it so it never blocks the ones behind it.
-          dequeueExpense(item.id);
+          // No network or an expired session: leave it waiting, the next try sends it.
+          if (isNetworkError(error) || isUnauthorized(error)) break;
+          // The server refused it. It stays on the phone, marked on its row, and he is
+          // told — an expense he entered never disappears without a word.
+          const reason = error instanceof Error ? error.message : "تعذر حفظ المصروف";
+          markQueuedFailed(item.id, reason);
+          refused += 1;
+          toast.error(`مصروف «${item.description}» مش اتحفظ`, {
+            description: "السيرفر رفضه. لسه محفوظ على الجهاز ومعلّم «محتاج مراجعة».",
+            duration: 10000,
+            action: { label: "جرّب تاني", onClick: () => retryQueued(item.id) },
+          });
         }
       }
       flushing = false;
+      // The rows carry the state they were built with, so a refusal has to redraw them.
+      if (refused > 0) void qc.invalidateQueries({ queryKey: ["snapshot"] });
       if (synced > 0) {
         toast.success(synced === 1 ? "اتزامن المصروف" : `اتزامن ${synced} مصروفات`);
         void qc.invalidateQueries({ queryKey: ["snapshot"] });

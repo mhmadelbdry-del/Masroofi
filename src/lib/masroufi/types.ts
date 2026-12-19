@@ -98,6 +98,8 @@ export type Expense = {
   updatedByName: string;
   /** Saved on the phone and waiting for the network; not on the server yet. */
   pendingSync?: boolean;
+  /** The server refused it: shown on the row instead of «هيتزامن». */
+  queuedFailure?: string | null;
 };
 
 /** A bill that comes back every month, held as a template to record. */
