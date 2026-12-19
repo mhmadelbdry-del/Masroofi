@@ -2,6 +2,7 @@ import { genericOAuthClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import { runPreSignInSignOut, runSignOut } from "../../../scripts/sign-out-plan.mjs";
 import { GROK_PROVIDERS } from "./providers";
+import { forgetSignedInUser } from "./remembered-user";
 
 /**
  * Better Auth client for this React SPA (browser-side).
@@ -230,6 +231,8 @@ export async function signOut(redirectTo = "/"): Promise<void> {
     },
     clearToken: () => setBearerToken(null),
     redirect: () => {
+      // The session is gone: the phone keeps nothing of the account that left.
+      forgetSignedInUser();
       window.location.href = redirectTo;
     },
   });

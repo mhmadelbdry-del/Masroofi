@@ -103,6 +103,10 @@ const LOCAL_DEV_ORIGINS: string[] = [
   "http://localhost:8080",
   "http://127.0.0.1:8080",
   "http://[::1]:8080",
+  // The built-output preview (`scripts/preview.mjs`) serves the production build on
+  // 8081, and signing out of it is a credentialed POST like any other.
+  "http://localhost:8081",
+  "http://127.0.0.1:8081",
 ];
 const baseURL = explicitBaseURL ?? {
   // Include loopback hosts so dynamic baseURL resolves for local email/password

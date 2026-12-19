@@ -1,22 +1,106 @@
 import type { Expense, MonthSnapshot } from "./types";
 
+/**
+ * Everything kept for offline use belongs to one person. A phone can change hands —
+ * he signs out, someone else signs in, a household is switched — and without an
+ * owner on every key the next person opens the app on the last one's money. So each
+ * key carries the owner's id, and changing owner wipes what the previous one left.
+ */
+const OWNER_KEY = "masroofi-owner";
 const SNAPSHOT_PREFIX = "masroofi-snapshot-";
-const QUEUE_KEY = "masroofi-expense-queue";
+const RESULT_PREFIX = "masroofi-result-";
+const QUEUE_PREFIX = "masroofi-queue-";
+/** Keys written before owners existed. Cleaned out on the first run that knows who is here. */
+const LEGACY_KEYS = ["masroofi-expense-queue"];
+
+/** Whose offline data this phone is holding right now, or null when nobody is known. */
+export function offlineOwner(): string | null {
+  try {
+    return window.localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function scoped(prefix: string, rest: string): string | null {
+  const owner = offlineOwner();
+  return owner ? `${prefix}${owner}-${rest}` : null;
+}
+
+function offlineKeys(): string[] {
+  const keys: string[] = [];
+  try {
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index);
+      if (!key) continue;
+      if (key.startsWith(SNAPSHOT_PREFIX) || key.startsWith(RESULT_PREFIX) || key.startsWith(QUEUE_PREFIX)) {
+        keys.push(key);
+      }
+    }
+  } catch {
+    return keys;
+  }
+  return keys;
+}
+
+/** Drops every offline copy except this owner's — the previous household's included. */
+export function clearOfflineDataExcept(owner: string | null): void {
+  try {
+    for (const key of offlineKeys()) {
+      const mine =
+        owner !== null &&
+        (key.startsWith(`${SNAPSHOT_PREFIX}${owner}-`) ||
+          key.startsWith(`${RESULT_PREFIX}${owner}-`) ||
+          key.startsWith(`${QUEUE_PREFIX}${owner}-`));
+      if (!mine) window.localStorage.removeItem(key);
+    }
+    for (const legacy of LEGACY_KEYS) window.localStorage.removeItem(legacy);
+  } catch {
+    // Storage blocked: nothing was kept, so nothing can leak.
+  }
+}
+
+/** Signing out: the phone keeps nothing that belongs to the account that just left. */
+export function clearOfflineData(): void {
+  clearOfflineDataExcept(null);
+  try {
+    window.localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** True when the person using the app changed, so in-memory copies must go too. */
+export function adoptOfflineOwner(owner: string): boolean {
+  const previous = offlineOwner();
+  const changed = previous !== null && previous !== owner;
+  try {
+    window.localStorage.setItem(OWNER_KEY, owner);
+  } catch {
+    return changed;
+  }
+  clearOfflineDataExcept(owner);
+  return changed;
+}
 
 type CachedSnapshot = { at: number; data: MonthSnapshot };
 
 /** Keeps the month he is looking at on the phone, so a dead network still shows it. */
 export function cacheSnapshot(year: number, month: number, data: MonthSnapshot): void {
+  const key = scoped(SNAPSHOT_PREFIX, `${year}-${month}`);
+  if (!key) return;
   try {
-    window.localStorage.setItem(`${SNAPSHOT_PREFIX}${year}-${month}`, JSON.stringify({ at: Date.now(), data }));
+    window.localStorage.setItem(key, JSON.stringify({ at: Date.now(), data }));
   } catch {
     // A full or private storage only costs the offline view, never the app.
   }
 }
 
 export function readSnapshotCache(year: number, month: number): CachedSnapshot | null {
+  const key = scoped(SNAPSHOT_PREFIX, `${year}-${month}`);
+  if (!key) return null;
   try {
-    const raw = window.localStorage.getItem(`${SNAPSHOT_PREFIX}${year}-${month}`);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedSnapshot;
     return parsed?.data ? parsed : null;
@@ -25,8 +109,6 @@ export function readSnapshotCache(year: number, month: number): CachedSnapshot |
   }
 }
 
-const RESULT_PREFIX = "masroofi-result-";
-
 /**
  * The last answer the server gave for a screen, kept on the phone. Not every
  * screen fits in the month snapshot — the analysis tab's six months, the budget's
@@ -34,16 +116,20 @@ const RESULT_PREFIX = "masroofi-result-";
  * moment the network did.
  */
 export function cacheResult(key: string, data: unknown): void {
+  const full = scoped(RESULT_PREFIX, key);
+  if (!full) return;
   try {
-    window.localStorage.setItem(`${RESULT_PREFIX}${key}`, JSON.stringify({ at: Date.now(), data }));
+    window.localStorage.setItem(full, JSON.stringify({ at: Date.now(), data }));
   } catch {
     // Storage full or blocked: the screen still works, it just needs the network.
   }
 }
 
 export function readCachedResult<T>(key: string): { at: number; data: T } | null {
+  const full = scoped(RESULT_PREFIX, key);
+  if (!full) return null;
   try {
-    const raw = window.localStorage.getItem(`${RESULT_PREFIX}${key}`);
+    const raw = window.localStorage.getItem(full);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { at?: number; data?: T };
     if (!parsed || parsed.data === undefined) return null;
@@ -56,6 +142,8 @@ export function readCachedResult<T>(key: string): { at: number; data: T } | null
 export type QueuedExpense = {
   /** Local id; the server's row gets its own when the queue drains. */
   id: string;
+  /** The account that saved it. An item is only ever sent under the account that made it. */
+  owner: string;
   description: string;
   amount: number;
   categoryId: string;
@@ -68,19 +156,26 @@ export type QueuedExpense = {
 };
 
 function readQueue(): QueuedExpense[] {
+  const key = scoped(QUEUE_PREFIX, "expenses");
+  if (!key) return [];
+  const owner = offlineOwner();
   try {
-    const raw = window.localStorage.getItem(QUEUE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as QueuedExpense[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // An item without our owner on it is not ours to send.
+    return (parsed as QueuedExpense[]).filter((item) => item.owner === owner);
   } catch {
     return [];
   }
 }
 
 function writeQueue(items: QueuedExpense[]): void {
+  const key = scoped(QUEUE_PREFIX, "expenses");
+  if (!key) return;
   try {
-    window.localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+    window.localStorage.setItem(key, JSON.stringify(items));
   } catch {
     // Nothing to do: the expense is already on screen, it just will not survive a reload.
   }
@@ -90,8 +185,12 @@ export function queuedExpenses(): QueuedExpense[] {
   return readQueue();
 }
 
-export function enqueueExpense(item: Omit<QueuedExpense, "id" | "queuedAt">): QueuedExpense {
-  const queued: QueuedExpense = { ...item, id: `pending-${crypto.randomUUID()}`, queuedAt: Date.now() };
+export function enqueueExpense(item: Omit<QueuedExpense, "id" | "queuedAt" | "owner">): QueuedExpense | null {
+  const owner = offlineOwner();
+  // No owner means we cannot say whose expense this is: better to fail the save than
+  // to send it under whoever signs in next.
+  if (!owner) return null;
+  const queued: QueuedExpense = { ...item, owner, id: `pending-${crypto.randomUUID()}`, queuedAt: Date.now() };
   writeQueue([...readQueue(), queued]);
   return queued;
 }

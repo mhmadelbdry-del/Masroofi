@@ -268,6 +268,10 @@ export function useMasroufiMutations() {
         accountingYear: data.accountingYear,
         accountingMonth: data.accountingMonth,
       });
+      if (!queued) {
+        fail(error, "تعذر حفظ المصروف");
+        return;
+      }
       if (snapshot) {
         const row = queuedAsExpense(queued, snapshot.me?.memberId ?? "", snapshot.me?.name ?? "");
         qc.setQueryData<MonthSnapshot>(["snapshot", year, month], {

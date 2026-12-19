@@ -1,4 +1,5 @@
 import { authClient, authEnabled } from "./client";
+import { readRememberedUser } from "./remembered-user";
 
 /** Normalized user shape used across the app, auth on or off. */
 export type AppUser = {
@@ -54,45 +55,6 @@ export type CurrentUserState = {
  * `authEnabled` is a module-level constant fixed at load, so the guarded hook
  * call keeps a stable hook order across every render of a given component.
  */
-const REMEMBERED_KEY = "masareefy:last-user";
-
-/**
- * The last person this phone saw signed in. Offline there is no session to check
- * — `/api/auth/get-session` cannot answer — so without this the app would send a
- * signed-in person to a sign-in screen that cannot work without a network,
- * instead of opening their own book from the copy kept on the device. Only ever
- * used while the device reports no connection; anything that reaches the server
- * still proves the session the normal way.
- */
-function readRememberedUser(): AppUser | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(REMEMBERED_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AppUser> | null;
-    if (!parsed || typeof parsed.id !== "string") return null;
-    return {
-      id: parsed.id,
-      displayName: typeof parsed.displayName === "string" ? parsed.displayName : null,
-      primaryEmail: typeof parsed.primaryEmail === "string" ? parsed.primaryEmail : null,
-      profileImageUrl: typeof parsed.profileImageUrl === "string" ? parsed.profileImageUrl : null,
-      isDevFallback: false,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export function rememberUser(user: AppUser | null) {
-  if (typeof window === "undefined") return;
-  try {
-    if (!user) window.localStorage.removeItem(REMEMBERED_KEY);
-    else window.localStorage.setItem(REMEMBERED_KEY, JSON.stringify({ id: user.id, displayName: user.displayName, primaryEmail: user.primaryEmail, profileImageUrl: user.profileImageUrl }));
-  } catch {
-    // A full or blocked store only costs the offline shortcut, never the session.
-  }
-}
-
 function offlineNow(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
@@ -112,7 +74,7 @@ export function useCurrentUserState(): CurrentUserState {
     : null;
   if (!live && offlineNow()) {
     const remembered = readRememberedUser();
-    if (remembered) return { user: remembered, isPending: false };
+    if (remembered) return { user: { ...remembered, isDevFallback: false }, isPending: false };
   }
   return { user: live, isPending };
 }

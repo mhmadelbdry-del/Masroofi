@@ -1,7 +1,10 @@
 import { RedirectToSignIn } from "@/lib/auth/gates";
-import { rememberUser, useCurrentUserState } from "@/lib/auth/use-current-user";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
+import { rememberUser } from "@/lib/auth/remembered-user";
+import { adoptOfflineOwner } from "@/lib/masroufi/offline";
 import { isUnauthorized } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
+import { useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { useStartupAnimation } from "./startup-loading";
@@ -44,14 +47,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const snapshot = useSnapshot({ enabled: !!user && !isPending });
   // Remembered so a phone with no network opens on this person's book instead of
   // a sign-in screen that needs the network to work (see use-current-user).
-  const userId = user?.isDevFallback ? null : (user?.id ?? null);
+  // The sandbox dev user is an identity too: its offline copy stays scoped like any other.
+  const userId = user?.id ?? null;
   const userName = user?.displayName ?? null;
   const userEmail = user?.primaryEmail ?? null;
   const userImage = user?.profileImageUrl ?? null;
+  const queryClient = useQueryClient();
   useEffect(() => {
     if (!userId) return;
-    rememberUser({ id: userId, displayName: userName, primaryEmail: userEmail, profileImageUrl: userImage, isDevFallback: false });
-  }, [userId, userName, userEmail, userImage]);
+    // A different person on this phone: the offline copies and everything already in
+    // memory belong to whoever was here before, so both go before anything is drawn.
+    if (adoptOfflineOwner(userId)) queryClient.clear();
+    rememberUser({ id: userId, displayName: userName, primaryEmail: userEmail, profileImageUrl: userImage });
+  }, [userId, userName, userEmail, userImage, queryClient]);
   if (isPending || !startup.complete || (!!user && snapshot.isPending)) return <Splash label={isPending ? "جاري التحميل…" : "نجهّز دفتر البيت…"} />;
   if (!user) return <RedirectToSignIn />;
   return <>{children}</>;
