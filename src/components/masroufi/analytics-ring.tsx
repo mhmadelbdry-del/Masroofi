@@ -296,9 +296,11 @@ export function AnalyticsRing() {
         </div>
       </div>
 
-      <p className="mt-1 text-center text-[11px] text-muted">
-        {openGroup ? "اضغط «رجوع» ترجع للأقسام التلاتة" : "اضغط على أي قطعة تشوف فئاتها الفرعية"}
-      </p>
+      {empty ? null : (
+        <p className="mt-1 text-center text-[11px] text-muted">
+          {openGroup ? "اضغط «رجوع» ترجع للأقسام التلاتة" : "اضغط على أي قطعة تشوف فئاتها الفرعية"}
+        </p>
+      )}
     </section>
   );
 }
