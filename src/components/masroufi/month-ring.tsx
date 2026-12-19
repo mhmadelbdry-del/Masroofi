@@ -5,14 +5,14 @@ const COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
 /** One icon per base group, in the order the groups are stored. */
 const ICONS = [ShoppingBasket, Sparkles, AlertTriangle];
 
-const RADIUS = 60;
+const RADIUS = 56;
 const STROKE = 12;
 /** A hair of empty ring between slices, so two neighbours never read as one. */
 const GAP = 2.5;
 const BADGE = 18;
 /** Room reserved for a group name written beside its badge. */
-const LABEL_W = 30;
-const LABEL_H = 22;
+const LABEL_W = 32;
+const LABEL_H = 12;
 const LABEL_GAP = 4;
 
 /**
@@ -163,7 +163,7 @@ export function MonthRing({
         )}
       </svg>
 
-      {empty ? null : marks.map((arc) => (
+      {empty ? null : marks.filter((arc) => arc.value > 0).map((arc) => (
         <span
           key={`${arc.id}-badge`}
           aria-hidden
@@ -180,11 +180,11 @@ export function MonthRing({
         </span>
       ))}
 
-      {empty ? null : marks.map((arc) => (
+      {empty ? null : marks.filter((arc) => arc.value > 0).map((arc) => (
         <span
           key={`${arc.id}-label`}
           aria-hidden
-          className={`absolute text-hero-muted ${arc.value > 0 ? "" : "opacity-50"}`}
+          className="absolute whitespace-nowrap text-[8px] leading-none text-hero-muted"
           style={{
             left: centerX + arc.lx,
             top: centerY + arc.ly,
@@ -193,7 +193,7 @@ export function MonthRing({
             textAlign: arc.side === "right" ? "left" : arc.side === "left" ? "right" : "center",
           }}
         >
-          <span className="block text-[8px] leading-[10px]">{arc.name}</span>
+          {arc.name}
         </span>
       ))}
 
