@@ -193,6 +193,7 @@ export function AnalyticsRing() {
           <button
             type="button"
             onClick={() => setOpenGroupId(null)}
+            data-ring-back
             className="flex shrink-0 items-center gap-1 rounded-full bg-bg-warm px-2.5 py-1 text-xs text-fg"
           >
             <Undo2 className="size-3.5" aria-hidden />

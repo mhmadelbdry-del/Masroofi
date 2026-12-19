@@ -122,10 +122,16 @@ export function MonthRing({
     y: Math.sin(angle - Math.PI / 2) * radius,
   });
 
+  // The gap is there to keep two neighbouring slices apart. A month with one
+  // slice has nothing to separate, so the ring closes: no notch at twelve.
+  const drawn = arcs.filter((arc) => arc.fraction > 0).length;
+  const gap = drawn > 1 ? gapAngle : 0;
+  const only = arcs.find((arc) => arc.fraction > 0);
+
   const paths = arcs.map((arc) => {
     if (arc.fraction <= 0) return null;
-    const start = arc.from + gapAngle / 2;
-    const end = arc.to - gapAngle / 2;
+    const start = arc.from + gap / 2;
+    const end = arc.to - gap / 2;
     const a = point(start, RADIUS);
     const b = point(end, RADIUS);
     const largeArc = end - start > Math.PI ? 1 : 0;
@@ -154,6 +160,8 @@ export function MonthRing({
       <svg width={W} height={H} viewBox={`${minX} ${minY} ${W} ${H}`} role="img" aria-label="توزيع مصروف الشهر على الفئات الأساسية">
         {empty ? (
           <circle cx={0} cy={0} r={RADIUS} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-hero-muted" opacity={0.35} />
+        ) : drawn === 1 && only ? (
+          <circle cx={0} cy={0} r={RADIUS} fill="none" stroke={only.color} strokeWidth={STROKE} />
         ) : (
           paths.map((path) =>
             path ? (

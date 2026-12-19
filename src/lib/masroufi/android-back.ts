@@ -22,6 +22,13 @@ export function installAndroidBackHandler(goHome?: () => void) {
       escape();
       return true;
     }
+    // A group opened inside the month ring is a level of its own: back goes out
+    // of the group to the ring, and only the next press leaves the tab.
+    const ringBack = document.querySelector<HTMLButtonElement>("[data-ring-back]");
+    if (ringBack) {
+      ringBack.click();
+      return true;
+    }
     const openGroup = document.querySelector<HTMLButtonElement>(
       'button[aria-controls][aria-expanded="true"]',
     );

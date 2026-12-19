@@ -119,7 +119,10 @@ export function SummaryView() {
               </p>
               {remaining > 0 ? (
                 <p className="text-xs text-hero-muted">
-                  {`يعني حوالي ${formatMoney(Math.round(left > 0 ? remaining / left : remaining))} في اليوم`}
+                  {/* A finished month has no days left to divide by. */}
+                  {left > 0
+                    ? `يعني حوالي ${formatMoney(Math.round(remaining / left))} في اليوم`
+                    : `المتبقي منه ${formatMoney(remaining)}`}
                 </p>
               ) : null}
             </div>
