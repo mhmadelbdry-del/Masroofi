@@ -295,11 +295,14 @@ public class MainActivity extends BridgeActivity {
             column.setPadding(dp(8), 0, dp(8), 0);
 
             ImageView icon = new ImageView(this);
-            icon.setImageResource(R.drawable.splash_mark);
-            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(104), dp(104));
+            icon.setImageResource(R.drawable.splash_round);
+            // The page draws the mark at min(66% of the width, 260px); the shell uses
+            // the same size so the two frames are one picture.
+            int iconSide = (int) Math.min(getResources().getDisplayMetrics().widthPixels * 0.66f, dp(260));
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(iconSide, iconSide);
             column.addView(icon, iconParams);
 
-            final String verse = "\uFD3F \u0648\u064E\u0645\u064E\u0627\u06E4 \u0623\u064E\u0646\u0641\u064E\u0642\u0652\u062A\u064F\u0645 \u0645\u0650\u0651\u0646 \u0634\u064E\u064A\u0652\u0621\u08F2 \u0641\u064E\u0647\u064F\u0648\u064E \u064A\u064F\u062E\u0652\u0644\u0650\u0641\u064F\u0647\u064F\u06E5\u0616 \u0648\u064E\u0647\u064F\u0648\u064E \u062E\u064E\u064A\u0652\u0631\u064F \u0671\u0644\u0631\u064E\u0651 \u0670\u200D\u0632\u0650\u0642\u0650\u064A\u0646\u064E \uFD3E";
+            final String verse = "\uFD3F\u0020\u0648\u064E\u0645\u064E\u0627\u06E4\u0020\u0623\u064E\u0646\u0641\u064E\u0642\u06E1\u062A\u064F\u0645\u0020\u0645\u0650\u0651\u0646\u0020\u0634\u064E\u06CC\u06E1\u0621\u08F2\u0020\u0641\u064E\u0647\u064F\u0648\u064E\u0020\u06CC\u064F\u062E\u06E1\u0644\u0650\u0641\u064F\u0647\u064F\u06E5\u06D6\u0020\u0648\u064E\u0647\u064F\u0648\u064E\u0020\u062E\u064E\u06CC\u06E1\u0631\u064F\u0020\u0671\u0644\u0631\u064E\u0651\u0020\u0670\u2060\u0632\u0650\u0642\u0650\u06CC\u0646\u064E";
             TextView ayah = new TextView(this);
             ayah.setText(verse);
             ayah.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
@@ -315,27 +318,27 @@ public class MainActivity extends BridgeActivity {
             }
             LinearLayout.LayoutParams ayahParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ayahParams.topMargin = dp(20);
+            ayahParams.topMargin = dp(24);
             column.addView(ayah, ayahParams);
 
             TextView author = new TextView(this);
             author.setText("التطبيق بواسطة م محمد البدري");
-            author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
             author.setTextColor(foreground);
             author.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            authorParams.topMargin = dp(12);
+            authorParams.topMargin = dp(16);
             column.addView(author, authorParams);
 
             TextView label = new TextView(this);
             label.setText("جاري التحميل…");
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             label.setTextColor(muted);
             label.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(8);
+            labelParams.topMargin = dp(16);
             column.addView(label, labelParams);
 
             addContentView(column, new ViewGroup.LayoutParams(
