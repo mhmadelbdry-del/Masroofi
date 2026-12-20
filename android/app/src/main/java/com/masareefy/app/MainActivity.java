@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.Button;
@@ -61,6 +62,7 @@ public class MainActivity extends BridgeActivity {
     private final long launchedAt = SystemClock.elapsedRealtime();
     private long lastBackPressAt = 0L;
     private View offlineCard;
+    private View launchView;
     private boolean pagePainted;
     private OnBackPressedCallback backCallback;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -90,9 +92,12 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
-        splash.setKeepOnScreenCondition(
-                () -> !pagePainted && SystemClock.elapsedRealtime() - launchedAt < SPLASH_MAX_MS);
+        // The phone's own launch screen is an icon on a blank card and cannot carry the
+        // verse or the words, so it is dismissed at once and the shell draws the same
+        // launch screen the page does: same cream, same icon, the verse, and the line.
+        splash.setKeepOnScreenCondition(() -> false);
         paintShellBackground();
+        showLaunchCover();
         acceptFromNotification(getIntent());
         AppUpdater.scheduleBackgroundCheck(this);
         watchForFirstPaint();
@@ -140,6 +145,7 @@ public class MainActivity extends BridgeActivity {
                     if ("true".equals(value)) {
                         pagePainted = true;
                         hideOfflineCard();
+                        hideLaunchCover();
                         return;
                     }
                     main.postDelayed(step[0], PAINT_POLL_MS);
@@ -269,6 +275,103 @@ public class MainActivity extends BridgeActivity {
     }
 
     /** Matches the page's own background so a dark phone never flashes a white sheet while loading. */
+    /**
+     * The launch screen the page draws, drawn here too: the page takes a moment to
+     * arrive from the site, and the phone's own splash is an icon on an empty card.
+     * Everything is guarded; if any of it fails the shell simply shows no cover.
+     */
+    private void showLaunchCover() {
+        if (launchView != null) return;
+        try {
+            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            int background = shellColour(dark);
+            int foreground = dark ? 0xFFF2ECE2 : 0xFF1C2B2A;
+            int muted = dark ? 0xFFA9A093 : 0xFF6B6A63;
+
+            LinearLayout column = new LinearLayout(this);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.setGravity(Gravity.CENTER);
+            column.setBackgroundColor(background);
+            column.setPadding(dp(8), 0, dp(8), 0);
+
+            ImageView icon = new ImageView(this);
+            icon.setImageResource(R.drawable.splash_mark);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(104), dp(104));
+            column.addView(icon, iconParams);
+
+            final String verse = "\uFD3F \u0648\u064E\u0645\u064E\u0627\u06E4 \u0623\u064E\u0646\u0641\u064E\u0642\u0652\u062A\u064F\u0645 \u0645\u0650\u0651\u0646 \u0634\u064E\u064A\u0652\u0621\u08F2 \u0641\u064E\u0647\u064F\u0648\u064E \u064A\u064F\u062E\u0652\u0644\u0650\u0641\u064F\u0647\u064F\u06E5\u0616 \u0648\u064E\u0647\u064F\u0648\u064E \u062E\u064E\u064A\u0652\u0631\u064F \u0671\u0644\u0631\u064E\u0651 \u0670\u200D\u0632\u0650\u0642\u0650\u064A\u0646\u064E \uFD3E";
+            TextView ayah = new TextView(this);
+            ayah.setText(verse);
+            ayah.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+            ayah.setTextColor(foreground);
+            ayah.setGravity(Gravity.CENTER);
+            ayah.setTextDirection(View.TEXT_DIRECTION_RTL);
+            ayah.setSingleLine(true);
+            try {
+                Typeface quran = Typeface.createFromAsset(getAssets(), "fonts/amiri_quran.ttf");
+                ayah.setTypeface(quran);
+            } catch (Throwable ignored) {
+                // The system face still shows the words.
+            }
+            LinearLayout.LayoutParams ayahParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ayahParams.topMargin = dp(20);
+            column.addView(ayah, ayahParams);
+
+            TextView author = new TextView(this);
+            author.setText("التطبيق بواسطة م محمد البدري");
+            author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            author.setTextColor(foreground);
+            author.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            authorParams.topMargin = dp(12);
+            column.addView(author, authorParams);
+
+            TextView label = new TextView(this);
+            label.setText("جاري التحميل…");
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            label.setTextColor(muted);
+            label.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            labelParams.topMargin = dp(8);
+            column.addView(label, labelParams);
+
+            addContentView(column, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            launchView = column;
+
+            // One line, at whatever size fits this phone: 18sp, and smaller only when
+            // the phone is narrow or its font is set large.
+            ayah.post(() -> {
+                try {
+                    float size = 18f;
+                    int room = ayah.getWidth() - ayah.getPaddingLeft() - ayah.getPaddingRight();
+                    while (size > 13f && ayah.getPaint().measureText(ayah.getText().toString()) > room) {
+                        size -= 0.5f;
+                        ayah.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+                    }
+                } catch (Throwable ignored) {
+                    // Keep the default size.
+                }
+            });
+        } catch (Throwable ignored) {
+            launchView = null;
+        }
+    }
+
+    private void hideLaunchCover() {
+        if (launchView == null) return;
+        try {
+            ViewParent parent = launchView.getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(launchView);
+        } catch (Throwable ignored) {
+            // It is only a cover.
+        }
+        launchView = null;
+    }
+
     private void paintShellBackground() {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         int colour = shellColour(dark);
