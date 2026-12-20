@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,6 +34,12 @@ export function ExpenseForm({
     occurredAt: string;
   }) => void;
 }) {
+  // One form can sit on the page while the edit dialog opens another: unique ids
+  // keep every label tied to its own field.
+  const uid = useId();
+  const amountId = `${uid}-amount`;
+  const dateId = `${uid}-date`;
+  const descriptionId = `${uid}-desc`;
   const [description, setDescription] = useState(initial?.description ?? "");
   const [amount, setAmount] = useState(initial?.amount ? String(initial.amount) : "");
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
@@ -84,9 +91,9 @@ export function ExpenseForm({
     >
       <div className="grid gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="exp-amount">المبلغ</Label>
+          <Label htmlFor={amountId}>المبلغ</Label>
           <Input
-            id="exp-amount"
+            id={amountId}
             inputMode="decimal"
             type="text"
             autoComplete="off"
@@ -102,31 +109,36 @@ export function ExpenseForm({
       </div>
       {showDate ? (
         <div className="space-y-1.5">
-          <Label htmlFor="exp-date">تاريخ المصروف</Label>
+          <Label htmlFor={dateId}>تاريخ المصروف</Label>
           {/* The phone's own date field prints the month first. The value stays the
               native YYYY-MM-DD it needs, but what he reads is day/month/year, right
               aligned, in our own digits. */}
+          {/* The phone's own calendar button sits at the far edge, away from the
+              date. It still opens the picker but it is invisible and stretched over
+              the whole field, so the field stays tappable anywhere; the icon he sees
+              is ours, right beside the date, and the pair hugs the start edge. */}
           <div className="relative">
             <Input
-              id="exp-date"
+              id={dateId}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="text-transparent caret-transparent"
+              className="date-field relative text-transparent caret-transparent"
             />
             <span
               aria-hidden="true"
-              className="num pointer-events-none absolute inset-y-0 start-3 flex items-center text-sm text-fg"
+              className="num pointer-events-none absolute inset-y-0 start-3 flex items-center gap-2 text-sm text-fg"
             >
               {date ? date.split("-").reverse().join("/") : ""}
+              <CalendarDays className="size-4 text-muted" />
             </span>
           </div>
         </div>
       ) : null}
       <div className="space-y-1.5">
-        <Label htmlFor="exp-desc">بيان المصروف</Label>
+        <Label htmlFor={descriptionId}>بيان المصروف</Label>
         <Input
-          id="exp-desc"
+          id={descriptionId}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="مثال: تموينات، سوبرماركت، وقود"

@@ -482,3 +482,17 @@
   to { transform: scale(1); opacity: 1; }
 }
 .ring-pop { animation: masareef-ring-pop 220ms ease-out both; }
+
+/* The native date field's own calendar button, stretched over the whole field and
+   made invisible: tapping anywhere still opens the phone's picker, and the icon he
+   reads is the one drawn next to the date. */
+.date-field::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}

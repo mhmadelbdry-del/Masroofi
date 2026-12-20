@@ -8,7 +8,7 @@ import {
   type BankSmsStatus,
 } from "@/lib/masroufi/bank-sms";
 import { bankSmsRecordedKeys } from "@/lib/masroufi/queries";
-import { formatMoney } from "@/lib/masroufi/format";
+import { formatDayMonthTime, formatMoney } from "@/lib/masroufi/format";
 import type { Category } from "@/lib/masroufi/types";
 import { readAppVersion } from "@/lib/masroufi/app-version";
 import { Button } from "@/components/ui/button";
@@ -53,15 +53,17 @@ const OUTCOMES: Record<string, string> = {
 };
 const outcomeText = (event?: BankSmsStatus["lastEvent"]) => {
   if (!event?.outcome) return "";
-  const when = event.at ? new Date(event.at) : null;
-  const clock = when ? new Intl.DateTimeFormat("ar-EG", { hour: "2-digit", minute: "2-digit" }).format(when) : "";
-  const day = when ? new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short" }).format(when) : "";
-  return [day, clock, event.sender, OUTCOMES[event.outcome] ?? event.outcome].filter(Boolean).join(" · ");
+  return [
+    event.at ? formatDayMonthTime(event.at) : "",
+    event.sender,
+    OUTCOMES[event.outcome] ?? event.outcome,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 };
 
 /** A phone timestamp as day, month, hour and minute. */
-const clock = (at: number) =>
-  new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(at));
+const clock = (at: number) => formatDayMonthTime(at);
 const money = (v: string | number) => formatMoney(Number(v));
 
 export function BankSmsSettings({

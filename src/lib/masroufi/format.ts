@@ -123,6 +123,12 @@ export function formatExpenseWhen(iso: string): {
   return { date, day, time, full: `${date}، ${time}` };
 }
 
+/** «20 ديسمبر · 8:44 م» — a stored instant, day and month from the fixed list. */
+export function formatDayMonthTime(at: string | number): string {
+  const when = formatExpenseWhen(typeof at === "number" ? new Date(at).toISOString() : at);
+  return `${when.date} · ${when.time}`;
+}
+
 /** The calendar date (YYYY-MM-DD) an instant falls on in Cairo. */
 export function cairoDateInput(iso: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", {

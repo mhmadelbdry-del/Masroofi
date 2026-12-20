@@ -9,6 +9,7 @@ import {
   formatMoney,
   formatMonthTitle,
   formatExpenseWhen,
+  formatMonthName,
   shiftMonth,
 } from "@/lib/masroufi/format";
 import { useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
@@ -245,9 +246,16 @@ export function SummaryView() {
                       <span className="num shrink-0 text-sm leading-6 font-semibold tabular-nums text-fg">
                         {formatMoney(expense.amount, { fixed: true })}
                       </span>
+                      {/* The date and its clock stay one group; the category can
+                          wrap away from it, never a bare «·» at the line start. */}
                       <span className="col-span-2 mt-0.5 truncate text-[11px] leading-5 text-subtle">
-                        {when.day} · <bdi dir="ltr" className="inline-block">{when.time}</bdi> ·{" "}
-                        {expense.categoryName}
+                        <span className="whitespace-nowrap">
+                          <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>
+                          {" · "}
+                          <bdi className="inline-block">{when.time}</bdi>
+                        </span>
+                        {" · "}
+                        <span className="whitespace-nowrap">{expense.categoryName}</span>
                       </span>
                     </button>
                   </li>
