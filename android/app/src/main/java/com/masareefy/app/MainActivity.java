@@ -305,7 +305,7 @@ public class MainActivity extends BridgeActivity {
             final String verse = "\uFD3F\u0020\u0648\u064E\u0645\u064E\u0627\u06E4\u0020\u0623\u064E\u0646\u0641\u064E\u0642\u06E1\u062A\u064F\u0645\u0020\u0645\u0650\u0651\u0646\u0020\u0634\u064E\u06CC\u06E1\u0621\u08F2\u0020\u0641\u064E\u0647\u064F\u0648\u064E\u0020\u06CC\u064F\u062E\u06E1\u0644\u0650\u0641\u064F\u0647\u064F\u06E5\u06D6\u0020\u0648\u064E\u0647\u064F\u0648\u064E\u0020\u062E\u064E\u06CC\u06E1\u0631\u064F\u0020\u0671\u0644\u0631\u064E\u0651\u0020\u0670\u2060\u0632\u0650\u0642\u0650\u06CC\u0646\u064E";
             TextView ayah = new TextView(this);
             ayah.setText(verse);
-            ayah.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
+            ayah.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
             ayah.setTextColor(foreground);
             ayah.setGravity(Gravity.CENTER);
             ayah.setTextDirection(View.TEXT_DIRECTION_RTL);
@@ -323,7 +323,12 @@ public class MainActivity extends BridgeActivity {
 
             TextView author = new TextView(this);
             author.setText("التطبيق بواسطة م محمد البدري");
-            author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            try {
+                author.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf"));
+            } catch (Throwable ignored) {
+                // The system face still shows the words.
+            }
+            author.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
             author.setTextColor(foreground);
             author.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
@@ -333,7 +338,12 @@ public class MainActivity extends BridgeActivity {
 
             TextView label = new TextView(this);
             label.setText("جاري التحميل…");
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            try {
+                label.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf"));
+            } catch (Throwable ignored) {
+                // The system face still shows the words.
+            }
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
             label.setTextColor(muted);
             label.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
@@ -341,6 +351,23 @@ public class MainActivity extends BridgeActivity {
             labelParams.topMargin = dp(16);
             column.addView(label, labelParams);
 
+            // The page centres inside the WebView, which sits between the system bars.
+            // The cover spans the whole window, so without these insets its content
+            // lands a little higher than the page's and the hand-over jumps.
+            column.setOnApplyWindowInsetsListener((view, insets) -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
+                        view.setPadding(dp(8), bars.top, dp(8), bars.bottom);
+                    } else {
+                        //noinspection deprecation
+                        view.setPadding(dp(8), insets.getSystemWindowInsetTop(), dp(8), insets.getSystemWindowInsetBottom());
+                    }
+                } catch (Throwable ignored) {
+                    // Centring without the insets is still a launch screen.
+                }
+                return insets;
+            });
             addContentView(column, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             launchView = column;
@@ -353,7 +380,7 @@ public class MainActivity extends BridgeActivity {
                     int room = ayah.getWidth() - ayah.getPaddingLeft() - ayah.getPaddingRight();
                     while (size > 13f && ayah.getPaint().measureText(ayah.getText().toString()) > room) {
                         size -= 0.5f;
-                        ayah.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+                        ayah.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
                     }
                 } catch (Throwable ignored) {
                     // Keep the default size.

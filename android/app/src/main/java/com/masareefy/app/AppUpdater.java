@@ -176,6 +176,12 @@ final class AppUpdater {
         if (activity.isFinishing()) {
             return;
         }
+        // A download is already running, or an APK is already with the installer: a
+        // second one would fail and put a failure message over the install sheet.
+        if (busy || prefs(activity).getString(KEY_PENDING, null) != null) {
+            return;
+        }
+        busy = true;
         final ProgressDialog progress = new ProgressDialog(activity);
         progress.setTitle("بنزّل التحديث " + info.versionName);
         progress.setMessage("استنى شوية، التحميل شغال…");
@@ -200,15 +206,19 @@ final class AppUpdater {
             }
             final Exception error = failure;
             MAIN.post(() -> {
+                busy = false;
                 try {
                     progress.dismiss();
                 } catch (Throwable ignored) {
                     // Already gone.
                 }
+                // Failure means the download really failed: an error, no file, an empty
+                // file, a size that disagrees with the feed, or bytes that are not an APK.
                 if (error != null
                         || !target.exists()
                         || target.length() == 0
-                        || !UpdateDownload.sizeMatches(info.apkSize, target.length())) {
+                        || !UpdateDownload.sizeMatches(info.apkSize, target.length())
+                        || !UpdateDownload.looksLikeApk(target)) {
                     if (target.exists()) {
                         // A half-written file must never be offered to the installer.
                         //noinspection ResultOfMethodCallIgnored
@@ -218,6 +228,7 @@ final class AppUpdater {
                     return;
                 }
                 prefs(activity).edit().putString(KEY_PENDING, target.getAbsolutePath()).apply();
+                Toast.makeText(activity, "التنزيل خلص، كمّل التثبيت", Toast.LENGTH_SHORT).show();
                 install(activity, target);
             });
         }, "masroufi-update-download").start();
@@ -232,7 +243,7 @@ final class AppUpdater {
             return;
         }
         new AlertDialog.Builder(activity)
-                .setTitle("التنزيل مافيش")
+                .setTitle("التنزيل ما كمّلش")
                 .setMessage("التحديث مانزلش كامل. جرّب تاني؟")
                 .setPositiveButton("جرّب تاني", (dialog, which) -> download(activity, info))
                 .setNegativeButton("بعدين", null)
