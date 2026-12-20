@@ -324,7 +324,9 @@ public class MainActivity extends BridgeActivity {
             TextView author = new TextView(this);
             author.setText("التطبيق بواسطة م محمد البدري");
             try {
-                author.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf"));
+                // The very file the page loads for this line (aref-ruqaa-author.woff2),
+                // already shipped in the APK before this change.
+                author.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/aref_ruqaa_regular.ttf"));
             } catch (Throwable ignored) {
                 // The system face still shows the words.
             }
@@ -339,6 +341,7 @@ public class MainActivity extends BridgeActivity {
             TextView label = new TextView(this);
             label.setText("جاري التحميل…");
             try {
+                // IBM Plex Sans Arabic, the page's status-line face (plex-arabic-splash).
                 label.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf"));
             } catch (Throwable ignored) {
                 // The system face still shows the words.

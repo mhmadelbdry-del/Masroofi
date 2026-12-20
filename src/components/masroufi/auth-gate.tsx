@@ -35,10 +35,10 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
       <p className="mt-2 text-[18px] whitespace-nowrap" style={{ fontFamily: '"Amiri Quran", serif' }}>
         ﴿ وَمَاۤ أَنفَقۡتُم مِّن شَیۡءࣲ فَهُوَ یُخۡلِفُهُۥۖ وَهُوَ خَیۡرُ ٱلرَّ ٰ⁠زِقِینَ ﴾
       </p>
-      <p className="text-base" style={{ fontFamily: '"IBM Plex Sans Arabic", sans-serif' }}>
+      <p className="text-base font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
         التطبيق بواسطة م محمد البدري
       </p>
-      <p className="text-sm text-muted" style={{ fontFamily: '"IBM Plex Sans Arabic", sans-serif' }}>{label}</p>
+      <p className="text-sm text-muted" style={{ fontFamily: '"Plex Arabic Splash", "IBM Plex Sans Arabic", sans-serif' }}>{label}</p>
     </div>
   );
 }
