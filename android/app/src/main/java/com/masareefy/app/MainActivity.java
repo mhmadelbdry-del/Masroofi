@@ -283,128 +283,19 @@ public class MainActivity extends BridgeActivity {
     private void showLaunchCover() {
         if (launchView != null) return;
         try {
-            boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-            int background = shellColour(dark);
-            int foreground = dark ? 0xFFF2ECE2 : 0xFF1C2B2A;
-            int muted = dark ? 0xFFA9A093 : 0xFF6B6A63;
-
-            LinearLayout column = new LinearLayout(this);
-            column.setOrientation(LinearLayout.VERTICAL);
-            column.setGravity(Gravity.CENTER);
-            column.setBackgroundColor(background);
-            column.setPadding(dp(8), 0, dp(8), 0);
-
-            ImageView icon = new ImageView(this);
-            icon.setImageResource(R.drawable.splash_round);
-            // The page draws the mark at min(66% of the width, 260px); the shell uses
-            // the same size so the two frames are one picture.
-            int iconSide = (int) Math.min(getResources().getDisplayMetrics().widthPixels * 0.66f, dp(260));
-            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(iconSide, iconSide);
-            column.addView(icon, iconParams);
-
-            final String verse = "\uFD3F\u0020\u0648\u064E\u0645\u064E\u0627\u06E4\u0020\u0623\u064E\u0646\u0641\u064E\u0642\u06E1\u062A\u064F\u0645\u0020\u0645\u0650\u0651\u0646\u0020\u0634\u064E\u06CC\u06E1\u0621\u08F2\u0020\u0641\u064E\u0647\u064F\u0648\u064E\u0020\u06CC\u064F\u062E\u06E1\u0644\u0650\u0641\u064F\u0647\u064F\u06E5\u06D6\u0020\u0648\u064E\u0647\u064F\u0648\u064E\u0020\u062E\u064E\u06CC\u06E1\u0631\u064F\u0020\u0671\u0644\u0631\u064E\u0651\u0020\u0670\u2060\u0632\u0650\u0642\u0650\u06CC\u0646\u064E";
-            TextView ayah = new TextView(this);
-            ayah.setText(verse);
-            ayah.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f);
-            ayah.setTextColor(foreground);
-            ayah.setGravity(Gravity.CENTER);
-            ayah.setTextDirection(View.TEXT_DIRECTION_RTL);
-            ayah.setSingleLine(true);
-            try {
-                Typeface quran = Typeface.createFromAsset(getAssets(), "fonts/amiri_quran.ttf");
-                ayah.setTypeface(quran);
-            } catch (Throwable ignored) {
-                // The system face still shows the words.
-            }
-            LinearLayout.LayoutParams ayahParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ayahParams.topMargin = dp(24);
-            column.addView(ayah, ayahParams);
-
-            TextView author = new TextView(this);
-            author.setText("التطبيق بواسطة م محمد البدري");
-            try {
-                // The very file the page loads for this line (aref-ruqaa-author.woff2),
-                // already shipped in the APK before this change.
-                author.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/aref_ruqaa_regular.ttf"));
-            } catch (Throwable ignored) {
-                // The system face still shows the words.
-            }
-            author.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
-            author.setTextColor(foreground);
-            author.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams authorParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            authorParams.topMargin = dp(16);
-            column.addView(author, authorParams);
-
-            TextView label = new TextView(this);
-            label.setText("جاري التحميل…");
-            try {
-                // IBM Plex Sans Arabic, the page's status-line face (plex-arabic-splash).
-                label.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/plex_arabic_regular.ttf"));
-            } catch (Throwable ignored) {
-                // The system face still shows the words.
-            }
-            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
-            label.setTextColor(muted);
-            label.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(16);
-            column.addView(label, labelParams);
-
-            // The page centres inside the WebView, which sits between the system bars.
-            // The cover spans the whole window, so without these insets its content
-            // lands a little higher than the page's and the hand-over jumps.
-            column.setOnApplyWindowInsetsListener((view, insets) -> {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars());
-                        view.setPadding(dp(8), bars.top, dp(8), bars.bottom);
-                    } else {
-                        //noinspection deprecation
-                        view.setPadding(dp(8), insets.getSystemWindowInsetTop(), dp(8), insets.getSystemWindowInsetBottom());
-                    }
-                } catch (Throwable ignored) {
-                    // Centring without the insets is still a launch screen.
-                }
-                return insets;
-            });
-            addContentView(column, new ViewGroup.LayoutParams(
+            // The page's own launch screen, photographed from the production build at
+            // 1080x2340 and 1440x3120 (light and dark) and shown as one image: the
+            // shell draws no text at all, so there is nothing left to differ.
+            ImageView shot = new ImageView(this);
+            shot.setImageResource(R.drawable.splash_shot);
+            shot.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            shot.setBackgroundColor(shellColour((getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES));
+            addContentView(shot, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            launchView = column;
-
-            // The page's own widths at 390px: the verse 315, the author line 140.1, the
-            // status line 83.1. Measured, not assumed.
-            fitLaunchLine(ayah, 315f);
-            fitLaunchLine(author, 140.1f);
-            fitLaunchLine(label, 83.1f);
+            launchView = shot;
         } catch (Throwable ignored) {
             launchView = null;
-        }
-    }
-
-    /**
-     * The page sets these three lines at fixed pixel widths. The shell measures its own
-     * line and scales it to the same width, so the hand-over cannot jump — whatever the
-     * phone's font size setting or face does to the text.
-     */
-    private void fitLaunchLine(TextView view, float targetDp) {
-        try {
-            view.post(() -> {
-                try {
-                    float current = view.getTextSize();
-                    float measured = view.getPaint().measureText(view.getText().toString());
-                    if (current <= 0f || measured <= 0f) return;
-                    float wanted = dp(Math.round(targetDp));
-                    view.setTextSize(TypedValue.COMPLEX_UNIT_PX, current * (wanted / measured));
-                } catch (Throwable ignored) {
-                    // The default size is close enough.
-                }
-            });
-        } catch (Throwable ignored) {
-            // The default size is close enough.
         }
     }
 
