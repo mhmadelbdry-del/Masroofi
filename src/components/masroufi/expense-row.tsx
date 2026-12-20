@@ -109,10 +109,14 @@ export function ExpenseRow({
           </span>
           <p className="text-xs text-subtle">
             {expense.categoryName} · {expense.categoryGroupName} ·{" "}
-            {showMonth
-              ? `${formatMonthName(expense.accountingYear, expense.accountingMonth)} ${when.day}`
-              : when.day}{" "}
-            · <bdi dir="ltr" className="inline-block">{when.time}</bdi>
+            {/* Day first, then the month; the clock first, then ص/م. Each piece is
+                isolated so the bidi order cannot swap them on screen. */}
+            {showMonth ? (
+              <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>
+            ) : (
+              <bdi className="inline-block">{when.day}</bdi>
+            )}{" "}
+            · <bdi className="inline-block">{when.time}</bdi>
           </p>
           <MoveExpenseButton
             open={moveOpen}

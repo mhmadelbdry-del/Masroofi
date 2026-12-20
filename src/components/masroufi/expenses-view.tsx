@@ -12,6 +12,16 @@ import type { Expense } from "@/lib/masroufi/types";
 import { ExpenseForm } from "./expense-form";
 import { ExpenseRow } from "./expense-row";
 
+/** The periods he can pick: a month at a time up to a year, then everything. */
+const PERIODS = [
+  ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((months) => ({
+    value: String(months),
+    label: ["١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"][months - 1],
+  })),
+  { value: "12", label: "سنة" },
+  { value: "240", label: "كل الشهور" },
+];
+
 export function ExpensesView() {
   const { year, month } = useMonth();
   const { data } = useSnapshot();
@@ -39,10 +49,14 @@ export function ExpensesView() {
   };
 
   // A wider range is its own single query; a single month already sits in the
-  // month snapshot, so it costs nothing.
-  const rangeQuery = useExpenseRange(year, month, range, searching && range > 1);
-  const rangeLoading = searching && range > 1 && rangeQuery.isLoading;
-  const source = searching && range > 1 ? (rangeQuery.data ?? []) : (data?.expenses ?? []);
+  // month snapshot, so it costs nothing. The range is a property of the list, not of
+  // the search: it narrows what is on screen whether or not something is typed.
+  const rangeQuery = useExpenseRange(year, month, range, range > 1);
+  const rangeLoading = range > 1 && rangeQuery.isLoading;
+  const source = useMemo(
+    () => (range > 1 ? (rangeQuery.data ?? []) : (data?.expenses ?? [])),
+    [range, rangeQuery.data, data?.expenses],
+  );
 
   // The search runs inside whatever the month, the range and the category
   // filter already show — it narrows that list, it never widens it.
@@ -111,24 +125,14 @@ export function ExpensesView() {
             ) : null}
           </div>
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1" role="group" aria-label="مدى البحث">
-              {[1, 2, 3, 240].map((months) => (
-                <button
-                  key={months}
-                  type="button"
-                  aria-pressed={range === months}
-                  onClick={() => chooseRange(months)}
-                  className={
-                    range === months
-                      ? "rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-fg"
-                      : "rounded-full bg-bg-warm px-2.5 py-1 text-[11px] font-medium text-muted"
-                  }
-                >
-                  {months === 1 ? "شهر" : months === 2 ? "شهرين" : months === 3 ? "٣ شهور" : "كل الشهور"}
-                </button>
-              ))}
-            </div>
-            {searching && list.length > 0 ? (
+            <InlineSelect
+              value={String(range)}
+              onChange={(next) => chooseRange(Number(next))}
+              ariaLabel="مدى البحث"
+              className="w-32 shrink-0"
+              options={PERIODS}
+            />
+            {(searching || range > 1) && list.length > 0 ? (
               <p className="text-xs text-muted" aria-live="polite">
                 {resultsLabel(list.length)} · الإجمالي {formatMoney(searchTotal)}
               </p>

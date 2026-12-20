@@ -103,12 +103,24 @@ export function ExpenseForm({
       {showDate ? (
         <div className="space-y-1.5">
           <Label htmlFor="exp-date">تاريخ المصروف</Label>
-          <Input
-            id="exp-date"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          {/* The phone's own date field prints the month first. The value stays the
+              native YYYY-MM-DD it needs, but what he reads is day/month/year, right
+              aligned, in our own digits. */}
+          <div className="relative">
+            <Input
+              id="exp-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="text-transparent caret-transparent"
+            />
+            <span
+              aria-hidden="true"
+              className="num pointer-events-none absolute inset-y-0 start-3 flex items-center text-sm text-fg"
+            >
+              {date ? date.split("-").reverse().join("/") : ""}
+            </span>
+          </div>
         </div>
       ) : null}
       <div className="space-y-1.5">
