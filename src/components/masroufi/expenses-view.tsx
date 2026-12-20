@@ -14,9 +14,10 @@ import { ExpenseRow } from "./expense-row";
 
 /** The periods he can pick: a month at a time up to a year, then everything. */
 const PERIODS = [
+  // Western digits, like every other number in the app.
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((months) => ({
     value: String(months),
-    label: ["١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "١٠", "١١"][months - 1],
+    label: String(months),
   })),
   { value: "12", label: "سنة" },
   { value: "240", label: "كل الشهور" },
