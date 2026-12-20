@@ -35,7 +35,9 @@ public class UpdateCheckTest {
             }
             list.append("{\"name\":\"").append(assets[i])
                     .append("\",\"size\":").append(assets[i + 1])
-                    .append(",\"browser_download_url\":\"https://github.com/mhmadelbdry-del/Masroofi/releases/download/v9.9/")
+                    .append(",\"browser_download_url\":\"https://github.com/mhmadelbdry-del/Masroofi/releases/download/")
+                    .append(tag)
+                    .append("/")
                     .append(assets[i]).append("\"}");
         }
         return "{\"tag_name\":\"" + tag + "\",\"draft\":" + draft + ",\"prerelease\":" + prerelease
@@ -100,17 +102,33 @@ public class UpdateCheckTest {
 
     @Test
     public void onlyOurOwnAssetCounts() {
-        assertTrue(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL));
+        assertTrue(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL, "v4.21"));
         // a link that leaves GitHub, or leaves our repository, is not an update
-        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", "https://evil.example/masareefy-4.21-button.apk"));
-        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("https://", "http://")));
-        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("mhmadelbdry-del/Masroofi", "someone/else")));
-        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("github.com", "github.com.evil.example")));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", "https://evil.example/masareefy-4.21-button.apk", "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("https://", "http://"), "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("mhmadelbdry-del/Masroofi", "someone/else"), "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("github.com", "github.com.evil.example"), "v4.21"));
         // and a name we did not publish is not an update either
-        assertFalse(UpdateCheck.isOurAsset("update.apk", OUR_URL));
-        assertFalse(UpdateCheck.isOurAsset("masareefy-notes.txt", OUR_URL));
-        assertFalse(UpdateCheck.isOurAsset(null, OUR_URL));
-        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", null));
+        assertFalse(UpdateCheck.isOurAsset("update.apk", OUR_URL, "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-notes.txt", OUR_URL, "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset(null, OUR_URL, "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", null, "v4.21"));
+    }
+
+    /** The file has to sit under the tag the feed named, not under any other tag. */
+    @Test
+    public void theFileMustComeFromTheReleaseTheFeedNamed() {
+        assertTrue(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL, "v4.21"));
+        // same repository, same asset name, a different release
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL.replace("/v4.21/", "/v4.20/"), "v4.21"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL, "v4.22"));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL, ""));
+        assertFalse(UpdateCheck.isOurAsset("masareefy-4.21-button.apk", OUR_URL, null));
+        // and a feed whose asset points at another release is not an update at all
+        String payload = "{\"tag_name\":\"v4.22\",\"draft\":false,\"prerelease\":false,\"assets\":["
+                + "{\"name\":\"masareefy-4.22.apk\",\"size\":10,\"browser_download_url\":\""
+                + OUR_URL.replace("4.21-button", "4.22") + "\"}]}";
+        assertNull(UpdateCheck.parse(payload, "4.21"));
     }
 
     @Test
@@ -118,7 +136,7 @@ public class UpdateCheckTest {
         String payload = "{\"tag_name\":\"v4.22\",\"draft\":false,\"prerelease\":false,\"assets\":["
                 + "{\"name\":\"masareefy-4.22.apk\",\"size\":10,\"browser_download_url\":\"https://evil.example/masareefy-4.22.apk\"},"
                 + "{\"name\":\"masareefy-4.22-fixed.apk\",\"size\":3356794,\"browser_download_url\":\""
-                + OUR_URL.replace("4.21-button", "4.22-fixed") + "\"}]}";
+                + OUR_URL.replace("v4.21", "v4.22").replace("4.21-button", "4.22-fixed") + "\"}]}";
         UpdateCheck.Info info = UpdateCheck.parse(payload, "4.21");
         assertNotNull(info);
         assertEquals("4.22", info.versionName);

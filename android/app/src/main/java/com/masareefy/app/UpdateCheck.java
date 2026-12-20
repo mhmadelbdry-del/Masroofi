@@ -40,7 +40,7 @@ public final class UpdateCheck {
      * https on github.com inside this repository's own release downloads. A payload
      * that points anywhere else is not an update, whatever it claims to be.
      */
-    static boolean isOurAsset(String name, String url) {
+    static boolean isOurAsset(String name, String url, String tag) {
         if (name == null || url == null) {
             return false;
         }
@@ -57,7 +57,15 @@ public final class UpdateCheck {
                 return false;
             }
             String path = uri.getPath() == null ? "" : uri.getPath();
-            return path.startsWith(ASSET_PATH);
+            if (!path.startsWith(ASSET_PATH)) {
+                return false;
+            }
+            // The file has to come from the release the feed named, not from some other
+            // tag in the same repository: the link and the version are then one thing.
+            if (tag == null || tag.trim().isEmpty()) {
+                return false;
+            }
+            return path.startsWith(ASSET_PATH + tag.trim() + "/");
         } catch (Exception unreadable) {
             return false;
         }
@@ -149,7 +157,7 @@ public final class UpdateCheck {
                 }
                 String name = asset.optString("name", "");
                 String url = asset.optString("browser_download_url", "");
-                if (!isOurAsset(name, url)) {
+                if (!isOurAsset(name, url, tag)) {
                     continue;
                 }
                 return new Info(versionName, url, asset.optLong("size", 0L), release.optString("body", ""));

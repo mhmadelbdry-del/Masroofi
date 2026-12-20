@@ -205,7 +205,10 @@ final class AppUpdater {
                 } catch (Throwable ignored) {
                     // Already gone.
                 }
-                if (error != null || !target.exists() || target.length() == 0) {
+                if (error != null
+                        || !target.exists()
+                        || target.length() == 0
+                        || !UpdateDownload.sizeMatches(info.apkSize, target.length())) {
                     if (target.exists()) {
                         // A half-written file must never be offered to the installer.
                         //noinspection ResultOfMethodCallIgnored

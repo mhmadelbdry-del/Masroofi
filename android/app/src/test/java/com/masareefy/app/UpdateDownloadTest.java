@@ -21,6 +21,18 @@ public class UpdateDownloadTest {
         return file;
     }
 
+    /** The feed's size is the contract: another size is a failed download, not a new file. */
+    @Test
+    public void theFileMustBeTheSizeTheFeedPromised() {
+        assertTrue(UpdateDownload.sizeMatches(5427979L, 5427979L));
+        // cut short, or an asset swapped for a different one
+        assertFalse(UpdateDownload.sizeMatches(5427979L, 5427978L));
+        assertFalse(UpdateDownload.sizeMatches(5427979L, 0L));
+        assertFalse(UpdateDownload.sizeMatches(5427979L, 6000000L));
+        // a feed that did not say has nothing to check against
+        assertTrue(UpdateDownload.sizeMatches(0L, 1234L));
+    }
+
     @Test
     public void aZipIsAnApk() throws Exception {
         File apk = write("real", new byte[]{'P', 'K', 3, 4, 20, 0, 0, 0});

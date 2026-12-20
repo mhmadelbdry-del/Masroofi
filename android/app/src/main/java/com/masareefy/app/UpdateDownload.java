@@ -89,6 +89,15 @@ public final class UpdateDownload {
         }
     }
 
+    /**
+     * The feed says how big the release file is. A file of another size is not the file
+     * we asked for — a cut-short download that still ends up looking like a zip, or an
+     * asset swapped under us. Zero means the feed did not say, so there is nothing to check.
+     */
+    static boolean sizeMatches(long advertised, long actual) {
+        return advertised <= 0 || actual == advertised;
+    }
+
     static boolean looksLikeApk(File file) {
         java.io.FileInputStream in = null;
         try {
