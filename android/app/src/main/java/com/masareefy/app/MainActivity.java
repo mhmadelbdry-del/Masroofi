@@ -20,6 +20,7 @@ import android.webkit.WebView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.splashscreen.SplashScreen;
 
 
 import com.getcapacitor.Bridge;
@@ -35,6 +36,10 @@ public class MainActivity extends BridgeActivity {
     private static final long EXIT_WINDOW_MS = 2000L;
     /** How long the page gets before the shell says the network is missing. */
     private static final long OFFLINE_AFTER_MS = 8000L;
+    /** The launch screen may not outstay the offline card, which takes over at eight seconds. */
+    private static final long SPLASH_MAX_MS = 8000L;
+    /** How often the page is asked whether it has painted: often enough to hand over on the frame. */
+    private static final long PAINT_POLL_MS = 100L;
     private static final String PAINT_PROBE =
             "(function(){try{"
             + "var d=document.documentElement,b=document.body;"
@@ -46,6 +51,7 @@ public class MainActivity extends BridgeActivity {
             "(function(){try{return window.__masroofiHandleBack?window.__masroofiHandleBack()===true:false}catch(e){return false}})()";
 
 
+    private final long launchedAt = SystemClock.elapsedRealtime();
     private long lastBackPressAt = 0L;
     private View offlineCard;
     private boolean pagePainted;
@@ -54,6 +60,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // The launch screen stays up until the page has actually painted. Without this
+        // the window sits empty in the gap between the splash and the first frame, which
+        // is the blank screen he sees before «نجهّز دفتر البيت».
+        final SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(BankSmsPlugin.class);
         registerPlugin(SystemThemePlugin.class);
         registerPlugin(BarsPlugin.class);
@@ -73,6 +83,8 @@ public class MainActivity extends BridgeActivity {
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+        splash.setKeepOnScreenCondition(
+                () -> !pagePainted && SystemClock.elapsedRealtime() - launchedAt < SPLASH_MAX_MS);
         paintShellBackground();
         acceptFromNotification(getIntent());
         AppUpdater.scheduleBackgroundCheck(this);
@@ -123,13 +135,13 @@ public class MainActivity extends BridgeActivity {
                         hideOfflineCard();
                         return;
                     }
-                    main.postDelayed(step[0], 700L);
+                    main.postDelayed(step[0], PAINT_POLL_MS);
                 });
             } catch (Throwable ignored) {
-                main.postDelayed(step[0], 700L);
+                main.postDelayed(step[0], PAINT_POLL_MS);
             }
         };
-        main.postDelayed(step[0], 700L);
+        main.postDelayed(step[0], PAINT_POLL_MS);
     }
 
     private void showOfflineIfStillBlank() {
