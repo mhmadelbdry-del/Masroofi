@@ -2,6 +2,16 @@
 
 /* The splash fonts, served from our own origin and preloaded: a splash that has to
    wait for fonts.gstatic.com paints tofu on a slow connection. Subsets, not full files. */
+/* The Quran face: the Aref Ruqaa files are subsets that carry only the handful of
+   glyphs the splash used, so every other letter fell back to another font and the
+   verse came out in two hands. Amiri Quran carries the Uthmani marks itself. */
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("/fonts/amiri-quran.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
 @font-face {
   font-family: "Aref Ruqaa Verse";
   src: url("/fonts/aref-ruqaa-verse.woff2") format("woff2");
