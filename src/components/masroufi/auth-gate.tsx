@@ -28,9 +28,11 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
     };
   }, []);
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-2 text-center">
       <AnimatedSplashIcon onComplete={startup.finish} alreadyComplete={startup.complete} />
-      <p className="mt-2 text-2xl" style={{ fontFamily: '"Amiri Quran", serif' }}>
+      {/* One line at every width: 18px is the largest size whose single line still
+          fits the 342px phone, and the page drops its wide side padding to give it room. */}
+      <p className="mt-2 text-[18px] whitespace-nowrap" style={{ fontFamily: '"Amiri Quran", serif' }}>
         ﴿ وَمَاۤ أَنفَقۡتُم مِّن شَیۡءࣲ فَهُوَ یُخۡلِفُهُۥۖ وَهُوَ خَیۡرُ ٱلرَّ ٰ⁠زِقِینَ ﴾
       </p>
       <p className="text-base font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
