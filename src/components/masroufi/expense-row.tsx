@@ -12,7 +12,6 @@ export function ExpenseRow({
   onDelete,
   onMoveToCategory,
   busy = false,
-  showMonth = false,
 }: {
   expense: Expense;
   onClick?: () => void;
@@ -22,8 +21,6 @@ export function ExpenseRow({
   /** Sends the expense to another category; the picker lives in this row's menu. */
   onMoveToCategory?: (categoryId: string) => void;
   busy?: boolean;
-  /** A search across several months: the row says which month it belongs to. */
-  showMonth?: boolean;
 }) {
   const when = formatExpenseWhen(expense.occurredAt);
   const edited = expense.updatedByMemberId !== expense.createdByMemberId;
@@ -111,11 +108,7 @@ export function ExpenseRow({
             {expense.categoryName} · {expense.categoryGroupName} ·{" "}
             {/* Day first, then the month; the clock first, then ص/م. Each piece is
                 isolated so the bidi order cannot swap them on screen. */}
-            {showMonth ? (
-              <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>
-            ) : (
-              <bdi className="inline-block">{when.day}</bdi>
-            )}{" "}
+            <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>{" "}
             · <bdi className="inline-block">{when.time}</bdi>
           </p>
           <MoveExpenseButton

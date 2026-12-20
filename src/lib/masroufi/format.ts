@@ -63,24 +63,32 @@ export function cairoLocalToDate(
   return new Date(guess - tzOffsetMs(date, CAIRO));
 }
 
-/** Just the month name, for rows shown across more than one month. */
+/**
+ * The twelve month names, written out. A month name that comes back empty from a
+ * locale lookup leaves a date with no month in it, which is exactly what happened
+ * on the phone: «20» and nothing else. A fixed list cannot do that.
+ */
+const MONTH_NAMES = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
 export function formatMonthName(year: number, month: number): string {
-  const d = new Date(Date.UTC(year, month - 1, 1));
-  return new Intl.DateTimeFormat("ar-EG", {
-    month: "long",
-    numberingSystem: "latn",
-    timeZone: "UTC",
-  }).format(d);
+  return MONTH_NAMES[Math.min(11, Math.max(0, month - 1))];
 }
 
 export function formatMonthTitle(year: number, month: number): string {
-  const d = new Date(Date.UTC(year, month - 1, 1));
-  return new Intl.DateTimeFormat("ar-EG", {
-    month: "long",
-    year: "numeric",
-    numberingSystem: "latn",
-    timeZone: "UTC",
-  }).format(d);
+  return `${formatMonthName(year, month)} ${year}`;
 }
 
 export function formatExpenseWhen(iso: string): {
@@ -94,17 +102,17 @@ export function formatExpenseWhen(iso: string): {
   full: string;
 } {
   const d = new Date(iso);
-  const date = new Intl.DateTimeFormat("ar-EG", {
-    day: "numeric",
-    month: "long",
-    numberingSystem: "latn",
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: CAIRO,
-  }).format(d);
-  const day = new Intl.DateTimeFormat("ar-EG", {
+    year: "numeric",
+    month: "2-digit",
     day: "numeric",
-    numberingSystem: "latn",
-    timeZone: CAIRO,
-  }).format(d);
+  }).formatToParts(d);
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const day = pick("day");
+  // The month name comes from the fixed list, never from a locale lookup: a lookup
+  // that comes back empty leaves the date with no month in it at all.
+  const date = `${day} ${formatMonthName(Number(pick("year")), Number(pick("month")))}`;
   const time = new Intl.DateTimeFormat("ar-EG", {
     hour: "numeric",
     minute: "2-digit",

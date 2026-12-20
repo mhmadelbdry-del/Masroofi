@@ -180,7 +180,6 @@ export function ExpensesView() {
                 })
               }
               busy={mut.move.isPending || mut.remove.isPending || mut.moveToCategory.isPending}
-              showMonth={searching && range > 1}
             />
           ))
         )}

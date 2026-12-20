@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/masroufi/format";
+import { formatExpenseWhen, formatMoney } from "@/lib/masroufi/format";
 import { useDeletions, useMasroufiMutations } from "@/lib/masroufi/hooks";
 import type { DeletionItem } from "@/lib/masroufi/queries";
 import { cn } from "@/lib/utils";
@@ -17,13 +17,7 @@ type PickedItem = { kind: DeletionItem["kind"]; id: string };
 
 const itemKey = (item: PickedItem) => `${item.kind}:${item.id}`;
 
-const formatWhen = (iso: string) =>
-  new Intl.DateTimeFormat("ar-EG", {
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+const formatWhen = (iso: string) => formatExpenseWhen(iso).full;
 
 export function UndoDeletions() {
   const { data, isLoading } = useDeletions();

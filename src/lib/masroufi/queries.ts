@@ -5,7 +5,7 @@ import { sendHouseholdPush } from "./push.server";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { DEFAULT_CATEGORIES, DEFAULT_GROUPS } from "./defaults";
 import { matchRecordedKeys } from "./bank-sms-match";
-import { cairoParts } from "./format";
+import { cairoParts, formatMonthName } from "./format";
 import type { Category, CategoryGroup, CategoryKind, Expense, HomeRequest, JoinRequest, JoinRequestDetail, Member, MonthSnapshot, RecurringExpense } from "./types";
 
 /** One CSV cell: quoted when it holds a comma, a quote or a line break. */
@@ -1867,7 +1867,7 @@ export const getGroupTrend = createServerFn({ method: "GET" })
       months.push({
         year,
         month,
-        label: new Intl.DateTimeFormat("ar-EG", { month: "long" }).format(date),
+        label: formatMonthName(year, month),
         totals: groups
           .filter((group) => bucket?.has(group.id))
           .map((group) => ({

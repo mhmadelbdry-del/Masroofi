@@ -78,7 +78,7 @@ export function InlineSelect({
         <ul
           id={listId}
           className={cn(
-            "absolute z-30 max-h-56 w-full overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-nav",
+            "absolute z-30 max-h-56 w-full overflow-y-auto overscroll-contain rounded-md border border-border bg-surface py-1 shadow-nav",
             dropUp ? "bottom-full mb-1" : "top-full mt-1",
             listClassName,
           )}

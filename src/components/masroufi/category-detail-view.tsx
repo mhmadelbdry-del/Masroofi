@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ChevronRight } from "lucide-react";
-import { formatExpenseWhen, formatMoney, usagePct, usageTone } from "@/lib/masroufi/format";
+import { formatExpenseWhen, formatMoney, formatMonthTitle, usagePct, usageTone } from "@/lib/masroufi/format";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { useCategoryDetail, useMasroufiMutations, useSnapshot } from "@/lib/masroufi/hooks";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -22,9 +22,7 @@ export function CategoryDetailView({ categoryId }: { categoryId: string }) {
   const [addOpen, setAddOpen] = useState(false);
   const { data: snap } = useSnapshot();
   const mut = useMasroufiMutations();
-  const monthLabel = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric" }).format(
-    new Date(year, month - 1, 1),
-  );
+  const monthLabel = formatMonthTitle(year, month);
 
   if (isLoading) {
     return <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">جارٍ التحميل…</p>;
