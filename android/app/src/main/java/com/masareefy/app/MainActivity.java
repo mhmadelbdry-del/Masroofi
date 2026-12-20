@@ -44,6 +44,13 @@ public class MainActivity extends BridgeActivity {
             "(function(){try{"
             + "var d=document.documentElement,b=document.body;"
             + "if(d&&d.getAttribute('data-masroufi-painted')==='ready')return true;"
+            // The page's own launch screen says «جاري التحميل» / «نجهّز دفتر البيت».
+            // It is not inside <main>, so waiting for the app shell kept the phone's
+            // icon-only launch screen on top of it for the whole load. Hand over as
+            // soon as that screen is on the glass.
+            // The page writes this as data-masroofi-splash (two o's, after the repo);
+            // both spellings are read so a page from either build hands over.
+            + "if(d&&(d.getAttribute('data-masroofi-splash')==='ready'||d.getAttribute('data-masroufi-splash')==='ready'))return true;"
             + "if(!b||!document.getElementsByTagName('main').length)return false;"
             + "return (b.innerText||'').trim().length>0;"
             + "}catch(e){return false}})()";
