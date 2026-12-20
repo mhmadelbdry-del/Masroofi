@@ -104,12 +104,20 @@ export function ExpenseRow({
               <Trash2 aria-hidden="true" className="size-4" />
             </button>
           </span>
+          {/* Two groups that wrap whole: the category with its group, and the date
+              with its clock. The gap between them is spacing, not a «·» character,
+              so a line can never begin or end with a dangling separator. Day first,
+              then the month; the clock first, then ص/م; each piece isolated so the
+              bidi order cannot swap them on screen. */}
           <p className="text-xs text-subtle">
-            {expense.categoryName} · {expense.categoryGroupName} ·{" "}
-            {/* Day first, then the month; the clock first, then ص/م. Each piece is
-                isolated so the bidi order cannot swap them on screen. */}
-            <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>{" "}
-            · <bdi className="inline-block">{when.time}</bdi>
+            <span className="whitespace-nowrap">
+              {expense.categoryName} · {expense.categoryGroupName}
+            </span>{" "}
+            <span className="ms-1 whitespace-nowrap">
+              <bdi className="inline-block">{`${when.day} ${formatMonthName(expense.accountingYear, expense.accountingMonth)}`}</bdi>
+              {" · "}
+              <bdi className="inline-block">{when.time}</bdi>
+            </span>
           </p>
           <MoveExpenseButton
             open={moveOpen}
