@@ -31,7 +31,7 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
       <AnimatedSplashIcon onComplete={startup.finish} alreadyComplete={startup.complete} />
       <p className="mt-2 text-2xl font-semibold" style={{ fontFamily: '"Aref Ruqaa Verse", "Naskh Mark", "Noto Naskh Arabic", serif' }}>
-        ﴿ وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا ۞ وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ ﴾
+        ﴿ وَمَاۤ أَنفَقۡتُم مِّن شَیۡءࣲ فَهُوَ یُخۡلِفُهُۥۖ وَهُوَ خَیۡرُ ٱلرَّ ٰ⁠زِقِینَ ﴾
       </p>
       <p className="text-base font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
         التطبيق بواسطة م محمد البدري
