@@ -375,22 +375,36 @@ public class MainActivity extends BridgeActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             launchView = column;
 
-            // One line, at whatever size fits this phone: 18sp, and smaller only when
-            // the phone is narrow or its font is set large.
-            ayah.post(() -> {
+            // The page's own widths at 390px: the verse 315, the author line 140.1, the
+            // status line 83.1. Measured, not assumed.
+            fitLaunchLine(ayah, 315f);
+            fitLaunchLine(author, 140.1f);
+            fitLaunchLine(label, 83.1f);
+        } catch (Throwable ignored) {
+            launchView = null;
+        }
+    }
+
+    /**
+     * The page sets these three lines at fixed pixel widths. The shell measures its own
+     * line and scales it to the same width, so the hand-over cannot jump — whatever the
+     * phone's font size setting or face does to the text.
+     */
+    private void fitLaunchLine(TextView view, float targetDp) {
+        try {
+            view.post(() -> {
                 try {
-                    float size = 18f;
-                    int room = ayah.getWidth() - ayah.getPaddingLeft() - ayah.getPaddingRight();
-                    while (size > 13f && ayah.getPaint().measureText(ayah.getText().toString()) > room) {
-                        size -= 0.5f;
-                        ayah.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size);
-                    }
+                    float current = view.getTextSize();
+                    float measured = view.getPaint().measureText(view.getText().toString());
+                    if (current <= 0f || measured <= 0f) return;
+                    float wanted = dp(Math.round(targetDp));
+                    view.setTextSize(TypedValue.COMPLEX_UNIT_PX, current * (wanted / measured));
                 } catch (Throwable ignored) {
-                    // Keep the default size.
+                    // The default size is close enough.
                 }
             });
         } catch (Throwable ignored) {
-            launchView = null;
+            // The default size is close enough.
         }
     }
 
