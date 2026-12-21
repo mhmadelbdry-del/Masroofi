@@ -48,7 +48,6 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
               </span>
               <span className="w-full whitespace-nowrap text-center leading-4"
                 style={{ fontSize: `${allLabel.length > 13 ? 8 : allLabel.length > 10 ? 9 : 10}px` }}>{allLabel}</span>
-              <span aria-hidden="true" className="w-full text-center" style={{ fontSize: "7.5px", lineHeight: "9px" }}>&nbsp;</span>
             </button>
           ) : null}
           {visible.map((category) => {
@@ -67,7 +66,6 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
                   style={{ fontSize: "8.5px", lineHeight: "12px" }}>{usage}</span>
               </span>
               <span className="w-full whitespace-nowrap text-center leading-4" style={{ fontSize: `${nameSize}px` }}>{category.name}</span>
-              <span className="w-full whitespace-nowrap text-center text-muted" style={{ fontSize: "7.5px", lineHeight: "9px" }}>ترتيب {category.sortOrder}</span>
             </button>;
           })}
         </div>

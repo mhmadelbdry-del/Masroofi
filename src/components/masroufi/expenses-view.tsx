@@ -67,6 +67,15 @@ export function ExpensesView() {
     return searchExpenses(scoped, query);
   }, [source, filter, query]);
 
+  // The badge on each category and the «الأكثر استخدامًا» order are counted over
+  // the months this view is showing, not over all time, so the number under a
+  // category and the place it sits in always agree with each other.
+  const scopedCategories = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const expense of source) counts[expense.categoryId] = (counts[expense.categoryId] ?? 0) + 1;
+    return (data?.categories ?? []).map((category) => ({ ...category, usageCount: counts[category.id] ?? 0 }));
+  }, [data?.categories, source]);
+
   if (!data?.household || !data.me) return null;
 
   return (
@@ -129,7 +138,7 @@ export function ExpensesView() {
               className="w-32 shrink-0"
               options={PERIODS}
             />
-            {(searching || range > 1) && list.length > 0 ? (
+            {list.length > 0 ? (
               <p className="text-xs text-muted" aria-live="polite">
                 {resultsLabel(list.length)} · الإجمالي {formatMoney(searchTotal)}
               </p>
@@ -139,7 +148,7 @@ export function ExpensesView() {
         {/* The log filters by the same grid the expense form uses, so picking a
             category looks and works the same in both places. «كل الفئات» clears it. */}
         <CategoryPicker
-          categories={data.categories}
+          categories={scopedCategories}
           value={filter === "all" ? "" : filter}
           onChange={(id) => setFilter(id || "all")}
           label="تصفية"
