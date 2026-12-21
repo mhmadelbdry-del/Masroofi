@@ -733,8 +733,8 @@
 .theme-sketch .hero-panel .num {
   background-image: linear-gradient(180deg, rgb(246 217 143 / 0.9) 0%, rgb(246 217 143 / 0.9) 100%);
   background-repeat: no-repeat;
-  background-size: 100% 30%;
-  background-position: 0 96%;
+  background-size: 100% 12%;
+  background-position: 0 100%;
   padding: 0 2px;
 }
 
