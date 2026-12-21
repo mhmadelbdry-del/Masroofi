@@ -12,8 +12,8 @@ import { useTheme } from "./theme";
 
 const BASE_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
 /** Marker pens for the sketch theme. */
-const SKETCH_BASE = ["#FF6B5E", "#FFD45E", "#4AA8FF"];
-const SKETCH_SUB = ["#FF6B5E", "#FFD45E", "#4AA8FF", "#8B6BFF", "#3ECF8E", "#FF8FB1", "#FFA24B", "#2FB5C9"];
+const SKETCH_BASE = ["#8FCBC4", "#F2C46A", "#E8A7AE"];
+const SKETCH_SUB = ["#8FCBC4", "#F2C46A", "#E8A7AE", "#9DB4E0", "#B9A6D9", "#A9CF9A", "#E9B48A", "#8FBFD6"];
 const BASE_ICONS: LucideIcon[] = [ShoppingBasket, Sparkles, AlertTriangle];
 /** A sub-category's own colour, by position in the drilled ring. */
 const SUB_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8", "#7B9CF5", "#8E7BE0", "#5FBF6A", "#E2874B", "#4FA8D1"];

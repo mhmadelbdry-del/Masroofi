@@ -4,7 +4,7 @@ import { useTheme } from "./theme";
 
 const COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
 /** Marker pens for the sketch theme: coral, mustard, sky. */
-const SKETCH_COLORS = ["#FF6B5E", "#FFD45E", "#4AA8FF"];
+const SKETCH_COLORS = ["#8FCBC4", "#F2C46A", "#E8A7AE"];
 const SKETCH_CENTER = "#FFFDF6";
 /** One icon per base group, in the order the groups are stored. */
 const ICONS = [ShoppingBasket, Sparkles, AlertTriangle];

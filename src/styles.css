@@ -580,10 +580,10 @@
 
 /* ============================================================
    Sketch theme — coloured sketch note, laid out like an infographic.
-   Paper fill, ink edges drawn by hand (asymmetric radius + a hard
-   offset shadow instead of a blur), marker highlights behind
-   headings and on the active tab. Scoped to .theme-sketch so every
-   other theme keeps its own look.
+   Cream paper with ruled lines, thin wobbly ink outlines, pastel
+   fills per block, soft offset shadows, doodles in the margins and
+   hand-lettered headings. Scoped to .theme-sketch, so every other
+   theme keeps its own look, and no layout is changed: this is a skin.
    ============================================================ */
 @font-face {
   font-family: "Marhey Sketch";
@@ -593,92 +593,123 @@
 }
 
 .theme-sketch {
-  --color-bg: #fbf6ea;
-  --color-bg-warm: #f5edda;
-  --color-surface: #fffdf6;
-  --color-surface-2: #f9f2e0;
-  --color-fg: #23262e;
-  --color-muted: #5a5f6b;
-  --color-subtle: #8b8f99;
-  --color-primary: #1f6feb;
+  --color-bg: #fbf6e9;
+  --color-bg-warm: #f5eddb;
+  --color-surface: #fdf8ec;
+  --color-surface-2: #f7f0dd;
+  --color-fg: #26365c;
+  --color-muted: #5d6a86;
+  --color-subtle: #8b93a8;
+  --color-primary: #2f7d78;
   --color-primary-fg: #ffffff;
-  --color-primary-soft: #e2ecff;
-  --color-hero: #fffdf6;
-  --color-hero-fg: #23262e;
-  --color-hero-muted: #5a5f6b;
-  --color-border: #23262e;
-  --color-border-strong: #23262e;
-  --color-danger: #d93b30;
-  --color-danger-soft: #ffe6e2;
-  --color-warn: #a86100;
-  --color-warn-soft: #fff0cf;
-  --color-ok: #128a5b;
-  --color-ok-soft: #dcf7ec;
-  --color-ring: #1f6feb;
-  --color-hairline: #23262e;
-  --color-hero-line: rgb(35 38 46 / 0.16);
+  --color-primary-soft: #d8ece9;
+  --color-hero: #d9ecea;
+  --color-hero-fg: #26365c;
+  --color-hero-muted: #55647f;
+  --color-border: #2b3f6b;
+  --color-border-strong: #22345c;
+  --color-danger: #c2504f;
+  --color-danger-soft: #f7d4d8;
+  --color-warn: #a8761c;
+  --color-warn-soft: #f8e6bd;
+  --color-ok: #2f7d78;
+  --color-ok-soft: #d8ece9;
+  --color-ring: #2f7d78;
+  --color-hairline: #3f3d39;
+  --color-hero-line: rgb(63 61 57 / 0.28);
 
-  /* Hard offset shadows: a pen line, not a blur. */
-  --shadow-card: 3px 3px 0 0 rgb(35 38 46 / 0.9);
-  --shadow-float: 3px 3px 0 0 rgb(35 38 46 / 0.9);
-  --shadow-nav-float: 0 3px 0 0 rgb(35 38 46 / 0.9);
-  --shadow-hero: 4px 4px 0 0 rgb(35 38 46 / 0.9);
-  --sketch-ink: #23262e;
-  --sketch-yellow: #ffd45e;
-  --sketch-coral: #ff6b5e;
-  --sketch-mint: #3ecf8e;
-  --sketch-sky: #4aa8ff;
-  --sketch-violet: #8b6bff;
-  --sketch-pink: #ff8fb1;
+  --shadow-card: 0 5px 12px rgb(72 66 55 / 0.10), 0 1px 0 rgb(72 66 55 / 0.05);
+  --shadow-float: 0 5px 12px rgb(72 66 55 / 0.10), 0 1px 0 rgb(72 66 55 / 0.05);
+  --shadow-nav-float: 0 4px 10px rgb(72 66 55 / 0.10);
+  --shadow-hero: 0 6px 14px rgb(72 66 55 / 0.12);
+
+  --sketch-ink: #2b3f6b;
+  --sketch-red: #a8342f;
+  --sketch-rule: rgb(43 63 107 / 0.10);
+  --sketch-mint: #d9ecea;
+  --sketch-rose: #f7d4d8;
+  --sketch-mustard: #f6d98f;
+  --sketch-paper: #fdf8ec;
+  --sketch-mint-soft: #d9ecea;
 }
 
-/* Ruled paper: a faint grid, so the page reads as a notebook. */
+/* Cream paper, ruled edge to edge behind everything. */
 .theme-sketch body {
   background-color: var(--color-bg);
-  background-image:
-    linear-gradient(rgb(35 38 46 / 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(35 38 46 / 0.055) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0 25px,
+    var(--sketch-rule) 25px 26px
+  );
   background-position: 0 0;
 }
 
-.theme-sketch .paper-card {
-  background: var(--color-surface);
-  border: 2px solid var(--sketch-ink);
-  border-radius: 18px 12px 20px 14px / 14px 20px 12px 18px;
-  box-shadow: 3px 3px 0 0 rgb(35 38 46 / 0.9);
+/* The same ruling inside the cards, so the lines run across the whole page. */
+.theme-sketch .paper-card,
+.theme-sketch .hero-panel,
+.theme-sketch .hero-stat {
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0 25px,
+    var(--sketch-rule) 25px 26px
+  );
 }
 
-/* The month panel is a sticky note: paper fill, ink frame, a strip of tape. */
+/* A thin drawn outline with irregular corners, and a soft offset shadow. */
+.theme-sketch .paper-card {
+  background-color: var(--sketch-paper);
+  border: 1.5px solid var(--sketch-ink);
+  border-radius: 24px 17px 22px 19px / 19px 23px 17px 22px;
+  box-shadow: 0 6px 14px rgb(72 66 55 / 0.12);
+}
+
+/* The month panel is the mint block; a doodle sits on its corner. */
 .theme-sketch .hero-panel {
-  background-color: var(--color-surface);
-  background-image: none;
+  background-color: var(--sketch-mint);
   color: var(--color-fg);
-  border: 2px solid var(--sketch-ink);
-  border-radius: 22px 14px 24px 16px / 16px 24px 14px 22px;
-  box-shadow: 4px 4px 0 0 rgb(35 38 46 / 0.9);
+  border: 1.5px solid var(--sketch-ink);
+  border-radius: 26px 18px 24px 20px / 20px 25px 18px 24px;
+  box-shadow: 0 7px 16px rgb(72 66 55 / 0.13);
   position: relative;
 }
 
 .theme-sketch .hero-panel::before {
   content: "";
   position: absolute;
-  top: -9px;
-  left: 50%;
-  width: 74px;
-  height: 18px;
-  margin-left: -37px;
-  background: rgb(255 212 94 / 0.75);
-  border: 1px solid rgb(35 38 46 / 0.25);
-  transform: rotate(-2.5deg);
+  top: -14px;
+  left: 6px;
+  width: 26px;
+  height: 26px;
+  background: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b3f6b' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M12 2.5l2 6.6 6.6 2-6.6 2-2 6.6-2-6.6-6.6-2 6.6-2z'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.75;
+  pointer-events: none;
 }
 
+.theme-sketch .hero-panel::after {
+  content: "";
+  position: absolute;
+  bottom: -10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  background: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b3f6b' stroke-width='1.1' stroke-linecap='round'%3E%3Cpath d='M12 20c-4-3-7-5.6-7-9a4 4 0 017-2.6A4 4 0 0119 11c0 3.4-3 6-7 9z'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* The three blocks under the ring: paper, paper, and the goal in rose. */
 .theme-sketch .hero-stat {
-  box-shadow: inset 0 0 0 1.5px rgb(35 38 46 / 0.35);
-  border-radius: 12px 8px 14px 10px / 10px 14px 8px 12px;
+  background-color: var(--sketch-paper);
+  border: 1.5px solid var(--sketch-ink);
+  border-radius: 16px 12px 15px 13px / 13px 15px 12px 16px;
+  box-shadow: none;
 }
 
-/* Marker behind the headings, the way a note gets highlighted. */
+.theme-sketch .hero-stat:nth-child(3) {
+  background-color: var(--sketch-rose);
+}
+
+/* Hand-lettered headings, with an ink stroke under the month title. */
 .theme-sketch h1,
 .theme-sketch h2 {
   font-family: "Marhey Sketch", "IBM Plex Sans Arabic", sans-serif;
@@ -686,40 +717,53 @@
   letter-spacing: 0;
 }
 
-.theme-sketch .marker-head {
-  display: inline;
-  background-image: linear-gradient(180deg, transparent 52%, var(--sketch-yellow) 52%, var(--sketch-yellow) 94%, transparent 94%);
+.theme-sketch .paper-card h2::after,
+.theme-sketch h1::after {
+  content: "";
+  display: block;
+  height: 6px;
+  margin-top: 2px;
+  background: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4.2C18 1.6 34 5 51 3.4S86 1.2 103 3.6c6 .8 11 1 16 .6' fill='none' stroke='%23a8342f' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") left top / 100% 6px no-repeat;
+  opacity: 0.85;
+}
+
+/* The headline number gets a mustard highlighter swipe behind it. */
+.theme-sketch .hero-panel .num {
+  background-image: linear-gradient(180deg, transparent 58%, rgb(246 217 143 / 0.85) 58%, rgb(246 217 143 / 0.85) 92%, transparent 92%);
   padding: 0 2px;
 }
 
+/* A soft pastel pill for the active tab, not a solid block. */
 .theme-sketch .app-nav .nav-float {
-  background: var(--color-surface);
-  border: 2px solid var(--sketch-ink);
-  border-radius: 20px 14px 22px 16px / 16px 22px 14px 20px;
-  box-shadow: 0 3px 0 0 rgb(35 38 46 / 0.9);
+  background: var(--sketch-paper);
+  border: 1.5px solid var(--sketch-ink);
+  border-radius: 22px 16px 24px 18px / 18px 24px 16px 22px;
+  box-shadow: 0 4px 10px rgb(72 66 55 / 0.10);
 }
 
 .theme-sketch .nav-item {
-  color: #6b7280;
+  color: #7d8598;
   box-shadow: none;
 }
 
 .theme-sketch .nav-item[data-active="true"] {
-  color: var(--sketch-ink);
-  background: var(--sketch-yellow);
-  border: 2px solid var(--sketch-ink);
-  border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
-  box-shadow: 2px 2px 0 0 rgb(35 38 46 / 0.9);
-  transform: translateY(-1px);
-}
-
-/* Chips, pills and inputs share the same drawn edge. */
-.theme-sketch .rounded-full.bg-surface,
-.theme-sketch .rounded-full.bg-bg-warm {
+  color: var(--color-fg);
+  background: var(--sketch-mint);
   border: 1.5px solid var(--sketch-ink);
+  border-radius: 18px 14px 20px 15px / 15px 20px 14px 18px;
+  box-shadow: none;
+  transform: none;
 }
 
-.theme-sketch .num,
-.theme-sketch .tabular-nums {
-  font-variant-numeric: tabular-nums;
+/* A doodle in the page margin, below the content, out of the way. */
+.theme-sketch body::after {
+  content: "";
+  position: fixed;
+  left: 10px;
+  bottom: 96px;
+  width: 20px;
+  height: 20px;
+  background: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232b3f6b' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M6 12h12M12 6v12M8 8l8 8M16 8l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.35;
+  pointer-events: none;
 }
