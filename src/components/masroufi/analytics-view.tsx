@@ -4,6 +4,7 @@ import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
 import { AnalyticsRing } from "./analytics-ring";
+import { TrendChart } from "./trend-chart";
 
 /** One colour per line, in legend order. */
 const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A"];
@@ -20,13 +21,7 @@ const SPANS = [
   { value: "12", label: "12", menuLabel: "آخر 12 شهر" },
 ];
 const MONTHS = 6;
-/** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
-const W = 360;
-const H = 172;
-/* The numbers live inside the plot's own width: the axis takes a narrow column on the
-   left and the drawing runs to the card's edge on both sides, so nothing is padded
-   away and the chart never looks shifted off the card. */
-const PAD = { top: 14, bottom: 22, left: 16, right: 16 };
+
 
 /**
  * Spending month by month, one line per category kind. Time runs left to right:
@@ -116,29 +111,10 @@ export function AnalyticsView() {
     );
   }
 
-  // A single non-numeric amount used to poison the whole scale: Math.max with a NaN
-  // returns NaN, every label then printed as "0" and the gridlines stacked. Numbers
-  // are coerced and guarded here, so the axis always has a real ceiling.
-  const amounts = months.flatMap((month) =>
-    series.map((line) => {
-      const value = Number(amountOf(month, line.key));
-      return Number.isFinite(value) ? value : 0;
-    }),
-  );
-  const max = amounts.length ? Math.max(1, ...amounts) : 1;
-  const axisLabel = (value: number) =>
-    Number.isFinite(value) ? Math.round(value).toLocaleString("en-US") : "0";
   // A round ceiling keeps the gridlines readable.
   const step = max <= 500 ? 100 : max <= 2000 ? 500 : max <= 5000 ? 1000 : 5000;
   const top = Math.ceil(max / step) * step;
 
-  const plotW = W - PAD.left - PAD.right;
-  const plotH = H - PAD.top - PAD.bottom;
-  // Time runs left to right: index 0 (oldest) sits on the left edge, the newest on the right.
-  const x = (index: number) => PAD.left + (plotW * index) / Math.max(1, months.length - 1);
-  const y = (value: number) => PAD.top + plotH - (plotH * value) / top;
-
-  const gridValues = [0, top / 2, top];
   const point = selected === null ? null : months[selected];
 
   return (
@@ -193,95 +169,7 @@ export function AnalyticsView() {
           <p className="mb-1.5 text-[11px] text-muted">المس أي شهر على الرسم لعرض أرقامه.</p>
         )}
 
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          dir="ltr"
-          className="block w-full touch-pan-y select-none"
-          role="img"
-          aria-label="الإنفاق الشهري لكل مجموعة"
-        >
-          {gridValues.map((value) => (
-            <g key={value}>
-              <line
-                x1={PAD.left}
-                x2={W - PAD.right}
-                y1={y(value)}
-                y2={y(value)}
-                className="stroke-border"
-                strokeDasharray={value === 0 ? undefined : "3 4"}
-                strokeWidth={1}
-              />
-              <text
-                x={PAD.left + 3}
-                y={y(value) - 3}
-                className="fill-current text-[9px] text-subtle"
-                textAnchor="start"
-                paintOrder="stroke"
-                stroke="var(--color-surface)"
-                strokeWidth={2.5}
-              >
-                {axisLabel(value)}
-              </text>
-            </g>
-          ))}
-
-          {months.map((month, index) => (
-            <g key={`${month.year}-${month.month}`}>
-              {selected === index ? (
-                <line
-                  x1={x(index)}
-                  x2={x(index)}
-                  y1={PAD.top}
-                  y2={PAD.top + plotH}
-                  className="stroke-border-strong"
-                  strokeWidth={1}
-                />
-              ) : null}
-              <text
-                x={Math.min(W - PAD.right + 6, Math.max(PAD.left - 6, x(index)))}
-                y={H - 8}
-                className={cn("fill-current text-[10px]", selected === index ? "text-fg" : "text-subtle")}
-                textAnchor="middle"
-              >
-                {month.label}
-              </text>
-              {/* One tall tap target per month: the whole column answers the finger. */}
-              <rect
-                x={x(index) - plotW / (2 * Math.max(1, months.length - 1))}
-                y={PAD.top}
-                width={plotW / Math.max(1, months.length - 1)}
-                height={plotH}
-                fill="transparent"
-                onPointerDown={() => setSelected(index)}
-                onClick={() => setSelected(index)}
-              />
-            </g>
-          ))}
-
-          {series.map((line) => (
-            <g key={line.key}>
-              <polyline
-                fill="none"
-                stroke={line.color}
-                strokeWidth={2.2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                points={months.map((month, index) => `${x(index)},${y(amountOf(month, line.key))}`).join(" ")}
-              />
-              {months.map((month, index) => (
-                <circle
-                  key={`${line.key}-${index}`}
-                  cx={x(index)}
-                  cy={y(amountOf(month, line.key))}
-                  r={selected === index ? 3.6 : 2.4}
-                  fill={line.color}
-                  stroke="var(--surface, #fff)"
-                  strokeWidth={selected === index ? 1.4 : 0.8}
-                />
-              ))}
-            </g>
-          ))}
-        </svg>
+        <TrendChart months={months} series={series} selected={selected} onSelect={setSelected} />
       </section>
     </div>
   );
