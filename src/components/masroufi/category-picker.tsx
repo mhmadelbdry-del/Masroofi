@@ -33,14 +33,18 @@ export function CategoryPicker({ categories, value, onChange }: {
             // One line per name and one height for every cell, so the icons line up in
             // both directions. A name that is longer than its cell gets a smaller face
             // instead of a second line or a row that is taller than its neighbours.
-            const nameSize = category.name.length > 14 ? 8.5 : category.name.length > 11 ? 9.5 : 10;
+            const nameSize = category.name.length > 13 ? 8 : category.name.length > 10 ? 9 : 10;
+            const usage = Math.max(0, Number(category.usageCount ?? 0) || 0);
             return <button key={category.id} type="button" aria-pressed={category.id === value} onClick={() => onChange(category.id)}
-              className={cn("flex h-[78px] min-w-0 flex-col items-center justify-start gap-1.5 rounded-lg px-0.5 py-1.5 transition-colors", category.id === value ? "text-primary" : "text-muted")}>
+              className={cn("flex h-[90px] min-w-0 flex-col items-center justify-start gap-1 rounded-lg px-0.5 py-1.5 transition-colors", category.id === value ? "text-primary" : "text-muted")}>
               <span className={cn("relative grid size-12 shrink-0 place-items-center rounded-full border", category.id === value ? "border-primary bg-primary-soft" : "border-border bg-bg-warm")}>
                 <Icon aria-hidden="true" className="size-6 shrink-0" />
                 {category.id === value ? <Check aria-hidden="true" className="absolute -end-1 -top-1 size-3.5 rounded-full bg-surface p-0.5" /> : null}
+                <span aria-hidden="true" className="absolute -start-1 -top-1 grid min-w-[15px] place-items-center rounded-full border border-border bg-surface px-1 text-fg"
+                  style={{ fontSize: "8.5px", lineHeight: "12px" }}>{usage}</span>
               </span>
               <span className="w-full whitespace-nowrap text-center leading-4" style={{ fontSize: `${nameSize}px` }}>{category.name}</span>
+              <span className="w-full whitespace-nowrap text-center text-muted" style={{ fontSize: "7.5px", lineHeight: "9px" }}>ترتيب {category.sortOrder}</span>
             </button>;
           })}
         </div>
