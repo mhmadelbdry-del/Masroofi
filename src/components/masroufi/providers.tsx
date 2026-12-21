@@ -6,7 +6,11 @@ import { ThemeProvider } from "./theme";
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 4000 },
+    // Every tab is mounted, so its data is already in hand before he opens it. A
+    // longer stale window keeps a tab switch from starting a refetch that blanks the
+    // page it is switching to; mutations still invalidate what they touch, and the
+    // background revalidation refreshes the rest.
+    queries: { staleTime: 60000, gcTime: 30 * 60000, refetchOnWindowFocus: false },
   },
 });
 

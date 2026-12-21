@@ -114,7 +114,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     // The pages are already on screen, so the strip can move right here, on the next
     // frame, with its content travelling with it.
-    placeStrip(trackRef.current, widthRef.current || window.innerWidth, next, true);
+    // Both pages are the same scroller, so the move starts at the top of both: the
+    // tab he leaves and the tab he lands on never share a scroll offset.
+    window.scrollTo({ top: 0, behavior: "auto" });
+    // The move starts on the frame after the new page has been laid out, so the first
+    // thing he sees travelling is a drawn page, not one still being built.
+    const track = trackRef.current;
+    const width = widthRef.current || window.innerWidth;
+    if (track) track.style.willChange = "transform";
+    requestAnimationFrame(() => placeStrip(track, width, next, true));
     // The bar lights up on the same frame as the movement, not when the page is
     // rebuilt: it is a CSS change on the button itself, so it costs nothing.
     highlightTab(next);
@@ -431,7 +439,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   data-page-layer={TABS[i].to}
                   className="w-full shrink-0 px-4"
                   aria-hidden={i !== tabIndex}
-                  style={{ contain: "layout paint" }}
                 >
                   <Page />
                 </div>

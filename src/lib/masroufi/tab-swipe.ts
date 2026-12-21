@@ -14,7 +14,13 @@
 
 const COMMIT_RATIO = 0.22;
 /** How long the strip takes to finish the move after he lets go. */
-const COMMIT_MS = 220;
+const COMMIT_MS = 260;
+/**
+ * The move eases out of rest and into it: the old curve spent two thirds of the
+ * distance in the first ninety milliseconds, which read as a jump followed by a
+ * crawl. This one keeps the same total time and spreads the travel evenly.
+ */
+const SLIDE_EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 /** How long a tab move takes, so a tap can land its state change when the slide ends. */
 export const TAB_SLIDE_MS = COMMIT_MS;
 const FLICK_PX = 26;
@@ -196,7 +202,7 @@ export function installTabPager({
   const commit = (target: number) => {
     const to = target * width();
     committing = true;
-    track.style.transition = `transform ${COMMIT_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
+    track.style.transition = `transform ${COMMIT_MS}ms ${SLIDE_EASE}`;
     place(to);
     follow(target);
     commitTimer = window.setTimeout(() => {
@@ -232,7 +238,7 @@ export function installTabPager({
 
   /** Back to the page he started on, with a short ease-out. */
   const settle = () => {
-    track.style.transition = "transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1)";
+    track.style.transition = `transform ${COMMIT_MS}ms ${SLIDE_EASE}`;
     place(index() * width());
     follow(index());
   };
@@ -255,6 +261,6 @@ export function installTabPager({
 export function placeStrip(track: HTMLElement | null, width: number, index: number, animate: boolean) {
   if (!track) return;
   // The same transition a swipe commits with, so a tap and a swipe look identical.
-  track.style.transition = animate ? `transform ${COMMIT_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)` : "none";
+  track.style.transition = animate ? `transform ${COMMIT_MS}ms ${SLIDE_EASE}` : "none";
   track.style.transform = `translate3d(${(index * width).toFixed(1)}px, 0, 0)`;
 }
