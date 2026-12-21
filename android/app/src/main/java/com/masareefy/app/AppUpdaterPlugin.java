@@ -25,6 +25,8 @@ public class AppUpdaterPlugin extends Plugin {
     @Override
     public void load() {
         INSTANCE = this;
+        // A launch check can find a version before this bridge exists.
+        AppUpdater.flushOffer(this);
     }
 
     @Override

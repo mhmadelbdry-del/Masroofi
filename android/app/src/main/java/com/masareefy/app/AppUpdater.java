@@ -152,6 +152,33 @@ final class AppUpdater {
 
     /** The offer the page is showing, so its two buttons can act on it. */
     private static volatile UpdateCheck.Info offered = null;
+    /** True once the page has the offer, so the shell never draws it twice. */
+    private static volatile boolean offeredToPage = false;
+    /** How long the shell waits for the page to come up before falling back. */
+    private static final long PAGE_WAIT_MS = 4000L;
+
+    /**
+     * The page was just wired up: hand it an offer that arrived before it existed.
+     * The launch check runs before the WebView finishes loading, so this is the
+     * ordinary path, not an edge case.
+     */
+    static void flushOffer(AppUpdaterPlugin bridge) {
+        UpdateCheck.Info info = offered;
+        if (bridge == null || info == null || offeredToPage) {
+            return;
+        }
+        offeredToPage = true;
+        bridge.notifyUpdate(payload(info, versionName(bridge.getActivity())));
+    }
+
+    private static com.getcapacitor.JSObject payload(UpdateCheck.Info info, String current) {
+        com.getcapacitor.JSObject data = new com.getcapacitor.JSObject();
+        data.put("versionName", info.versionName);
+        data.put("apkSize", info.apkSize);
+        data.put("notes", info.notes);
+        data.put("currentVersionName", current);
+        return data;
+    }
 
     static void acceptOffer(Activity activity) {
         UpdateCheck.Info info = offered;
@@ -177,15 +204,38 @@ final class AppUpdater {
         // buttons and dark mode as the rest of it. The shell only reports what it
         // found. Without a page (an older deploy, or a shell with no bridge) the
         // system dialog stays as the fallback, so an update is never lost.
+        offered = info;
+        offeredToPage = false;
         AppUpdaterPlugin bridge = AppUpdaterPlugin.instance();
         if (bridge != null) {
-            offered = info;
-            com.getcapacitor.JSObject data = new com.getcapacitor.JSObject();
-            data.put("versionName", info.versionName);
-            data.put("apkSize", info.apkSize);
-            data.put("notes", info.notes);
-            data.put("currentVersionName", current);
-            bridge.notifyUpdate(data);
+            offeredToPage = true;
+            bridge.notifyUpdate(payload(info, current));
+            return;
+        }
+        // No page yet (it is still loading, or the deploy is older than this shell):
+        // wait a moment for it, then fall back to the system dialog so an update is
+        // never lost. Whichever comes first wins; the other stands down.
+        MAIN.postDelayed(() -> {
+            try {
+                if (offeredToPage || offered != info || activity.isFinishing()) {
+                    return;
+                }
+                AppUpdaterPlugin late = AppUpdaterPlugin.instance();
+                if (late != null) {
+                    offeredToPage = true;
+                    late.notifyUpdate(payload(info, current));
+                    return;
+                }
+                showSystemOffer(activity, info, current);
+            } catch (Throwable ignored) {
+                // An offer must never take the app down.
+            }
+        }, PAGE_WAIT_MS);
+    }
+
+    /** The fallback for a shell with no page bridge. */
+    private static void showSystemOffer(final Activity activity, final UpdateCheck.Info info, final String current) {
+        if (activity.isFinishing()) {
             return;
         }
         // Two answers and nothing else: update now, or later. «تأجيل» silences this
