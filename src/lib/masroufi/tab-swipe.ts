@@ -15,6 +15,8 @@
 const COMMIT_RATIO = 0.22;
 /** How long the strip takes to finish the move after he lets go. */
 const COMMIT_MS = 220;
+/** How long a tab move takes, so a tap can land its state change when the slide ends. */
+export const TAB_SLIDE_MS = COMMIT_MS;
 const FLICK_PX = 26;
 const FLICK_SPEED = 0.3;
 const INTENT_PX = 4;
@@ -216,6 +218,7 @@ export function installTabPager({
 /** Put the strip where tab `index` lives, optionally gliding there. */
 export function placeStrip(track: HTMLElement | null, width: number, index: number, animate: boolean) {
   if (!track) return;
-  track.style.transition = animate ? "transform 240ms cubic-bezier(0.22, 0.61, 0.36, 1)" : "none";
+  // The same transition a swipe commits with, so a tap and a swipe look identical.
+  track.style.transition = animate ? `transform ${COMMIT_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)` : "none";
   track.style.transform = `translate3d(${(index * width).toFixed(1)}px, 0, 0)`;
 }

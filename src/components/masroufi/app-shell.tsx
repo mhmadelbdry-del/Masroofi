@@ -7,7 +7,7 @@ import { syncBars } from "@/lib/masroufi/bars";
 import { installAndroidBackHandler } from "@/lib/masroufi/android-back";
 import { cairoParts } from "@/lib/masroufi/format";
 import { useMonth } from "@/lib/masroufi/month-store";
-import { installTabPager, placeStrip, takeStripFrom } from "@/lib/masroufi/tab-swipe";
+import { installTabPager, placeStrip, TAB_SLIDE_MS, takeStripFrom } from "@/lib/masroufi/tab-swipe";
 import { SummaryView } from "./summary-view";
 import { ExpensesView } from "./expenses-view";
 import { BudgetView } from "./budget-view";
@@ -98,23 +98,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   tabIndexRef.current = tabIndex;
   const lastPath = useRef(pathname);
 
-  const goTab = (next: number) => {
+  const goTab = (next: number, options?: { slide?: boolean }) => {
     if (next < 0 || next >= TABS.length || next === tabIndexRef.current) return;
     tabIndexRef.current = next;
-    // The pages are already on screen, so moving the strip is a compositor change.
-    // Writing it here, inside the tap itself, lets it start on the next frame while
-    // React rebuilds the shell behind it; waiting for the effect meant the first
-    // frame of the movement came only after the shell had been laid out again, and
-    // that wait is what made a tap feel slower than a swipe.
+    const commit = () => {
+      setTabIndex(next);
+      try {
+        // The address stays honest, without asking the router to render the page again.
+        window.history.pushState(window.history.state, "", TABS[next].to);
+      } catch {
+        /* the address is cosmetic; the tab has already changed */
+      }
+    };
+    // The pages are already on screen, so the strip can move right here, on the next
+    // frame, with its content travelling with it.
     placeStrip(trackRef.current, widthRef.current || window.innerWidth, next, true);
     placedRef.current = next;
-    setTabIndex(next);
-    try {
-      // The address stays honest, without asking the router to render the page again.
-      window.history.pushState(window.history.state, "", TABS[next].to);
-    } catch {
-      /* the address is cosmetic; the tab has already changed */
+    if (!options?.slide) {
+      commit();
+      return;
     }
+    // A tap commits the same way a swipe does: the strip finishes its slide first and
+    // the shell is rebuilt after it. Rebuilding the shell inside the tap held the main
+    // thread for the whole slide, so the browser had no frame to animate and the move
+    // arrived as one jump with the content after it.
+    window.clearTimeout(slideTimer.current);
+    slideTimer.current = window.setTimeout(() => {
+      if (tabIndexRef.current === next) commit();
+    }, TAB_SLIDE_MS + 16);
   };
 
   // «سجّلها» on the bank notification opens the app: land on the month tab with that
@@ -157,6 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // The tab the strip has already been moved to, so the effect below does not move
   // it a second time.
   const placedRef = useRef<number | null>(null);
+  const slideTimer = useRef(0);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   // The strip's width and each page's height are watched once and remembered. A tap
   // on the bar used to read both while the styles were dirty, which forced the
@@ -386,7 +398,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-hidden={i !== tabIndex}
                   style={{ contain: "layout paint" }}
                 >
-                  {Math.abs(i - tabIndex) <= 1 ? <Page /> : null}
+                  <Page />
                 </div>
               ))}
             </div>
@@ -412,7 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={(event) => {
                   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
                   event.preventDefault();
-                  goTab(i);
+                  goTab(i, { slide: true });
                 }}
                 preload="viewport"
                 className={cn(
