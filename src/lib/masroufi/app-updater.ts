@@ -57,17 +57,30 @@ export async function checkForUpdate(): Promise<UpdateStatus> {
  */
 export async function markUpdaterReady(): Promise<void> {
   if (!updaterSupported()) return;
-  await AppUpdaterPlugin.ready();
+  try {
+    await AppUpdaterPlugin.ready();
+  } catch {
+    // A shell that predates the handshake still shows the offer its own way; the
+    // page must never fail because of it.
+  }
 }
 
 export async function acceptUpdate(): Promise<void> {
   if (!updaterSupported()) return;
-  await AppUpdaterPlugin.accept();
+  try {
+    await AppUpdaterPlugin.accept();
+  } catch {
+    // Nothing to do: the shell refused, so nothing was downloaded.
+  }
 }
 
 export async function declineUpdate(): Promise<void> {
   if (!updaterSupported()) return;
-  await AppUpdaterPlugin.decline();
+  try {
+    await AppUpdaterPlugin.decline();
+  } catch {
+    // The offer simply comes back next time.
+  }
 }
 
 /** Listens for the shell's offer; returns the unsubscribe. */
@@ -78,7 +91,12 @@ export function onUpdateOffer(handler: (offer: UpdateOffer) => void): () => void
     window.addEventListener(UPDATE_EVENT, pageHandler);
     return () => window.removeEventListener(UPDATE_EVENT, pageHandler);
   }
-  const listener = AppUpdaterPlugin.addListener("update-available", handler);
+  let listener: Promise<{ remove: () => void }> = Promise.resolve({ remove: () => undefined });
+  try {
+    listener = AppUpdaterPlugin.addListener("update-available", handler);
+  } catch {
+    // No bridge: the page event below is the whole channel.
+  }
   const pageHandler = (event: Event) => handler((event as CustomEvent<UpdateOffer>).detail);
   window.addEventListener(UPDATE_EVENT, pageHandler);
   return () => {

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type InlineSelectOption = { value: string; label: string; hint?: string };
+export type InlineSelectOption = { value: string; label: string; hint?: string; menuLabel?: string };
 
 // A picker that opens its list inside the page instead of a native full-screen
 // sheet. Use it anywhere the user is choosing one item from a list.
@@ -97,7 +97,14 @@ export function InlineSelect({
                   option.value === value && "bg-surface-2 font-medium",
                 )}
               >
-                <span className="truncate">{option.label}</span>
+                {option.menuLabel ? (
+                  <>
+                    <span className="truncate text-start">{option.menuLabel}</span>
+                    <span className="shrink-0 tabular-nums">{option.label}</span>
+                  </>
+                ) : (
+                  <span className="truncate">{option.label}</span>
+                )}
                 {option.hint ? (
                   <span className="shrink-0 text-xs text-subtle">{option.hint}</span>
                 ) : null}

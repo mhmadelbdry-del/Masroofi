@@ -39,6 +39,14 @@ public class MainActivity extends BridgeActivity {
     private static final long OFFLINE_AFTER_MS = 8000L;
     /** The launch screen may not outstay the offline card, which takes over at eight seconds. */
     private static final long SPLASH_MAX_MS = 8000L;
+    /**
+     * The page comes from the site. If it has not painted by now, one reload that
+     * skips the cache is worth more than a cover that never lifts: a stale service
+     * worker or a half-finished download is the usual reason a load never lands.
+     */
+    private static final long STALL_RELOAD_MS = 8000L;
+    /** Only after the reload has also failed does the offline card take over. */
+    private static final long OFFLINE_CARD_MS = 24000L;
     /** How often the page is asked whether it has painted: often enough to hand over on the frame. */
     private static final long PAINT_POLL_MS = 100L;
     private static final String PAINT_PROBE =
@@ -109,7 +117,8 @@ public class MainActivity extends BridgeActivity {
         acceptFromNotification(getIntent());
         AppUpdater.scheduleBackgroundCheck(this);
         watchForFirstPaint();
-        main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_AFTER_MS);
+        main.postDelayed(this::reloadIfStillBlank, STALL_RELOAD_MS);
+        main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_CARD_MS);
         UpdateNotifications.cancel(this);
         handleUpdateRequest(getIntent());
         // The update offer is the shell's own: it must not wait for the page, and it
@@ -140,7 +149,44 @@ public class MainActivity extends BridgeActivity {
      * cream window. This card only appears if nothing has painted after eight seconds,
      * and leaves the moment the page does paint.
      */
+    private boolean polling = false;
+
+    /**
+     * One reload, without the cache, when the first paint never arrives. It runs once
+     * per launch: a page that still will not come up is a network problem, and the
+     * offline card is the honest answer for that.
+     */
+    private void reloadIfStillBlank() {
+        if (pagePainted || isFinishing()) {
+            return;
+        }
+        try {
+            WebView web = currentWebView();
+            if (web == null) {
+                return;
+            }
+            try {
+                web.clearCache(true);
+            } catch (Throwable ignored) {
+                // Clearing the cache is a bonus; the reload is the point.
+            }
+            String url = web.getUrl();
+            if (url == null || url.isEmpty()) {
+                web.reload();
+            } else {
+                String clean = url.split("\\?")[0];
+                web.loadUrl(clean + "?fresh=" + System.currentTimeMillis());
+            }
+        } catch (Throwable ignored) {
+            // A dead WebView is the offline card's business.
+        }
+    }
+
     private void watchForFirstPaint() {
+        if (polling) {
+            return;
+        }
+        polling = true;
         final Runnable[] step = new Runnable[1];
         step[0] = () -> {
             WebView web = currentWebView();
@@ -152,6 +198,7 @@ public class MainActivity extends BridgeActivity {
                 web.evaluateJavascript(PAINT_PROBE, value -> {
                     if ("true".equals(value)) {
                         pagePainted = true;
+                        polling = false;
                         hideOfflineCard();
                         hideLaunchCover();
                         return;
@@ -201,6 +248,7 @@ public class MainActivity extends BridgeActivity {
             retry.setOnClickListener(v -> {
                 hideOfflineCard();
                 pagePainted = false;
+                polling = false;
                 try {
                     WebView web = currentWebView();
                     if (web != null) {
@@ -210,7 +258,8 @@ public class MainActivity extends BridgeActivity {
                     // Nothing else to try.
                 }
                 watchForFirstPaint();
-                main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_AFTER_MS);
+                main.postDelayed(this::reloadIfStillBlank, STALL_RELOAD_MS);
+                main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_CARD_MS);
             });
 
             column.addView(message);

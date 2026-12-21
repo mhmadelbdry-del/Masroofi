@@ -19,6 +19,8 @@ const PERIODS = [
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((months) => ({
     value: String(months),
     label: String(months),
+    // The list says what one month means; the closed button keeps the bare number.
+    menuLabel: months === 1 ? "الشهر الحالي" : undefined,
   })),
   { value: "12", label: "سنة" },
   { value: "240", label: "كل الشهور" },

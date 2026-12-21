@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { authClient, authEnabled } from "./client";
 import { readRememberedUser } from "./remembered-user";
 
@@ -59,9 +60,25 @@ function offlineNow(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
 
+/**
+ * A session request on a phone with almost no signal can hang instead of failing,
+ * and a splash that waits on it never lifts. After this long the phone's remembered
+ * user opens the book, and the live session takes over when it finally lands.
+ */
+const SESSION_PATIENCE_MS = 6000;
+
 export function useCurrentUserState(): CurrentUserState {
   if (!authEnabled) return { user: DEV_USER, isPending: false };
   const { data, isPending } = authClient.useSession();
+  const [waitedOut, setWaitedOut] = useState(false);
+  useEffect(() => {
+    if (!isPending) {
+      setWaitedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setWaitedOut(true), SESSION_PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [isPending]);
   const user = data?.user;
   const live: AppUser | null = user
     ? {
@@ -72,7 +89,7 @@ export function useCurrentUserState(): CurrentUserState {
         isDevFallback: false,
       }
     : null;
-  if (!live && offlineNow()) {
+  if (!live && (offlineNow() || waitedOut)) {
     const remembered = readRememberedUser();
     if (remembered) return { user: { ...remembered, isDevFallback: false }, isPending: false };
   }

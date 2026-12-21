@@ -324,7 +324,10 @@ function HouseholdSettings({
     <div className="space-y-5">
       <h1 className="text-xl font-semibold">إعدادات التطبيق</h1>
 
-      <NotificationsSettings />
+      {/* Notifications only matter once someone else is actually in the book: a seat
+          nobody has taken has nobody to notify about, so the card is not on screen
+          at all until another member connects. */}
+      {data.members.some((member) => member.claimed && member.id !== data.me.memberId) ? <NotificationsSettings /> : null}
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
 
