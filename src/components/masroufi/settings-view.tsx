@@ -271,6 +271,12 @@ function ThemePicker({ defaultTheme }: { defaultTheme: MasroofiTheme }) {
           label="عنبري"
           swatch="bg-[#a8541f]"
         />
+        <ThemeButton
+          active={theme === "sketch"}
+          onClick={() => setTheme("sketch")}
+          label="سكتش"
+          swatch="bg-[linear-gradient(135deg,#ffd45e_0%,#ff6b5e_45%,#4aa8ff_100%)]"
+        />
       </div>
     </section>
   );

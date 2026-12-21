@@ -577,3 +577,149 @@
   opacity: 0;
   cursor: pointer;
 }
+
+/* ============================================================
+   Sketch theme — coloured sketch note, laid out like an infographic.
+   Paper fill, ink edges drawn by hand (asymmetric radius + a hard
+   offset shadow instead of a blur), marker highlights behind
+   headings and on the active tab. Scoped to .theme-sketch so every
+   other theme keeps its own look.
+   ============================================================ */
+@font-face {
+  font-family: "Marhey Sketch";
+  src: url("/fonts/marhey-sketch-arabic.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+.theme-sketch {
+  --color-bg: #fbf6ea;
+  --color-bg-warm: #f5edda;
+  --color-surface: #fffdf6;
+  --color-surface-2: #f9f2e0;
+  --color-fg: #23262e;
+  --color-muted: #5a5f6b;
+  --color-subtle: #8b8f99;
+  --color-primary: #1f6feb;
+  --color-primary-fg: #ffffff;
+  --color-primary-soft: #e2ecff;
+  --color-hero: #fffdf6;
+  --color-hero-fg: #23262e;
+  --color-hero-muted: #5a5f6b;
+  --color-border: #23262e;
+  --color-border-strong: #23262e;
+  --color-danger: #d93b30;
+  --color-danger-soft: #ffe6e2;
+  --color-warn: #a86100;
+  --color-warn-soft: #fff0cf;
+  --color-ok: #128a5b;
+  --color-ok-soft: #dcf7ec;
+  --color-ring: #1f6feb;
+  --color-hairline: #23262e;
+  --color-hero-line: rgb(35 38 46 / 0.16);
+
+  /* Hard offset shadows: a pen line, not a blur. */
+  --shadow-card: 3px 3px 0 0 rgb(35 38 46 / 0.9);
+  --shadow-float: 3px 3px 0 0 rgb(35 38 46 / 0.9);
+  --shadow-nav-float: 0 3px 0 0 rgb(35 38 46 / 0.9);
+  --shadow-hero: 4px 4px 0 0 rgb(35 38 46 / 0.9);
+  --sketch-ink: #23262e;
+  --sketch-yellow: #ffd45e;
+  --sketch-coral: #ff6b5e;
+  --sketch-mint: #3ecf8e;
+  --sketch-sky: #4aa8ff;
+  --sketch-violet: #8b6bff;
+  --sketch-pink: #ff8fb1;
+}
+
+/* Ruled paper: a faint grid, so the page reads as a notebook. */
+.theme-sketch body {
+  background-color: var(--color-bg);
+  background-image:
+    linear-gradient(rgb(35 38 46 / 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(35 38 46 / 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+}
+
+.theme-sketch .paper-card {
+  background: var(--color-surface);
+  border: 2px solid var(--sketch-ink);
+  border-radius: 18px 12px 20px 14px / 14px 20px 12px 18px;
+  box-shadow: 3px 3px 0 0 rgb(35 38 46 / 0.9);
+}
+
+/* The month panel is a sticky note: paper fill, ink frame, a strip of tape. */
+.theme-sketch .hero-panel {
+  background-color: var(--color-surface);
+  background-image: none;
+  color: var(--color-fg);
+  border: 2px solid var(--sketch-ink);
+  border-radius: 22px 14px 24px 16px / 16px 24px 14px 22px;
+  box-shadow: 4px 4px 0 0 rgb(35 38 46 / 0.9);
+  position: relative;
+}
+
+.theme-sketch .hero-panel::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 74px;
+  height: 18px;
+  margin-left: -37px;
+  background: rgb(255 212 94 / 0.75);
+  border: 1px solid rgb(35 38 46 / 0.25);
+  transform: rotate(-2.5deg);
+}
+
+.theme-sketch .hero-stat {
+  box-shadow: inset 0 0 0 1.5px rgb(35 38 46 / 0.35);
+  border-radius: 12px 8px 14px 10px / 10px 14px 8px 12px;
+}
+
+/* Marker behind the headings, the way a note gets highlighted. */
+.theme-sketch h1,
+.theme-sketch h2 {
+  font-family: "Marhey Sketch", "IBM Plex Sans Arabic", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.theme-sketch .marker-head {
+  display: inline;
+  background-image: linear-gradient(180deg, transparent 52%, var(--sketch-yellow) 52%, var(--sketch-yellow) 94%, transparent 94%);
+  padding: 0 2px;
+}
+
+.theme-sketch .app-nav .nav-float {
+  background: var(--color-surface);
+  border: 2px solid var(--sketch-ink);
+  border-radius: 20px 14px 22px 16px / 16px 22px 14px 20px;
+  box-shadow: 0 3px 0 0 rgb(35 38 46 / 0.9);
+}
+
+.theme-sketch .nav-item {
+  color: #6b7280;
+  box-shadow: none;
+}
+
+.theme-sketch .nav-item[data-active="true"] {
+  color: var(--sketch-ink);
+  background: var(--sketch-yellow);
+  border: 2px solid var(--sketch-ink);
+  border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+  box-shadow: 2px 2px 0 0 rgb(35 38 46 / 0.9);
+  transform: translateY(-1px);
+}
+
+/* Chips, pills and inputs share the same drawn edge. */
+.theme-sketch .rounded-full.bg-surface,
+.theme-sketch .rounded-full.bg-bg-warm {
+  border: 1.5px solid var(--sketch-ink);
+}
+
+.theme-sketch .num,
+.theme-sketch .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

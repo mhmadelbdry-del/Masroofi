@@ -1,7 +1,11 @@
 import { AlertTriangle, ShoppingBasket, Sparkles } from "lucide-react";
 import { formatMoney } from "@/lib/masroufi/format";
+import { useTheme } from "./theme";
 
 const COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
+/** Marker pens for the sketch theme: coral, mustard, sky. */
+const SKETCH_COLORS = ["#FF6B5E", "#FFD45E", "#4AA8FF"];
+const SKETCH_CENTER = "#FFFDF6";
 /** One icon per base group, in the order the groups are stored. */
 const ICONS = [ShoppingBasket, Sparkles, AlertTriangle];
 
@@ -32,6 +36,8 @@ export function MonthRing({
   income: number;
   onOpen?: () => void;
 }) {
+  const { theme } = useTheme();
+  const palette = theme === "sketch" ? SKETCH_COLORS : COLORS;
   const sum = slices.reduce((acc, slice) => acc + Math.max(0, slice.amount), 0);
   // A month with nothing spent yet has no slices to draw: one quiet ring says
   // that better than three faded badges stacked on each other.
@@ -45,7 +51,7 @@ export function MonthRing({
     const sweep = fraction * Math.PI * 2;
     const arc = {
       ...slice,
-      color: COLORS[index % COLORS.length],
+      color: (palette)[index % palette.length],
       Icon: ICONS[index % ICONS.length],
       value,
       fraction,
@@ -175,7 +181,7 @@ export function MonthRing({
         <span
           key={`${arc.id}-badge`}
           aria-hidden
-          className={`absolute grid place-items-center rounded-full border border-hero-line/70 bg-[#0b3f3a] ${arc.value > 0 ? "" : "opacity-40"}`}
+          className={`absolute grid place-items-center rounded-full border border-hero-line/70 ${theme === "sketch" ? "bg-surface" : "bg-[#0b3f3a]"} ${arc.value > 0 ? "" : "opacity-40"}`}
           style={{
             width: BADGE,
             height: BADGE,

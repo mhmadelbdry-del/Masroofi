@@ -1818,7 +1818,7 @@ export type GroupTrendPoint = {
 
 export const getGroupTrend = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator((d: unknown) => z.object({ months: z.number().int().min(3).max(24).default(6) }).parse(d))
+  .validator((d: unknown) => z.object({ months: z.number().int().min(2).max(24).default(6) }).parse(d))
   .handler(async ({ context, data }) => {
     const sql = await getSql();
     const mine = await membership(sql, context.userId);

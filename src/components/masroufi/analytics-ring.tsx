@@ -8,7 +8,12 @@ import { consumeRingZoom } from "@/lib/masroufi/ring-zoom";
 import { cn } from "@/lib/utils";
 
 /** The three base groups keep the colours the summary card gave them. */
+import { useTheme } from "./theme";
+
 const BASE_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
+/** Marker pens for the sketch theme. */
+const SKETCH_BASE = ["#FF6B5E", "#FFD45E", "#4AA8FF"];
+const SKETCH_SUB = ["#FF6B5E", "#FFD45E", "#4AA8FF", "#8B6BFF", "#3ECF8E", "#FF8FB1", "#FFA24B", "#2FB5C9"];
 const BASE_ICONS: LucideIcon[] = [ShoppingBasket, Sparkles, AlertTriangle];
 /** A sub-category's own colour, by position in the drilled ring. */
 const SUB_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8", "#7B9CF5", "#8E7BE0", "#5FBF6A", "#E2874B", "#4FA8D1"];
@@ -31,6 +36,9 @@ type Slice = { id: string; name: string; amount: number; color: string; Icon: Lu
  * Tapping a slice opens that group's own categories in the same ring.
  */
 export function AnalyticsRing() {
+  const { theme } = useTheme();
+  const basePalette = theme === "sketch" ? SKETCH_BASE : BASE_COLORS;
+  const subPalette = theme === "sketch" ? SKETCH_SUB : SUB_COLORS;
   const { data, isLoading } = useSnapshot();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
@@ -78,10 +86,10 @@ export function AnalyticsRing() {
         })
         .filter((slice) => slice.amount > 0)
         .sort((a, b) => b.amount - a.amount)
-        .map((slice, index) => ({ ...slice, color: SUB_COLORS[index % SUB_COLORS.length] }))
+        .map((slice, index) => ({ ...slice, color: subPalette[index % subPalette.length] }))
     : groupTotals.map((group, index) => ({
         ...group,
-        color: BASE_COLORS[index % BASE_COLORS.length],
+        color: basePalette[index % basePalette.length],
         Icon: BASE_ICONS[index % BASE_ICONS.length],
       }));
 

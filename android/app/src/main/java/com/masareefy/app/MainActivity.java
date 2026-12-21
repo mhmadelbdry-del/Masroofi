@@ -1,6 +1,8 @@
 package com.masareefy.app;
 
 import android.content.Intent;
+
+import java.io.File;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
@@ -75,11 +77,64 @@ public class MainActivity extends BridgeActivity {
     private OnBackPressedCallback backCallback;
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    /**
+     * A new build must be the first thing the WebView loads. The page and its chunks are
+     * kept on disk by the WebView cache and by the service worker, and a cached shell wins
+     * over a fresh deploy: on the phone an update then changes nothing until the app is
+     * reinstalled. So the shell records the version it last ran, and when the installed
+     * versionName differs it deletes the WebView's HTTP cache and its service-worker store
+     * from disk before the bridge is created, then loads the site clean.
+     */
+    private void clearWebCacheOnNewVersion() {
+        try {
+            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("masroofi-shell", MODE_PRIVATE);
+            if (version != null && version.equals(prefs.getString("lastVersion", ""))) {
+                return;
+            }
+            File data = getFilesDir() == null ? null : getFilesDir().getParentFile();
+            if (data != null) {
+                File webview = new File(data, "app_webview");
+                deleteTree(new File(webview, "Default/HTTP Cache"));
+                deleteTree(new File(webview, "Default/Code Cache"));
+                deleteTree(new File(webview, "Default/Service Worker"));
+                deleteTree(new File(webview, "Service Worker"));
+                deleteTree(new File(webview, "Default/Cache"));
+            }
+            if (version != null) {
+                prefs.edit().putString("lastVersion", version).apply();
+            }
+        } catch (Throwable ignored) {
+            // A cache that cannot be cleared must not stop the app from starting.
+        }
+    }
+
+    private void deleteTree(File target) {
+        try {
+            if (target == null || !target.exists()) {
+                return;
+            }
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteTree(child);
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            target.delete();
+        } catch (Throwable ignored) {
+            // Best effort: one locked file must not abort the rest of the clear.
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // The launch screen stays up until the page has actually painted. Without this
         // the window sits empty in the gap between the splash and the first frame, which
         // is the blank screen he sees before «نجهّز دفتر البيت».
+        // Before anything loads: a new version starts from an empty WebView cache.
+        clearWebCacheOnNewVersion();
         final SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(BankSmsPlugin.class);
         registerPlugin(SystemThemePlugin.class);
