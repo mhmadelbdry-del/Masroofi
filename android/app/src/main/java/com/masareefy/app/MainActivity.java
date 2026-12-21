@@ -80,6 +80,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppUpdaterPlugin.class);
         registerPlugin(BackupPlugin.class);
         super.onCreate(savedInstanceState);
+        // The splash and the page must not grow with the phone's font size setting:
+        // both WebViews keep text at 100%.
+        try {
+            WebView main = currentWebView();
+            if (main != null) main.getSettings().setTextZoom(100);
+        } catch (Throwable ignored) {
+            // The cover sets its own zoom.
+        }
         // Registered after super.onCreate so the bridge and its dispatcher exist first.
         backCallback = new OnBackPressedCallback(true) {
             @Override
@@ -283,17 +291,29 @@ public class MainActivity extends BridgeActivity {
     private void showLaunchCover() {
         if (launchView != null) return;
         try {
-            // The page's own launch screen, photographed from the production build at
-            // 1080x2340 and 1440x3120 (light and dark) and shown as one image: the
-            // shell draws no text at all, so there is nothing left to differ.
-            ImageView shot = new ImageView(this);
-            shot.setImageResource(R.drawable.splash_shot);
-            shot.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            shot.setBackgroundColor(shellColour((getResources().getConfiguration().uiMode
-                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES));
-            addContentView(shot, new ViewGroup.LayoutParams(
+            boolean dark = (getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            // The page's launch screen, loaded from the APK by a WebView: the same engine,
+            // the same fonts, the same layout as the page that follows it, so the two
+            // cannot differ. No image, no text drawn by the shell.
+            WebView cover = new WebView(this);
+            try {
+                cover.setBackgroundColor(shellColour(dark));
+                android.webkit.WebSettings settings = cover.getSettings();
+                settings.setJavaScriptEnabled(false);
+                // The page's own text zoom, so a phone with a larger system font scales
+                // both screens the same way.
+                settings.setTextZoom(100);
+                cover.setVerticalScrollBarEnabled(false);
+                cover.setHorizontalScrollBarEnabled(false);
+                cover.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            } catch (Throwable ignored) {
+                // Defaults are close enough.
+            }
+            cover.loadUrl("file:///android_asset/splash/" + (dark ? "splash-dark.html" : "splash.html"));
+            addContentView(cover, new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-            launchView = shot;
+            launchView = cover;
         } catch (Throwable ignored) {
             launchView = null;
         }
@@ -301,13 +321,19 @@ public class MainActivity extends BridgeActivity {
 
     private void hideLaunchCover() {
         if (launchView == null) return;
+        View cover = launchView;
+        launchView = null;
         try {
-            ViewParent parent = launchView.getParent();
-            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(launchView);
+            ViewParent parent = cover.getParent();
+            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(cover);
         } catch (Throwable ignored) {
             // It is only a cover.
         }
-        launchView = null;
+        try {
+            if (cover instanceof WebView) ((WebView) cover).destroy();
+        } catch (Throwable ignored) {
+            // The system reclaims it anyway.
+        }
     }
 
     private void paintShellBackground() {

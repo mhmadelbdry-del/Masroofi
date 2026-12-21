@@ -28,17 +28,17 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
     };
   }, []);
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-2 text-center">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-0 text-center">
       <AnimatedSplashIcon onComplete={startup.finish} alreadyComplete={startup.complete} />
       {/* One line at every width: 18px is the largest size whose single line still
           fits the 342px phone, and the page drops its wide side padding to give it room. */}
-      <p className="mt-2 text-[18px] whitespace-nowrap" style={{ fontFamily: '"Amiri Quran", serif' }}>
+      <p className="mt-2 text-[20.6px] whitespace-nowrap" style={{ fontFamily: '"Amiri Quran", serif' }}>
         ﴿ وَمَاۤ أَنفَقۡتُم مِّن شَیۡءࣲ فَهُوَ یُخۡلِفُهُۥۖ وَهُوَ خَیۡرُ ٱلرَّ ٰ⁠زِقِینَ ﴾
       </p>
-      <p className="text-base font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
+      <p className="text-[18.3px] font-medium" style={{ fontFamily: '"Aref Ruqaa Author", "Noto Naskh Arabic", serif' }}>
         التطبيق بواسطة م محمد البدري
       </p>
-      <p className="text-sm text-muted" style={{ fontFamily: '"Plex Arabic Splash", "IBM Plex Sans Arabic", sans-serif' }}>{label}</p>
+      <p className="text-[16px] text-muted" style={{ fontFamily: '"Plex Arabic Splash", "IBM Plex Sans Arabic", sans-serif' }}>{label}</p>
     </div>
   );
 }
