@@ -39,7 +39,7 @@ import {
   recordRecurring,
 } from "./queries";
 import type { CategoryDetail, DeletionKind } from "./queries";
-import type { MonthSnapshot } from "./types";
+import type { Expense, MonthSnapshot } from "./types";
 import {
   cacheSnapshot,
   dequeueExpense,
@@ -341,9 +341,35 @@ export function useMasroufiMutations() {
     onMutate: async (data) => {
       const key = ["snapshot", year, month];
       await qc.cancelQueries({ queryKey: key });
+      await qc.cancelQueries({ queryKey: ["expense-range"] });
       const previous = qc.getQueryData<MonthSnapshot>(key);
       const target = previous?.categories.find((category) => category.id === data.categoryId);
       const source = previous?.expenses.find((expense) => expense.id === data.id);
+      // The search screen reads its own range list, not the month snapshot. Without
+      // this the row kept its old category there until he left the screen and came
+      // back, which is exactly what he reported.
+      const ranges = qc.getQueryCache().findAll({ queryKey: ["expense-range"] }).map((query) => ({
+        key: query.queryKey,
+        data: query.state.data as Expense[] | undefined,
+      }));
+      if (target) {
+        for (const range of ranges) {
+          if (!range.data) continue;
+          qc.setQueryData<Expense[]>(
+            range.key,
+            range.data.map((expense) =>
+              expense.id === data.id
+                ? {
+                    ...expense,
+                    categoryId: target.id,
+                    categoryName: target.name,
+                    categoryGroupName: target.groupName,
+                  }
+                : expense,
+            ),
+          );
+        }
+      }
       if (previous && target) {
         qc.setQueryData<MonthSnapshot>(key, {
           ...previous,
@@ -365,10 +391,13 @@ export function useMasroufiMutations() {
           }),
         });
       }
-      return { previous, key };
+      return { previous, key, ranges };
     },
     onError: (error, _data, context) => {
       if (context?.previous) qc.setQueryData(context.key, context.previous);
+      for (const range of context?.ranges ?? []) {
+        if (range.data) qc.setQueryData(range.key, range.data);
+      }
       fail(error, "تعذر نقل المصروف");
     },
     onSuccess: (_result, data) => {
@@ -380,6 +409,8 @@ export function useMasroufiMutations() {
     onSettled: () => {
       void invalidate();
       void qc.invalidateQueries({ queryKey: ["category-detail"] });
+      void qc.invalidateQueries({ queryKey: ["expense-range"] });
+      void qc.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("group-trend") });
     },
   });
 
