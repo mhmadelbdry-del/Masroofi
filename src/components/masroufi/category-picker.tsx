@@ -22,14 +22,18 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
   const frequent = ordered.filter((category) => (category.usageCount ?? 0) > 0).slice(0, allowAll ? 3 : 4);
   const visible = open ? ordered : frequent;
   const selected = categories.find((category) => category.id === value);
+  const headText = `${label}${selected ? `: ${selected.name}` : allowAll ? `: ${allLabel}` : ""}`;
   const SelectedIcon = selected ? resolveCategoryIcon(selected) : LayoutGrid;
   return (
     <section className="rounded-lg border border-border bg-surface px-3 py-1.5" aria-label={label}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
         className="flex min-h-9 w-full items-center gap-2 rounded-md text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30">
         <SelectedIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-        <span className="flex-1 text-start font-medium">{label}{selected ? `: ${selected.name}` : allowAll ? `: ${allLabel}` : ""}</span>
-        <span className="text-xs text-muted">{open ? "عرض الأكثر استخدامًا" : "عرض كل الفئات"}</span>
+        {/* One line always: the title shrinks its own face when it is long and cuts
+            with an ellipsis only if even that does not fit, so it can never push the
+            row into a second line on a narrow phone. */}
+        <span className="min-w-0 flex-1 truncate text-start font-medium" style={{ fontSize: `${headText.length > 26 ? 11.5 : headText.length > 20 ? 12.5 : 14}px` }}>{headText}</span>
+        <span className="shrink-0 whitespace-nowrap text-xs text-muted">{open ? "عرض الأكثر استخدامًا" : "عرض كل الفئات"}</span>
         <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
       <div id={id}>

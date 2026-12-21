@@ -142,7 +142,7 @@ export function ExpensesView() {
           categories={data.categories}
           value={filter === "all" ? "" : filter}
           onChange={(id) => setFilter(id || "all")}
-          label="تصفية حسب الفئة"
+          label="تصفية"
           allowAll
         />
         {list.length === 0 ? (
