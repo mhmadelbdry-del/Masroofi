@@ -171,23 +171,49 @@
   border: 1px solid var(--color-hairline);
   box-shadow: var(--shadow-nav-float);
 }
-/* Every tab is its own raised button: a hairline, the surface colour and a soft
-   lift, so the bar reads as five buttons rather than five floating icons. The tab
-   he is on is the same button pressed in: the accent line, the accent fill and a
-   deeper lift. Written in CSS, not classes, so the bar can light up the moment he
-   taps without waiting for the page to be rebuilt. */
+/* The bar stays flat: no frame, no fill, no lift around the tab. What looks raised
+   is the icon itself, drawn like a stamp pressed out of the surface: a light edge on
+   top, a shadow under it, and a soft gradient through the stroke (the gradients live
+   in the bar's own <svg>, referenced by the rules below). Written in CSS, not classes,
+   so the bar lights up on the same frame he taps. */
 .nav-item {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: 0 1px 1px rgb(28 43 42 / 0.06), 0 3px 7px -4px rgb(28 43 42 / 0.22);
   color: var(--color-subtle);
 }
 
 .nav-item[data-active="true"] {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
   color: var(--color-primary);
-  box-shadow: 0 1px 2px rgb(11 63 60 / 0.14), 0 7px 16px -9px rgb(11 63 60 / 0.5);
+}
+
+.nav-item svg {
+  stroke: url(#nav-icon-idle);
+}
+
+.nav-item[data-active="true"] svg {
+  stroke: url(#nav-icon-active);
+}
+
+.nav-icon {
+  filter: drop-shadow(0 -0.6px 0 rgb(255 255 255 / 0.65)) drop-shadow(0 1px 1px rgb(28 43 42 / 0.3));
+}
+
+.nav-item[data-active="true"] .nav-icon {
+  filter: drop-shadow(0 -0.6px 0 rgb(255 255 255 / 0.8)) drop-shadow(0 1.6px 1.6px rgb(11 63 60 / 0.45));
+}
+
+.theme-dark .nav-item svg {
+  stroke: url(#nav-icon-idle-dark);
+}
+
+.theme-dark .nav-item[data-active="true"] svg {
+  stroke: url(#nav-icon-active-dark);
+}
+
+.theme-dark .nav-icon {
+  filter: drop-shadow(0 -0.6px 0 rgb(255 255 255 / 0.22)) drop-shadow(0 1.2px 1.2px rgb(0 0 0 / 0.6));
+}
+
+.theme-dark .nav-item[data-active="true"] .nav-icon {
+  filter: drop-shadow(0 -0.6px 0 rgb(255 255 255 / 0.3)) drop-shadow(0 1.6px 1.8px rgb(0 0 0 / 0.7));
 }
 
 

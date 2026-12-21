@@ -441,6 +441,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </main>
 
+      {/* The tab icons take their colour from these, so each one carries a gradient
+          top to bottom and reads as raised rather than flat. */}
+      <svg aria-hidden="true" focusable="false" width="0" height="0" className="absolute">
+        <defs>
+          <linearGradient id="nav-icon-idle" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#96a09b" />
+            <stop offset="55%" stopColor="#8a938f" />
+            <stop offset="100%" stopColor="#7b8580" />
+          </linearGradient>
+          <linearGradient id="nav-icon-active" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1a7c75" />
+            <stop offset="55%" stopColor="#0e6b66" />
+            <stop offset="100%" stopColor="#0a5b57" />
+          </linearGradient>
+          <linearGradient id="nav-icon-idle-dark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#79847f" />
+            <stop offset="55%" stopColor="#6f7a76" />
+            <stop offset="100%" stopColor="#616c68" />
+          </linearGradient>
+          <linearGradient id="nav-icon-active-dark" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#5fd8ce" />
+            <stop offset="55%" stopColor="#33b3a9" />
+            <stop offset="100%" stopColor="#1d837b" />
+          </linearGradient>
+        </defs>
+      </svg>
+
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
         <div
           ref={navRef}
@@ -463,7 +490,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 data-active={active ? "true" : "false"}
                 className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150"
               >
-                <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                <span className="nav-icon grid shrink-0 place-items-center">
+                  <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                </span>
                 <span data-label className="inline-block whitespace-nowrap text-center">{tab.label}</span>
               </Link>
             );

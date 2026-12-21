@@ -44,6 +44,21 @@ const IGNORE = [
  */
 let stripFrom: number | null = null;
 
+
+/**
+ * Where the strip actually is, in pixels, right now. Read from the computed
+ * transform so it is true mid-animation as well as at rest.
+ */
+function stripOffset(element: HTMLElement): number {
+  const transform = getComputedStyle(element).transform;
+  if (!transform || transform === "none") return 0;
+  const matrix = transform.match(/matrix\(([^)]+)\)/);
+  if (matrix) return Number.parseFloat(matrix[1].split(",")[4] ?? "0") || 0;
+  const matrix3d = transform.match(/matrix3d\(([^)]+)\)/);
+  if (matrix3d) return Number.parseFloat(matrix3d[1].split(",")[12] ?? "0") || 0;
+  return 0;
+}
+
 export function setStripFrom(px: number | null) {
   stripFrom = px;
 }
@@ -183,6 +198,7 @@ export function installTabPager({
     committing = true;
     track.style.transition = `transform ${COMMIT_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
     place(to);
+    follow(target);
     commitTimer = window.setTimeout(() => {
       committing = false;
       // The next shell paints the strip already at rest, so nothing jumps.
@@ -191,14 +207,34 @@ export function installTabPager({
     }, COMMIT_MS + 16);
   };
 
+  /**
+   * The bar's mark follows the strip for the whole move and lands on the tab in the
+   * same frame the strip does. Before this the mark only moved on his finger, so the
+   * end of a swipe left it one step behind the page it was showing.
+   */
+  const follow = (target: number) => {
+    const started = performance.now();
+    const step = () => {
+      const w = width();
+      const nearest = Math.max(0, Math.min(count - 1, Math.round(stripOffset(track) / w)));
+      if (nearest !== marked) {
+        marked = nearest;
+        highlight?.(nearest);
+      }
+      if (performance.now() - started < COMMIT_MS + 48) requestAnimationFrame(step);
+      else if (marked !== target) {
+        marked = target;
+        highlight?.(target);
+      }
+    };
+    requestAnimationFrame(step);
+  };
+
   /** Back to the page he started on, with a short ease-out. */
   const settle = () => {
     track.style.transition = "transform 200ms cubic-bezier(0.22, 0.61, 0.36, 1)";
     place(index() * width());
-    if (marked !== index()) {
-      marked = index();
-      highlight?.(marked);
-    }
+    follow(index());
   };
 
   document.addEventListener("touchstart", onStart, { passive: true, capture: true });
