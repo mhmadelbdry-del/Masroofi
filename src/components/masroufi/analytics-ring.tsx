@@ -12,8 +12,10 @@ import { useTheme } from "./theme";
 
 const BASE_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
 /** Marker pens for the sketch theme. */
-const SKETCH_BASE = ["#8FCBC4", "#F2C46A", "#E8A7AE"];
-const SKETCH_SUB = ["#8FCBC4", "#F2C46A", "#E8A7AE", "#9DB4E0", "#B9A6D9", "#A9CF9A", "#E9B48A", "#8FBFD6"];
+const SKETCH_BASE = ["#2b3f6b", "#a8342f", "#3f7d78"];
+const SKETCH_BASE_DARK = ["#a9c2ea", "#e8908d", "#8fcbc4"];
+const SKETCH_SUB = ["#2b3f6b", "#a8342f", "#3f7d78", "#5b7fb5", "#8a5f8f", "#6f8f4a", "#b5763f", "#4a7f96"];
+const SKETCH_SUB_DARK = ["#a9c2ea", "#e8908d", "#8fcbc4", "#9db4e0", "#c3a6d9", "#b9d49a", "#e9b48a", "#8fbfd6"];
 const BASE_ICONS: LucideIcon[] = [ShoppingBasket, Sparkles, AlertTriangle];
 /** A sub-category's own colour, by position in the drilled ring. */
 const SUB_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8", "#7B9CF5", "#8E7BE0", "#5FBF6A", "#E2874B", "#4FA8D1"];
@@ -36,9 +38,9 @@ type Slice = { id: string; name: string; amount: number; color: string; Icon: Lu
  * Tapping a slice opens that group's own categories in the same ring.
  */
 export function AnalyticsRing() {
-  const { theme } = useTheme();
-  const basePalette = theme === "sketch" ? SKETCH_BASE : BASE_COLORS;
-  const subPalette = theme === "sketch" ? SKETCH_SUB : SUB_COLORS;
+  const { theme, resolvedMode } = useTheme();
+  const basePalette = theme === "sketch" ? (resolvedMode === "dark" ? SKETCH_BASE_DARK : SKETCH_BASE) : BASE_COLORS;
+  const subPalette = theme === "sketch" ? (resolvedMode === "dark" ? SKETCH_SUB_DARK : SKETCH_SUB) : SUB_COLORS;
   const { data, isLoading } = useSnapshot();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);

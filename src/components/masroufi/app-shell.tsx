@@ -122,7 +122,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const track = trackRef.current;
     const width = widthRef.current || window.innerWidth;
     if (track) track.style.willChange = "transform";
-    requestAnimationFrame(() => placeStrip(track, width, next, true));
+    // A tap is a switch, not a journey. The target page is placed with no transition,
+    // on this frame: the strip never travels, so there is no frame in which the page
+    // he is landing on is half rasterised. A swipe still drags the strip with the
+    // finger and keeps its own animated commit.
+    placeStrip(track, width, next, false);
     // The bar lights up on the same frame as the movement, not when the page is
     // rebuilt: it is a CSS change on the button itself, so it costs nothing.
     highlightTab(next);
@@ -131,6 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       commit();
       return;
     }
+    // (kept for a caller that explicitly asks for the slide)
     // A tap commits the same way a swipe does: the strip finishes its slide first and
     // the shell is rebuilt after it. Rebuilding the shell inside the tap held the main
     // thread for the whole slide, so the browser had no frame to animate and the move

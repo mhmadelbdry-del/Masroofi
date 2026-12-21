@@ -4,7 +4,9 @@ import { useTheme } from "./theme";
 
 const COLORS = ["#4FD1BE", "#F2B34B", "#F078A8"];
 /** Marker pens for the sketch theme: coral, mustard, sky. */
-const SKETCH_COLORS = ["#8FCBC4", "#F2C46A", "#E8A7AE"];
+const SKETCH_COLORS = ["#2b3f6b", "#a8342f", "#3f7d78"];
+/** The same three inks, lightened for the dark sketch surface. */
+const SKETCH_COLORS_DARK = ["#a9c2ea", "#e8908d", "#8fcbc4"];
 const SKETCH_CENTER = "#FFFDF6";
 /** One icon per base group, in the order the groups are stored. */
 const ICONS = [ShoppingBasket, Sparkles, AlertTriangle];
@@ -36,8 +38,8 @@ export function MonthRing({
   income: number;
   onOpen?: () => void;
 }) {
-  const { theme } = useTheme();
-  const palette = theme === "sketch" ? SKETCH_COLORS : COLORS;
+  const { theme, resolvedMode } = useTheme();
+  const palette = theme === "sketch" ? (resolvedMode === "dark" ? SKETCH_COLORS_DARK : SKETCH_COLORS) : COLORS;
   const sum = slices.reduce((acc, slice) => acc + Math.max(0, slice.amount), 0);
   // A month with nothing spent yet has no slices to draw: one quiet ring says
   // that better than three faded badges stacked on each other.

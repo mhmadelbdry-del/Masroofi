@@ -26,7 +26,7 @@ const H = 172;
 /* The numbers live inside the plot's own width: the axis takes a narrow column on the
    left and the drawing runs to the card's edge on both sides, so nothing is padded
    away and the chart never looks shifted off the card. */
-const PAD = { top: 12, bottom: 20, left: 2, right: 2 };
+const PAD = { top: 14, bottom: 22, left: 16, right: 16 };
 
 /**
  * Spending month by month, one line per category kind. Time runs left to right:
@@ -82,7 +82,6 @@ export function AnalyticsView() {
       <div className="space-y-3">
         <div>
           <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
-          <p className="text-xs text-muted">{spanLabel}</p>
         </div>
         <AnalyticsRing />
         <div className="paper-card rounded-lg p-6 text-center">
@@ -108,7 +107,6 @@ export function AnalyticsView() {
       <div className="space-y-3">
         <div>
           <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
-          <p className="text-xs text-muted">{spanLabel}</p>
         </div>
         <AnalyticsRing />
         <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">
@@ -118,10 +116,18 @@ export function AnalyticsView() {
     );
   }
 
-  const max = Math.max(
-    1,
-    ...months.flatMap((month) => series.map((line) => amountOf(month, line.key))),
+  // A single non-numeric amount used to poison the whole scale: Math.max with a NaN
+  // returns NaN, every label then printed as "0" and the gridlines stacked. Numbers
+  // are coerced and guarded here, so the axis always has a real ceiling.
+  const amounts = months.flatMap((month) =>
+    series.map((line) => {
+      const value = Number(amountOf(month, line.key));
+      return Number.isFinite(value) ? value : 0;
+    }),
   );
+  const max = amounts.length ? Math.max(1, ...amounts) : 1;
+  const axisLabel = (value: number) =>
+    Number.isFinite(value) ? Math.round(value).toLocaleString("en-US") : "0";
   // A round ceiling keeps the gridlines readable.
   const step = max <= 500 ? 100 : max <= 2000 ? 500 : max <= 5000 ? 1000 : 5000;
   const top = Math.ceil(max / step) * step;
@@ -139,7 +145,6 @@ export function AnalyticsView() {
     <div className="space-y-3">
       <div>
         <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
-        <p className="text-xs text-muted">{spanLabel}</p>
       </div>
 
       <AnalyticsRing />
@@ -190,6 +195,7 @@ export function AnalyticsView() {
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
+          dir="ltr"
           className="block w-full touch-pan-y select-none"
           role="img"
           aria-label="الإنفاق الشهري لكل مجموعة"
@@ -214,7 +220,7 @@ export function AnalyticsView() {
                 stroke="var(--color-surface)"
                 strokeWidth={2.5}
               >
-                {formatMoney(value)}
+                {axisLabel(value)}
               </text>
             </g>
           ))}
@@ -232,7 +238,7 @@ export function AnalyticsView() {
                 />
               ) : null}
               <text
-                x={x(index)}
+                x={Math.min(W - PAD.right + 6, Math.max(PAD.left - 6, x(index)))}
                 y={H - 8}
                 className={cn("fill-current text-[10px]", selected === index ? "text-fg" : "text-subtle")}
                 textAnchor="middle"

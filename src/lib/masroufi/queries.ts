@@ -1868,13 +1868,14 @@ export const getGroupTrend = createServerFn({ method: "GET" })
         year,
         month,
         label: formatMonthName(year, month),
-        totals: groups
-          .filter((group) => bucket?.has(group.id))
-          .map((group) => ({
-            groupId: group.id,
-            name: group.name,
-            amount: bucket?.get(group.id)?.amount ?? 0,
-          })),
+        // Every group on every month, zero included: a month that a group did not
+        // spend in still has a value, and the point readout above the chart reads
+        // this list, so leaving it out printed zeros for a line that was drawing fine.
+        totals: groups.map((group) => ({
+          groupId: group.id,
+          name: group.name,
+          amount: bucket?.get(group.id)?.amount ?? 0,
+        })),
       });
     }
     return { months, groups };
