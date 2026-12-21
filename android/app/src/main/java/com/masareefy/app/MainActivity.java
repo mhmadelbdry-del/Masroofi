@@ -311,8 +311,18 @@ public class MainActivity extends BridgeActivity {
                 // Defaults are close enough.
             }
             cover.loadUrl("file:///android_asset/splash/" + (dark ? "splash-dark.html" : "splash.html"));
-            addContentView(cover, new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // The cover goes into the page's own parent with the page's own layout
+            // parameters, so it has exactly the page's bounds — same insets for the
+            // status and navigation bars — and its content centres where the page's does.
+            View page = currentWebView();
+            ViewGroup holder = page != null && page.getParent() instanceof ViewGroup
+                    ? (ViewGroup) page.getParent() : null;
+            if (holder != null) {
+                holder.addView(cover, page.getLayoutParams());
+            } else {
+                addContentView(cover, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
             launchView = cover;
         } catch (Throwable ignored) {
             launchView = null;
