@@ -195,6 +195,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  /**
+   * Every tab name stays on one line: the name that does not fit its own button gets
+   * a smaller face instead of a second line, so the bar keeps one height at every
+   * width. Measured once on mount, on a width change and when the font arrives, never
+   * inside a tap.
+   */
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const fit = () => {
+      nav.querySelectorAll<HTMLElement>("[data-tab]").forEach((item) => {
+        const label = item.querySelector<HTMLElement>("[data-label]");
+        if (!label) return;
+        const available = item.clientWidth - 14;
+        let size = 10;
+        label.style.fontSize = `${size}px`;
+        // The span is inline-block, so its width is the words themselves and not the
+        // button: that is what makes this a measurement of the text.
+        while (size > 7 && label.getBoundingClientRect().width > available) {
+          size -= 0.5;
+          label.style.fontSize = `${size}px`;
+        }
+      });
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(nav);
+    void document.fonts?.ready.then(fit).catch(() => {});
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const element = stripRef.current;
     const track = trackRef.current;
@@ -429,10 +461,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 preload="viewport"
                 data-active={active ? "true" : "false"}
-                className="nav-item flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150"
+                className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150"
               >
-                <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} />
-                {tab.label}
+                <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                <span data-label className="inline-block whitespace-nowrap text-center">{tab.label}</span>
               </Link>
             );
           })}
