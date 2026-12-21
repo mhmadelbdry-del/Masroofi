@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { InlineSelect } from "@/components/ui/inline-select";
 import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
@@ -26,7 +26,7 @@ const H = 172;
 /* The numbers live inside the plot's own width: the axis takes a narrow column on the
    left and the drawing runs to the card's edge on both sides, so nothing is padded
    away and the chart never looks shifted off the card. */
-const PAD = { top: 8, bottom: 20, left: 46, right: 4 };
+const PAD = { top: 12, bottom: 20, left: 2, right: 2 };
 
 /**
  * Spending month by month, one line per category kind. Time runs left to right:
@@ -36,7 +36,17 @@ const PAD = { top: 8, bottom: 20, left: 46, right: 4 };
 export function AnalyticsView() {
   // The dropdown belongs to the line chart alone: the ring stays on the current month.
   const [span, setSpan] = useState(MONTHS);
-  const { data, isLoading } = useGroupTrend(span);
+  const trend = useGroupTrend(span);
+  const { isLoading, isFetching, refetch } = trend;
+  // A range that fails to load must not wipe the screen: the last answer stays
+  // drawn while the new range is tried, and the failure is reported on the chart.
+  const [lastGood, setLastGood] = useState<typeof trend.data>(undefined);
+  useEffect(() => {
+    if (trend.data) setLastGood(trend.data);
+  }, [trend.data]);
+  const data = trend.data ?? lastGood;
+  const rangeFailed = !trend.data && Boolean(lastGood);
+  const spanLabel = SPANS.find((option) => option.value === String(span))?.menuLabel ?? `آخر ${span} شهور`;
   const [selected, setSelected] = useState<number | null>(null);
   const months = data?.months ?? [];
   const allGroups = data?.groups ?? [];
@@ -69,16 +79,25 @@ export function AnalyticsView() {
   // month was never read, not read and found empty.
   if (!data) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div>
-          <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
-          <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
+          <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
+          <p className="text-xs text-muted">{spanLabel}</p>
         </div>
+        <AnalyticsRing />
         <div className="paper-card rounded-lg p-6 text-center">
-          <p className="text-sm font-medium text-fg">التحليل محتاج نت أول مرة</p>
+          <p className="text-sm font-medium text-fg">أرقام الشهور محتاجة نت</p>
           <p className="mt-1 text-sm text-muted">
-            افتح الشبكة مرة واحدة عشان أرقام الشهور تتحفظ على الجهاز، وبعدها هتلاقيها هنا أوفلاين.
+            الشبكة وصلت متأخرة، فالشهور ما نزلتش. جرّب تاني من هنا.
           </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="mt-3 inline-flex items-center gap-2 rounded-md border border-primary bg-primary-soft px-4 py-2 text-sm font-medium text-primary disabled:opacity-60"
+          >
+            {isFetching ? "بيحاول…" : "إعادة المحاولة"}
+          </button>
         </div>
       </div>
     );
@@ -86,13 +105,14 @@ export function AnalyticsView() {
 
   if (!allGroups.length) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <div>
-          <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
-          <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
+          <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
+          <p className="text-xs text-muted">{spanLabel}</p>
         </div>
+        <AnalyticsRing />
         <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">
-          مفيش مصروفات في آخر {MONTHS} شهور، فمفيش رسم يعرضه.
+          مفيش مصروفات في {spanLabel}، فمفيش رسم يعرضه.
         </p>
       </div>
     );
@@ -119,10 +139,19 @@ export function AnalyticsView() {
     <div className="space-y-3">
       <div>
         <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
-        <p className="text-xs text-muted">الشهر الحالي واتجاه الشهور اللي فاتت</p>
+        <p className="text-xs text-muted">{spanLabel}</p>
       </div>
 
       <AnalyticsRing />
+
+      {rangeFailed ? (
+        <div className="flex items-center justify-between gap-2 rounded-md border border-warn bg-warn-soft px-3 py-2 text-xs text-warn">
+          <span>المدى الجديد ما نزلش، اللي معروض هو المدى القديم.</span>
+          <button type="button" onClick={() => void refetch()} disabled={isFetching} className="font-medium underline">
+            {isFetching ? "بيحاول…" : "إعادة المحاولة"}
+          </button>
+        </div>
+      ) : null}
 
       <section className="paper-card rounded-lg p-3" aria-label="رسم بياني للإنفاق الشهري">
         <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -177,10 +206,13 @@ export function AnalyticsView() {
                 strokeWidth={1}
               />
               <text
-                x={PAD.left - 10}
-                y={y(value) + 4}
-                className="fill-current text-[10px] text-subtle"
-                textAnchor="end"
+                x={PAD.left + 3}
+                y={y(value) - 3}
+                className="fill-current text-[9px] text-subtle"
+                textAnchor="start"
+                paintOrder="stroke"
+                stroke="var(--color-surface)"
+                strokeWidth={2.5}
               >
                 {formatMoney(value)}
               </text>
