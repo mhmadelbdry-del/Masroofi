@@ -8,11 +8,31 @@ export type UpdateStatus = {
   notes?: string;
 };
 
+/** What the shell hands the page when it finds something newer than what is installed. */
+export type UpdateOffer = {
+  versionName: string;
+  apkSize?: number;
+  notes?: string;
+  currentVersionName?: string;
+};
+
 type AppUpdaterNative = {
   check(options: { interactive?: boolean }): Promise<UpdateStatus>;
+  /** «تحديث»: the shell downloads the APK and opens Android's installer. */
+  accept(): Promise<void>;
+  /** «تأجيل»: this version is never offered again. */
+  decline(): Promise<void>;
+  addListener(eventName: "update-available", listener: (offer: UpdateOffer) => void): Promise<{ remove: () => void }>;
 };
 
 const AppUpdaterPlugin = registerPlugin<AppUpdaterNative>("AppUpdater");
+
+/**
+ * The same offer can also arrive as a page event, which is how the shell reaches the
+ * page when the check runs on its own (launch, resume, the background worker) and how
+ * the offer is previewed off a phone.
+ */
+export const UPDATE_EVENT = "masroofi:update-available";
 
 /** The button only exists where the shell that can install an update exists. */
 export function updaterSupported(): boolean {
@@ -21,9 +41,36 @@ export function updaterSupported(): boolean {
 
 /**
  * «تحقق من التحديث»: asks the shell right now, ignoring the minute the launch check
- * waits out. The shell shows the same update dialog the launch check shows, so a
- * newer version is never just a line of text here.
+ * waits out. The answer is shown by the page's own update window, never by a system
+ * dialog, so it wears the app's card, font and buttons.
  */
 export async function checkForUpdate(): Promise<UpdateStatus> {
   return AppUpdaterPlugin.check({ interactive: true });
+}
+
+export async function acceptUpdate(): Promise<void> {
+  if (!updaterSupported()) return;
+  await AppUpdaterPlugin.accept();
+}
+
+export async function declineUpdate(): Promise<void> {
+  if (!updaterSupported()) return;
+  await AppUpdaterPlugin.decline();
+}
+
+/** Listens for the shell's offer; returns the unsubscribe. */
+export function onUpdateOffer(handler: (offer: UpdateOffer) => void): () => void {
+  const offPage = () => undefined;
+  if (!updaterSupported()) {
+    const pageHandler = (event: Event) => handler((event as CustomEvent<UpdateOffer>).detail);
+    window.addEventListener(UPDATE_EVENT, pageHandler);
+    return () => window.removeEventListener(UPDATE_EVENT, pageHandler);
+  }
+  const listener = AppUpdaterPlugin.addListener("update-available", handler);
+  const pageHandler = (event: Event) => handler((event as CustomEvent<UpdateOffer>).detail);
+  window.addEventListener(UPDATE_EVENT, pageHandler);
+  return () => {
+    window.removeEventListener(UPDATE_EVENT, pageHandler);
+    void listener.then((handle) => handle.remove()).catch(offPage);
+  };
 }

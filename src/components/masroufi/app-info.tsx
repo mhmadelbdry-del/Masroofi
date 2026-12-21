@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { APP_CREDIT, APP_EMAIL } from "@/lib/app-version";
 import { readAppVersion } from "@/lib/masroufi/app-version";
-import { checkForUpdate, updaterSupported } from "@/lib/masroufi/app-updater";
+import { checkForUpdate, UPDATE_EVENT, updaterSupported } from "@/lib/masroufi/app-updater";
 
 type CheckState = "idle" | "checking" | "current" | "offline";
 
@@ -27,9 +27,23 @@ export function AppInfo() {
     setState("checking");
     try {
       const result = await checkForUpdate();
-      // A newer version is offered by the shell's own dialog, so there is nothing
-      // to add here; only the quiet answer needs saying.
-      setState(result.available ? "idle" : "current");
+      if (result.available && result.versionName) {
+        // The offer is the app's own window, raised by the same event the shell uses
+        // when it finds a version on its own.
+        window.dispatchEvent(
+          new CustomEvent(UPDATE_EVENT, {
+            detail: {
+              versionName: result.versionName,
+              apkSize: result.apkSize,
+              notes: result.notes,
+              currentVersionName: result.currentVersionName,
+            },
+          }),
+        );
+        setState("idle");
+      } else {
+        setState("current");
+      }
     } catch {
       setState("offline");
     }

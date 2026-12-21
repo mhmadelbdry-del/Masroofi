@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useState } from "react";
 import { ChevronDown, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,8 @@ export function UndoDeletions() {
   // Clearing an entry only takes it off this list; it never restores anything.
   async function clear(entries: PickedItem[], question: string) {
     if (entries.length === 0) return;
-    if (!window.confirm(question)) return;
+    const confirmed = await confirmAction({ title: "تأكيد", message: question, confirmLabel: "تمام", danger: true });
+    if (!confirmed) return;
     try {
       await mut.dismiss.mutateAsync(entries);
       setPicked((prev) => prev.filter((key) => !entries.some((entry) => itemKey(entry) === key)));

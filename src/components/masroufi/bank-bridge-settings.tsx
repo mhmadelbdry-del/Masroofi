@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Trash2 } from "lucide-react";
@@ -69,7 +70,7 @@ export function BankBridgeSettings() {
         {(devices.data ?? []).map((d) => (
           <li key={d.id} className="flex items-center justify-between gap-2 rounded-md border border-border p-2 text-sm">
             <span className="min-w-0"><span className="block truncate font-medium">{d.label}</span><span className="block text-xs text-muted">{d.revoked_at ? "ملغي" : `آخر استخدام: ${fmt(d.last_used_at)}`}</span></span>
-            {d.revoked_at ? null : <Button type="button" variant="outline" size="sm" disabled={revoke.isPending} onClick={() => { if (window.confirm("إلغاء هذا المفتاح؟ سيتوقف الجهاز فوراً.")) revoke.mutate(d.id); }}><Trash2 className="size-4" aria-hidden />إلغاء</Button>}
+            {d.revoked_at ? null : <Button type="button" variant="outline" size="sm" disabled={revoke.isPending} onClick={() => { void confirmAction({ title: "إلغاء المفتاح", message: "إلغاء هذا المفتاح؟ سيتوقف الجهاز فوراً.", confirmLabel: "إلغاء المفتاح", danger: true }).then((ok) => { if (ok) revoke.mutate(d.id); }); }}><Trash2 className="size-4" aria-hidden />إلغاء</Button>}
           </li>
         ))}
         {devices.data && devices.data.length === 0 ? <li className="text-sm text-muted">لا توجد أجهزة مرتبطة.</li> : null}

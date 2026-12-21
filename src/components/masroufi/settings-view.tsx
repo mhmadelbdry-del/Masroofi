@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useEffect, useState } from "react";
 import { Check, Copy, Eye, LogOut, Palette, UserPlus, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -372,10 +373,14 @@ function HouseholdSettings({
             className="min-h-11 border-danger/40 text-danger hover:bg-danger/10"
             disabled={mut.leave.isPending}
             onClick={() => {
-              const confirmed = window.confirm(
-                "هل تريد مغادرة الأسرة؟ ستحتاج إلى كود جديد للانضمام إلى أسرة أخرى.",
-              );
-              if (confirmed) mut.leave.mutate();
+              void confirmAction({
+                title: "مغادرة الأسرة",
+                message: "هل تريد مغادرة الأسرة؟ ستحتاج إلى كود جديد للانضمام إلى أسرة أخرى.",
+                confirmLabel: "مغادرة",
+                danger: true,
+              }).then((ok) => {
+                if (ok) mut.leave.mutate();
+              });
             }}
           >
             {mut.leave.isPending ? "جارٍ المغادرة…" : "مغادرة الأسرة"}

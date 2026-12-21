@@ -150,8 +150,42 @@ final class AppUpdater {
         prompt(activity, info, versionName(activity));
     }
 
+    /** The offer the page is showing, so its two buttons can act on it. */
+    private static volatile UpdateCheck.Info offered = null;
+
+    static void acceptOffer(Activity activity) {
+        UpdateCheck.Info info = offered;
+        offered = null;
+        if (info != null && activity != null) {
+            download(activity, info);
+        }
+    }
+
+    static void declineOffer(Activity activity) {
+        UpdateCheck.Info info = offered;
+        offered = null;
+        if (info != null && activity != null) {
+            decline(activity, info);
+        }
+    }
+
     private static void prompt(final Activity activity, final UpdateCheck.Info info, final String current) {
         if (activity.isFinishing()) {
+            return;
+        }
+        // The page draws the offer in the app's own window: same card, corners, font,
+        // buttons and dark mode as the rest of it. The shell only reports what it
+        // found. Without a page (an older deploy, or a shell with no bridge) the
+        // system dialog stays as the fallback, so an update is never lost.
+        AppUpdaterPlugin bridge = AppUpdaterPlugin.instance();
+        if (bridge != null) {
+            offered = info;
+            com.getcapacitor.JSObject data = new com.getcapacitor.JSObject();
+            data.put("versionName", info.versionName);
+            data.put("apkSize", info.apkSize);
+            data.put("notes", info.notes);
+            data.put("currentVersionName", current);
+            bridge.notifyUpdate(data);
             return;
         }
         // Two answers and nothing else: update now, or later. «تأجيل» silences this

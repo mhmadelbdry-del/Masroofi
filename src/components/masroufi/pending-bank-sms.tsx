@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, ArrowDownLeft } from "lucide-react";
@@ -229,7 +230,7 @@ export function PendingBankSms() {
           variant="outline"
           disabled={busy}
           onClick={() => {
-            if (window.confirm("تجاهل هذه العملية؟ لن تُسجّل.")) skip.mutate(item);
+            void confirmAction({ title: "تجاهل العملية", message: "تجاهل هذه العملية؟ لن تُسجّل.", confirmLabel: "تجاهل", danger: true }).then((ok) => { if (ok) skip.mutate(item); });
           }}
         >
           تجاهل

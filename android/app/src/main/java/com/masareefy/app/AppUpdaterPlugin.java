@@ -16,6 +16,49 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
 
+    private static volatile AppUpdaterPlugin INSTANCE = null;
+
+    static AppUpdaterPlugin instance() {
+        return INSTANCE;
+    }
+
+    @Override
+    public void load() {
+        INSTANCE = this;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (INSTANCE == this) {
+            INSTANCE = null;
+        }
+    }
+
+    /** The offer the page should draw. It carries words and numbers only. */
+    void notifyUpdate(JSObject data) {
+        notifyListeners("update-available", data);
+    }
+
+    /** «تحديث» in the page's window: download now. */
+    @PluginMethod
+    public void accept(final PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(() -> AppUpdater.acceptOffer(activity));
+        }
+        call.resolve();
+    }
+
+    /** «تأجيل» in the page's window: this version is never offered again. */
+    @PluginMethod
+    public void decline(final PluginCall call) {
+        final Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(() -> AppUpdater.declineOffer(activity));
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void check(final PluginCall call) {
         final Activity activity = getActivity();
@@ -37,10 +80,6 @@ public class AppUpdaterPlugin extends Plugin {
                     result.put("notes", info.notes);
                 }
                 call.resolve(result);
-                if (info != null && interactive) {
-                    final UpdateCheck.Info offer = info;
-                    activity.runOnUiThread(() -> AppUpdater.offer(activity, offer));
-                }
             } catch (Exception e) {
                 call.reject(e.getMessage() == null ? "update check failed" : e.getMessage());
             }

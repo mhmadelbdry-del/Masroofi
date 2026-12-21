@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing } from "lucide-react";
@@ -39,7 +40,7 @@ export function PendingBankExpense() {
       <CategoryPicker categories={data.categories} value={categoryId} onChange={setCategoryId} />
       <div className="flex gap-2">
         <Button type="button" className="flex-1" disabled={busy || !categoryId} onClick={() => save.mutate(item.id)}>سجّل</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => { if (window.confirm("تجاهل هذا المصروف؟ لن يُسجّل.")) skip.mutate(item.id); }}>تجاهل</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => { void confirmAction({ title: "تجاهل المصروف", message: "تجاهل هذا المصروف؟ لن يُسجّل.", confirmLabel: "تجاهل", danger: true }).then((ok) => { if (ok) skip.mutate(item.id); }); }}>تجاهل</Button>
       </div>
     </section>
   );

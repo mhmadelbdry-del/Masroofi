@@ -1,3 +1,5 @@
+import { ConfirmHost } from "@/components/ui/confirm";
+import { UpdateOffer } from "./update-offer";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { ClipboardList, LayoutGrid, LineChart, Moon, Receipt, Scale, Settings, Sun } from "lucide-react";
@@ -499,6 +501,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+      <ConfirmHost />
+      <UpdateOffer />
     </div>
   );
 }

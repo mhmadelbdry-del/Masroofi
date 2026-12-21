@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/ui/confirm";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -309,8 +310,14 @@ export function BankSmsSettings({
     });
   }
   function stop() {
-    if (window.confirm("إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف."))
-      void run(() => BankSms.disable());
+    void confirmAction({
+      title: "إيقاف قراءة الرسائل",
+      message: "إيقاف الميزة وحذف العمليات غير المسجلة من الجهاز؟ المصروفات المسجلة في الدفتر لن تُحذف.",
+      confirmLabel: "إيقاف",
+      danger: true,
+    }).then((ok) => {
+      if (ok) void run(() => BankSms.disable());
+    });
   }
   /** «اقرأ آخر رسالة الآن»: runs the newest message through the same rules. Never notifies. */
   function readLatest() {

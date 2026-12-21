@@ -25,7 +25,7 @@ export function DialogContent({
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <DialogPrimitive.Title className="text-lg font-semibold">{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Close className="grid size-9 place-items-center rounded-md text-muted hover:bg-bg-warm">
+          <DialogPrimitive.Close className="grid size-9 place-items-center rounded-md text-muted outline-none hover:bg-bg-warm focus:outline-none">
             <X className="size-4" />
             <span className="sr-only">إغلاق</span>
           </DialogPrimitive.Close>
