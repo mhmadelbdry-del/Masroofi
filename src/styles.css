@@ -171,6 +171,25 @@
   border: 1px solid var(--color-hairline);
   box-shadow: var(--shadow-nav-float);
 }
+/* Every tab is its own raised button: a hairline, the surface colour and a soft
+   lift, so the bar reads as five buttons rather than five floating icons. The tab
+   he is on is the same button pressed in: the accent line, the accent fill and a
+   deeper lift. Written in CSS, not classes, so the bar can light up the moment he
+   taps without waiting for the page to be rebuilt. */
+.nav-item {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 1px 1px rgb(28 43 42 / 0.06), 0 3px 7px -4px rgb(28 43 42 / 0.22);
+  color: var(--color-subtle);
+}
+
+.nav-item[data-active="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  box-shadow: 0 1px 2px rgb(11 63 60 / 0.14), 0 7px 16px -9px rgb(11 63 60 / 0.5);
+}
+
 
 .num {
   font-variant-numeric: tabular-nums;

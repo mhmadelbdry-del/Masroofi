@@ -113,6 +113,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // The pages are already on screen, so the strip can move right here, on the next
     // frame, with its content travelling with it.
     placeStrip(trackRef.current, widthRef.current || window.innerWidth, next, true);
+    // The bar lights up on the same frame as the movement, not when the page is
+    // rebuilt: it is a CSS change on the button itself, so it costs nothing.
+    highlightTab(next);
     placedRef.current = next;
     if (!options?.slide) {
       commit();
@@ -187,9 +190,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!nav) return;
     nav.querySelectorAll<HTMLElement>("[data-tab]").forEach((item, i) => {
       const on = i === next;
-      item.classList.toggle("bg-primary-soft", on);
-      item.classList.toggle("text-primary", on);
-      item.classList.toggle("text-subtle", !on);
+      item.dataset.active = on ? "true" : "false";
       item.querySelector("svg")?.setAttribute("stroke-width", on ? "2.2" : "1.8");
     });
   };
@@ -411,7 +412,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
         <div
           ref={navRef}
-          className="nav-float pointer-events-auto flex w-full max-w-md items-stretch justify-between gap-0.5 rounded-xl px-1.5 py-2"
+          className="nav-float pointer-events-auto flex w-full max-w-md items-stretch justify-between gap-1 rounded-xl px-1.5 py-2"
         >
           {TABS.map((tab, i) => {
             const active = tabIndex === i;
@@ -427,10 +428,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   goTab(i, { slide: true });
                 }}
                 preload="viewport"
-                className={cn(
-                  "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150",
-                  active ? "bg-primary-soft text-primary" : "text-subtle hover:text-fg",
-                )}
+                data-active={active ? "true" : "false"}
+                className="nav-item flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150"
               >
                 <Icon className="size-5" strokeWidth={active ? 2.2 : 1.8} />
                 {tab.label}
