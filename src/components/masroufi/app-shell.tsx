@@ -101,6 +101,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const goTab = (next: number) => {
     if (next < 0 || next >= TABS.length || next === tabIndexRef.current) return;
     tabIndexRef.current = next;
+    // The pages are already on screen, so moving the strip is a compositor change.
+    // Writing it here, inside the tap itself, lets it start on the next frame while
+    // React rebuilds the shell behind it; waiting for the effect meant the first
+    // frame of the movement came only after the shell had been laid out again, and
+    // that wait is what made a tap feel slower than a swipe.
+    placeStrip(trackRef.current, widthRef.current || window.innerWidth, next, true);
+    placedRef.current = next;
     setTabIndex(next);
     try {
       // The address stays honest, without asking the router to render the page again.
@@ -144,7 +151,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname, routeTab]);
 
   const [startFrom] = useState(() => takeStripFrom());
+  // Which tab the strip was showing, so the very first placement does not animate
+  // and a tap afterwards does.
+  const previousTab = useRef(tabIndex);
+  // The tab the strip has already been moved to, so the effect below does not move
+  // it a second time.
+  const placedRef = useRef<number | null>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  // The strip's width and each page's height are watched once and remembered. A tap
+  // on the bar used to read both while the styles were dirty, which forced the
+  // browser to lay out all five pages inside the tap; that is the pause he felt.
+  const widthRef = useRef(0);
+  const heightsRef = useRef<number[]>([]);
   const navRef = useRef<HTMLDivElement>(null);
 
   /**
@@ -187,15 +205,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const track = trackRef.current;
     if (tabIndex < 0 || !track) return;
-    const width = stripRef.current?.clientWidth ?? window.innerWidth;
+    if (placedRef.current === tabIndex) {
+      placedRef.current = null;
+      previousTab.current = tabIndex;
+      return;
+    }
+    const width = widthRef.current || window.innerWidth;
     // Where his finger let go of the strip, read once per tab change.
     const from = takeStripFrom() ?? startFrom;
     // The strip comes back already at rest where the move ended, so it is placed
     // in position with no work and no jump.
     if (from === null || Math.abs(from - tabIndex * width) < 1) {
-      placeStrip(track, width, tabIndex, false);
+      // A tap slides the strip to the tab instead of jumping to it. Jumping asked the
+      // browser to draw a whole page in a single frame, and that one frame was the
+      // pause he felt on the bar; sliding draws it as it moves, exactly like a swipe
+      // that he says is smooth. The first placement of a fresh shell never animates.
+      const first = previousTab.current === tabIndex;
+      previousTab.current = tabIndex;
+      placeStrip(track, width, tabIndex, !first);
       return;
     }
+    previousTab.current = tabIndex;
     track.style.transition = "none";
     track.style.transform = `translate3d(${from.toFixed(1)}px, 0, 0)`;
     let second = 0;
@@ -209,30 +239,59 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [tabIndex, startFrom]);
 
   // Only the tab he is on sets the height, so a short page does not leave empty
-  // space below it just because a longer one is mounted beside it.
+  // space below it just because a longer one is mounted beside it. Every page is
+  // watched from the moment the shell is built, so a tap writes the height it
+  // already knows instead of measuring the page it is about to show.
   useEffect(() => {
     const track = trackRef.current;
-    const page = pageRefs.current[tabIndex];
-    if (!track || !page) return;
-    const apply = () => {
-      track.style.height = `${page.offsetHeight}px`;
+    if (!track) return;
+    const applyKnown = () => {
+      const height = heightsRef.current[tabIndexRef.current];
+      if (height != null) track.style.height = `${height}px`;
     };
-    apply();
+    applyKnown();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(apply);
-    observer.observe(page);
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const index = pageRefs.current.indexOf(entry.target as HTMLDivElement);
+        if (index < 0) continue;
+        const height = entry.contentRect.height;
+        heightsRef.current[index] = height;
+        if (index === tabIndexRef.current) track.style.height = `${height}px`;
+      }
+    });
+    for (const page of pageRefs.current) if (page) observer.observe(page);
     return () => observer.disconnect();
-  }, [tabIndex]);
-
-  useEffect(() => {
-    const onResize = () => {
-      if (tabIndexRef.current < 0) return;
-      const width = stripRef.current?.clientWidth ?? window.innerWidth;
-      placeStrip(trackRef.current, width, tabIndexRef.current, false);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  // One watch on the strip keeps its width at hand for taps, the resize handler and
+  // the first paint, so none of them has to ask the browser mid-gesture.
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const read = () => {
+      widthRef.current = strip.clientWidth || window.innerWidth;
+      if (tabIndexRef.current < 0) return;
+      placeStrip(trackRef.current, widthRef.current, tabIndexRef.current, false);
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", read);
+      return () => window.removeEventListener("resize", read);
+    }
+    const observer = new ResizeObserver(read);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, []);
+
+  // The tab he moved to sets the strip's height from the size already watched, so a
+  // tap never measures the page it is about to show.
+  useEffect(() => {
+    const track = trackRef.current;
+    const height = heightsRef.current[tabIndex];
+    if (!track || height == null) return;
+    track.style.height = `${height}px`;
+  }, [tabIndex]);
 
   const { setTheme, resolvedMode, toggleColorMode, theme } = useTheme();
 
@@ -327,7 +386,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-hidden={i !== tabIndex}
                   style={{ contain: "layout paint" }}
                 >
-                  <Page />
+                  {Math.abs(i - tabIndex) <= 1 ? <Page /> : null}
                 </div>
               ))}
             </div>
