@@ -11,6 +11,7 @@ import { useMonth } from "@/lib/masroufi/month-store";
 import type { Expense } from "@/lib/masroufi/types";
 import { ExpenseForm } from "./expense-form";
 import { ExpenseRow } from "./expense-row";
+import { CategoryPicker } from "./category-picker";
 
 /** The periods he can pick: a month at a time up to a year, then everything. */
 const PERIODS = [
@@ -65,11 +66,6 @@ export function ExpensesView() {
     const scoped = filter === "all" ? source : source.filter((e) => e.categoryId === filter);
     return searchExpenses(scoped, query);
   }, [source, filter, query]);
-
-  const monthTotal = useMemo(
-    () => (data?.expenses ?? []).reduce((sum, expense) => sum + expense.amount, 0),
-    [data],
-  );
 
   if (!data?.household || !data.me) return null;
 
@@ -140,18 +136,14 @@ export function ExpensesView() {
             ) : null}
           </div>
         </div>
-        <InlineSelect
-          value={filter}
-          onChange={setFilter}
-          ariaLabel="تصفية حسب الفئة"
-          options={[
-            { value: "all", label: "كل الفئات", hint: formatMoney(monthTotal) },
-            ...data.categories.map((c) => ({
-              value: c.id,
-              label: c.name,
-              hint: formatMoney(c.spent),
-            })),
-          ]}
+        {/* The log filters by the same grid the expense form uses, so picking a
+            category looks and works the same in both places. «كل الفئات» clears it. */}
+        <CategoryPicker
+          categories={data.categories}
+          value={filter === "all" ? "" : filter}
+          onChange={(id) => setFilter(id || "all")}
+          label="تصفية حسب الفئة"
+          allowAll
         />
         {list.length === 0 ? (
           <p className="paper-card rounded-lg p-8 text-center text-sm text-muted">

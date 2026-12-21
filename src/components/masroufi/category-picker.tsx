@@ -6,28 +6,47 @@ import { orderCategoriesByUsage } from "@/lib/masroufi/category-order";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
 import { cn } from "@/lib/utils";
 
-export function CategoryPicker({ categories, value, onChange }: {
+export function CategoryPicker({ categories, value, onChange, label = "الفئة", allowAll = false, allLabel = "كل الفئات" }: {
   categories: Category[]; value: string; onChange: (id: string) => void;
+  /** The line above the grid, e.g. «الفئة» in the form or «تصفية حسب الفئة» in the log. */
+  label?: string;
+  /** Adds a «كل الفئات» cell that clears the choice, for a filter rather than a required pick. */
+  allowAll?: boolean;
+  allLabel?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const ordered = useMemo(() => orderCategoriesByUsage(categories), [categories]);
-  const frequent = ordered.filter((category) => (category.usageCount ?? 0) > 0).slice(0, 4);
+  // With «كل الفئات» in the first cell, three frequent categories keep the closed
+  // grid at one row of four.
+  const frequent = ordered.filter((category) => (category.usageCount ?? 0) > 0).slice(0, allowAll ? 3 : 4);
   const visible = open ? ordered : frequent;
   const selected = categories.find((category) => category.id === value);
   const SelectedIcon = selected ? resolveCategoryIcon(selected) : LayoutGrid;
   return (
-    <section className="rounded-lg border border-border bg-surface px-3 py-1.5" aria-label="الفئة">
+    <section className="rounded-lg border border-border bg-surface px-3 py-1.5" aria-label={label}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
         className="flex min-h-9 w-full items-center gap-2 rounded-md text-sm text-fg focus:outline-none focus:ring-2 focus:ring-primary/30">
         <SelectedIcon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-        <span className="flex-1 text-start font-medium">الفئة{selected ? `: ${selected.name}` : ""}</span>
+        <span className="flex-1 text-start font-medium">{label}{selected ? `: ${selected.name}` : allowAll ? `: ${allLabel}` : ""}</span>
         <span className="text-xs text-muted">{open ? "عرض الأكثر استخدامًا" : "عرض كل الفئات"}</span>
         <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
       </button>
       <div id={id}>
         
         <div role="group" aria-label="اختيار الفئة" className="grid grid-cols-4 gap-1 py-1">
+          {allowAll ? (
+            <button type="button" aria-pressed={value === ""} onClick={() => onChange("")}
+              className={cn("flex h-[90px] min-w-0 flex-col items-center justify-start gap-1 rounded-lg px-0.5 py-1.5 transition-colors", value === "" ? "text-primary" : "text-muted")}>
+              <span className={cn("relative grid size-12 shrink-0 place-items-center rounded-full border", value === "" ? "border-primary bg-primary-soft" : "border-border bg-bg-warm")}>
+                <LayoutGrid aria-hidden="true" className="size-6 shrink-0" />
+                {value === "" ? <Check aria-hidden="true" className="absolute -end-1 -top-1 size-3.5 rounded-full bg-surface p-0.5" /> : null}
+              </span>
+              <span className="w-full whitespace-nowrap text-center leading-4"
+                style={{ fontSize: `${allLabel.length > 13 ? 8 : allLabel.length > 10 ? 9 : 10}px` }}>{allLabel}</span>
+              <span aria-hidden="true" className="w-full text-center" style={{ fontSize: "7.5px", lineHeight: "9px" }}>&nbsp;</span>
+            </button>
+          ) : null}
           {visible.map((category) => {
             const Icon = resolveCategoryIcon(category);
             // One line per name and one height for every cell, so the icons line up in
@@ -48,7 +67,7 @@ export function CategoryPicker({ categories, value, onChange }: {
             </button>;
           })}
         </div>
-        {!categories.length ? <p className="py-2 text-xs text-muted">أضف فئة من إدارة الفئات قبل تسجيل مصروف.</p> : !open && !frequent.length ? <p className="py-2 text-xs text-muted">لا توجد فئات مستخدمة بعد. افتح كل الفئات للاختيار.</p> : null}
+        {!categories.length ? <p className="py-2 text-xs text-muted">أضف فئة من إدارة الفئات قبل تسجيل مصروف.</p> : !open && !frequent.length && !allowAll ? <p className="py-2 text-xs text-muted">لا توجد فئات مستخدمة بعد. افتح كل الفئات للاختيار.</p> : null}
         <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-muted"><span>{open ? "كل الفئات" : "الأكثر استخدامًا"}</span><Link to="/budget" className="inline-flex min-h-8 shrink-0 items-center font-medium text-primary hover:underline">إدارة الفئات</Link></div>
       </div>
     </section>
