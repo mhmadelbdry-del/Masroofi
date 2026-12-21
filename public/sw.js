@@ -11,7 +11,7 @@
    Pages answer from the network first and fall back to the last copy. The API and
    the auth flow are never served from a cache. */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const FILES = `masareefy-files-${VERSION}`;
 const PAGES = `masareefy-pages-${VERSION}`;
 const CORE = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
@@ -65,6 +65,10 @@ self.addEventListener("activate", (event) => {
         keys.filter((key) => key !== FILES && key !== PAGES).map((key) => caches.delete(key)),
       );
       await self.clients.claim();
+      // A new build is in charge: tell every open page so it reloads once onto the
+      // new bundle instead of keeping the old one for the rest of the session.
+      const windows = await self.clients.matchAll({ type: "window" });
+      windows.forEach((client) => client.postMessage({ type: "masroofi-sw-updated" }));
     })(),
   );
 });
@@ -96,7 +100,7 @@ function withTimeout(promise, ms) {
 async function page(request) {
   const cache = await caches.open(PAGES);
   try {
-    const response = await withTimeout(fetch(request), PAGE_TIMEOUT);
+    const response = await withTimeout(fetch(new Request(request, { cache: "no-store" })), PAGE_TIMEOUT);
     if (response && response.ok) {
       cache.put(request, response.clone()).catch(() => {});
     }

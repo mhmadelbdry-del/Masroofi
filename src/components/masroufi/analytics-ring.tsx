@@ -179,7 +179,7 @@ export function AnalyticsRing() {
   }
 
   return (
-    <section className="paper-card rounded-lg p-4" aria-label="شكل مصروف الشهر">
+    <section className="paper-card rounded-lg p-3" aria-label="شكل مصروف الشهر">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">{openGroup ? openGroup.name : "شكل الشهر"}</h2>

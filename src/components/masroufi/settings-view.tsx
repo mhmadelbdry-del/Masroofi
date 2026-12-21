@@ -12,7 +12,6 @@ import { useJoinRequestDetail, useMasroufiMutations, useSnapshot } from "@/lib/m
 import { BankSmsSettings } from "./bank-sms-settings";
 import { UndoDeletions } from "./undo-deletions";
 import { AppInfo } from "./app-info";
-import { NotificationsSettings } from "./notifications-settings";
 import { RecurringSettings } from "./recurring-settings";
 import { BackupSettings } from "./backup-settings";
 import { cn } from "@/lib/utils";
@@ -80,7 +79,6 @@ function NoHouseholdSettings({ userLabel }: { userLabel: string }) {
           {signingOut ? "جارٍ الخروج…" : "تسجيل الخروج"}
         </Button>
       </section>
-      <AppInfo />
     </div>
   );
 }
@@ -327,7 +325,6 @@ function HouseholdSettings({
       {/* Notifications only matter once someone else is actually in the book: a seat
           nobody has taken has nobody to notify about, so the card is not on screen
           at all until another member connects. */}
-      {data.members.some((member) => member.claimed && member.id !== data.me.memberId) ? <NotificationsSettings /> : null}
       <BankSmsSettings ownerKey={ownerKey} categories={data.categories} onSynced={mut.invalidate} />
       <ThemePicker defaultTheme={data.me.memberId === data.members[0]?.id ? "teal" : "pink"} />
 
@@ -470,7 +467,11 @@ function HouseholdSettings({
           {signingOut ? "جارٍ الخروج…" : "تسجيل الخروج"}
         </Button>
       </section>
-      <AppInfo />
+      {/* The version and «تحقق من التحديث» sit at the very end of the page, under
+          everything else, and only here. */}
+      <div className="border-t border-border/70 pt-4">
+        <AppInfo />
+      </div>
     </div>
   );
 }

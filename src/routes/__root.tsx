@@ -78,6 +78,21 @@ function RootDocument() {
   }, []);
 
   useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    if (!("serviceWorker" in navigator)) return;
+    // The worker posts this when a newer build takes over. Without it a phone that
+    // stays open keeps the bundle it started with, and a deploy never reaches it.
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "masroofi-sw-updated") return;
+      if (sessionStorage.getItem("masroofi-sw-reloaded") === "1") return;
+      sessionStorage.setItem("masroofi-sw-reloaded", "1");
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
     let inner = 0;
     const outer = requestAnimationFrame(() => {
       inner = requestAnimationFrame(() => document.documentElement.setAttribute("data-masroofi-painted", "ready"));

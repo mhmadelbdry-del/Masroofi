@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineSelect } from "@/components/ui/inline-select";
 import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
@@ -10,11 +11,22 @@ const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A
 const NAMED_LINES = 3;
 const OTHERS_KEY = "__others";
 
+/** How far back the trend line looks. The ring is the current month only. */
+const SPANS = [
+  // Two months is the floor: one point cannot draw a line.
+  { value: "2", label: "2", menuLabel: "آخر شهرين" },
+  { value: "3", label: "3", menuLabel: "آخر 3 شهور" },
+  { value: "6", label: "6", menuLabel: "آخر 6 شهور" },
+  { value: "12", label: "12", menuLabel: "آخر 12 شهر" },
+];
 const MONTHS = 6;
 /** The chart's own coordinates. The drawing scales with the card, the numbers do not. */
 const W = 360;
-const H = 220;
-const PAD = { top: 14, bottom: 28, left: 68, right: 10 };
+const H = 172;
+/* The numbers live inside the plot's own width: the axis takes a narrow column on the
+   left and the drawing runs to the card's edge on both sides, so nothing is padded
+   away and the chart never looks shifted off the card. */
+const PAD = { top: 8, bottom: 20, left: 46, right: 4 };
 
 /**
  * Spending month by month, one line per category kind. Time runs left to right:
@@ -22,7 +34,9 @@ const PAD = { top: 14, bottom: 28, left: 68, right: 10 };
  * amounts run up the left-hand axis where reading starts.
  */
 export function AnalyticsView() {
-  const { data, isLoading } = useGroupTrend(MONTHS);
+  // The dropdown belongs to the line chart alone: the ring stays on the current month.
+  const [span, setSpan] = useState(MONTHS);
+  const { data, isLoading } = useGroupTrend(span);
   const [selected, setSelected] = useState<number | null>(null);
   const months = data?.months ?? [];
   const allGroups = data?.groups ?? [];
@@ -102,16 +116,26 @@ export function AnalyticsView() {
   const point = selected === null ? null : months[selected];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
-        <h1 className="text-xl font-semibold">تحليل الإنفاق</h1>
-        <p className="mt-1 text-sm text-muted">آخر {MONTHS} شهور</p>
+        <h1 className="text-lg font-semibold">تحليل الإنفاق</h1>
+        <p className="text-xs text-muted">الشهر الحالي واتجاه الشهور اللي فاتت</p>
       </div>
 
       <AnalyticsRing />
 
-      <section className="paper-card rounded-lg p-4" aria-label="رسم بياني للإنفاق الشهري">
-        <ul className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      <section className="paper-card rounded-lg p-3" aria-label="رسم بياني للإنفاق الشهري">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-muted">مدى الرسم</span>
+          <InlineSelect
+            value={String(span)}
+            onChange={(next) => setSpan(Number(next))}
+            ariaLabel="مدى الرسم البياني"
+            className="w-28 shrink-0"
+            options={SPANS}
+          />
+        </div>
+        <ul className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
           {series.map((line) => (
             <li key={line.key} className="flex items-center gap-1.5">
               <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: line.color }} />
@@ -121,7 +145,7 @@ export function AnalyticsView() {
         </ul>
 
         {point ? (
-          <p className="mb-2 rounded-md bg-bg-warm/70 px-2 py-1 text-xs" aria-live="polite">
+          <p className="mb-1.5 rounded-md bg-bg-warm/70 px-2 py-0.5 text-[11px]" aria-live="polite">
             <span className="font-medium">{point.label}</span>
             {series.map((line) => (
               <span key={line.key} className="text-muted">
@@ -132,12 +156,12 @@ export function AnalyticsView() {
             ))}
           </p>
         ) : (
-          <p className="mb-2 text-xs text-muted">المس أي شهر على الرسم لعرض أرقامه.</p>
+          <p className="mb-1.5 text-[11px] text-muted">المس أي شهر على الرسم لعرض أرقامه.</p>
         )}
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full touch-pan-y select-none"
+          className="block w-full touch-pan-y select-none"
           role="img"
           aria-label="الإنفاق الشهري لكل مجموعة"
         >
@@ -155,7 +179,7 @@ export function AnalyticsView() {
               <text
                 x={PAD.left - 10}
                 y={y(value) + 4}
-                className="fill-current text-[11px] text-subtle"
+                className="fill-current text-[10px] text-subtle"
                 textAnchor="end"
               >
                 {formatMoney(value)}

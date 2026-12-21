@@ -438,6 +438,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }}
                   data-page-layer={TABS[i].to}
                   className="w-full shrink-0 px-4"
+                  style={{ willChange: "transform", transform: "translateZ(0)" }}
                   aria-hidden={i !== tabIndex}
                 >
                   <Page />

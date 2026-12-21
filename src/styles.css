@@ -175,6 +175,33 @@
    shadows under it (a close one and a wider one), no hard edge, no light rim. The
    active tab sits 1px higher with a wider shadow. Written in CSS, not classes, so
    the bar lights up on the same frame he taps. */
+/* The launch screen: one spinner on the app's background. */
+.splash-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid rgb(11 63 60 / 0.16);
+  border-top-color: var(--color-primary);
+  animation: splash-spin 0.9s linear infinite;
+}
+
+.theme-dark .splash-spinner {
+  border-color: rgb(141 240 230 / 0.18);
+  border-top-color: var(--color-primary);
+}
+
+@keyframes splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 .nav-item {
   color: var(--color-subtle);
   box-shadow:
