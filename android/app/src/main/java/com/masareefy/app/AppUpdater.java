@@ -152,23 +152,23 @@ final class AppUpdater {
 
     /** The offer the page is showing, so its two buttons can act on it. */
     private static volatile UpdateCheck.Info offered = null;
-    /** True once the page has the offer, so the shell never draws it twice. */
+    /** The version installed when the offer was made, for the page's second line. */
+    private static volatile String offeredCurrent = "";
+    /** True once the page has the offer, so it is never handed over twice. */
     private static volatile boolean offeredToPage = false;
-    /** How long the shell waits for the page to come up before falling back. */
-    private static final long PAGE_WAIT_MS = 4000L;
 
-    /**
-     * The page was just wired up: hand it an offer that arrived before it existed.
-     * The launch check runs before the WebView finishes loading, so this is the
-     * ordinary path, not an edge case.
-     */
+    /** The page is up: hand over anything found while it was still loading. */
+    static void pageReady() {
+        flushOffer(AppUpdaterPlugin.instance());
+    }
+
     static void flushOffer(AppUpdaterPlugin bridge) {
         UpdateCheck.Info info = offered;
         if (bridge == null || info == null || offeredToPage) {
             return;
         }
         offeredToPage = true;
-        bridge.notifyUpdate(payload(info, versionName(bridge.getActivity())));
+        bridge.notifyUpdate(payload(info, offeredCurrent));
     }
 
     private static com.getcapacitor.JSObject payload(UpdateCheck.Info info, String current) {
@@ -200,56 +200,14 @@ final class AppUpdater {
         if (activity.isFinishing()) {
             return;
         }
-        // The page draws the offer in the app's own window: same card, corners, font,
-        // buttons and dark mode as the rest of it. The shell only reports what it
-        // found. Without a page (an older deploy, or a shell with no bridge) the
-        // system dialog stays as the fallback, so an update is never lost.
+        // The offer is the page's window and nothing else: same card, corners, font,
+        // buttons and dark mode as the rest of the app. The shell only reports what
+        // it found. If the page is still loading the offer waits here; the page asks
+        // for it on its first handshake, and no system dialog is ever drawn.
         offered = info;
+        offeredCurrent = current;
         offeredToPage = false;
-        AppUpdaterPlugin bridge = AppUpdaterPlugin.instance();
-        if (bridge != null) {
-            offeredToPage = true;
-            bridge.notifyUpdate(payload(info, current));
-            return;
-        }
-        // No page yet (it is still loading, or the deploy is older than this shell):
-        // wait a moment for it, then fall back to the system dialog so an update is
-        // never lost. Whichever comes first wins; the other stands down.
-        MAIN.postDelayed(() -> {
-            try {
-                if (offeredToPage || offered != info || activity.isFinishing()) {
-                    return;
-                }
-                AppUpdaterPlugin late = AppUpdaterPlugin.instance();
-                if (late != null) {
-                    offeredToPage = true;
-                    late.notifyUpdate(payload(info, current));
-                    return;
-                }
-                showSystemOffer(activity, info, current);
-            } catch (Throwable ignored) {
-                // An offer must never take the app down.
-            }
-        }, PAGE_WAIT_MS);
-    }
-
-    /** The fallback for a shell with no page bridge. */
-    private static void showSystemOffer(final Activity activity, final UpdateCheck.Info info, final String current) {
-        if (activity.isFinishing()) {
-            return;
-        }
-        // Two answers and nothing else: update now, or later. «تأجيل» silences this
-        // version for good; tapping outside counts as the same answer, so an open
-        // never asks twice about a version he already waved away.
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(UpdateDialog.TITLE)
-                .setMessage(UpdateDialog.message(info, current))
-                .setPositiveButton(UpdateDialog.UPDATE, (d, which) -> download(activity, info))
-                .setNegativeButton(UpdateDialog.LATER, (d, which) -> decline(activity, info))
-                .setCancelable(true)
-                .create();
-        dialog.setOnCancelListener(d -> decline(activity, info));
-        dialog.show();
+        flushOffer(AppUpdaterPlugin.instance());
     }
 
     private static void decline(Activity activity, UpdateCheck.Info info) {

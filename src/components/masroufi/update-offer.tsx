@@ -4,6 +4,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   acceptUpdate,
   declineUpdate,
+  markUpdaterReady,
   onUpdateOffer,
   type UpdateOffer as Offer,
 } from "@/lib/masroufi/app-updater";
@@ -17,7 +18,13 @@ import {
 export function UpdateOffer() {
   const [offer, setOffer] = useState<Offer | null>(null);
 
-  useEffect(() => onUpdateOffer(setOffer), []);
+  // Listen first, then tell the shell the page is up: it cancels its fallback and
+  // hands over anything it found while the page was still loading.
+  useEffect(() => {
+    const off = onUpdateOffer(setOffer);
+    void markUpdaterReady();
+    return off;
+  }, []);
 
   const size = offer?.apkSize ? Math.max(1, Math.round(offer.apkSize / (1024 * 1024))) : null;
   const lines = offer

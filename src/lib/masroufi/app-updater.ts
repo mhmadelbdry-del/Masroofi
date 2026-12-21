@@ -22,6 +22,8 @@ type AppUpdaterNative = {
   accept(): Promise<void>;
   /** «تأجيل»: this version is never offered again. */
   decline(): Promise<void>;
+  /** The page is up and listening: the shell stops waiting and hands over any offer. */
+  ready(): Promise<void>;
   addListener(eventName: "update-available", listener: (offer: UpdateOffer) => void): Promise<{ remove: () => void }>;
 };
 
@@ -46,6 +48,16 @@ export function updaterSupported(): boolean {
  */
 export async function checkForUpdate(): Promise<UpdateStatus> {
   return AppUpdaterPlugin.check({ interactive: true });
+}
+
+/**
+ * Called once, as soon as the page is listening. Until this arrives the shell keeps
+ * a fallback alive in case no page ever shows; this call cancels it, so a found
+ * update can never be drawn twice.
+ */
+export async function markUpdaterReady(): Promise<void> {
+  if (!updaterSupported()) return;
+  await AppUpdaterPlugin.ready();
 }
 
 export async function acceptUpdate(): Promise<void> {

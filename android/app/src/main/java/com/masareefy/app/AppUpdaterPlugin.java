@@ -41,6 +41,16 @@ public class AppUpdaterPlugin extends Plugin {
         notifyListeners("update-available", data);
     }
 
+    /**
+     * The page's first handshake. From here on the page owns the update offer, so the
+     * shell cancels any fallback and hands over an offer that arrived before it loaded.
+     */
+    @PluginMethod
+    public void ready(final PluginCall call) {
+        AppUpdater.pageReady();
+        call.resolve();
+    }
+
     /** «تحديث» in the page's window: download now. */
     @PluginMethod
     public void accept(final PluginCall call) {
