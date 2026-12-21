@@ -446,24 +446,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <svg aria-hidden="true" focusable="false" width="0" height="0" className="absolute">
         <defs>
           <linearGradient id="nav-icon-idle" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
-            <stop offset="0%" stopColor="#b6bdb8" />
+            <stop offset="0%" stopColor="#96a09b" />
             <stop offset="45%" stopColor="#8a938f" />
-            <stop offset="100%" stopColor="#58635e" />
+            <stop offset="100%" stopColor="#7b8580" />
           </linearGradient>
           <linearGradient id="nav-icon-active" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
-            <stop offset="0%" stopColor="#3aa79f" />
+            <stop offset="0%" stopColor="#1a7c75" />
             <stop offset="45%" stopColor="#0e6b66" />
-            <stop offset="100%" stopColor="#064a46" />
+            <stop offset="100%" stopColor="#0a5b57" />
           </linearGradient>
           <linearGradient id="nav-icon-idle-dark" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
-            <stop offset="0%" stopColor="#9aa5a0" />
+            <stop offset="0%" stopColor="#79847f" />
             <stop offset="45%" stopColor="#6f7a76" />
-            <stop offset="100%" stopColor="#4c5651" />
+            <stop offset="100%" stopColor="#616c68" />
           </linearGradient>
           <linearGradient id="nav-icon-active-dark" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="22">
-            <stop offset="0%" stopColor="#8df0e6" />
+            <stop offset="0%" stopColor="#5fd8ce" />
             <stop offset="45%" stopColor="#33b3a9" />
-            <stop offset="100%" stopColor="#136e68" />
+            <stop offset="100%" stopColor="#1d837b" />
           </linearGradient>
         </defs>
       </svg>
@@ -488,7 +488,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 preload="viewport"
                 data-active={active ? "true" : "false"}
-                className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-colors duration-150"
+                className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-[color,box-shadow,transform] duration-150"
               >
                 <span className="nav-icon grid shrink-0 place-items-center">
                   <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />
