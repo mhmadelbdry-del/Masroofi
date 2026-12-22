@@ -881,75 +881,20 @@
   font-display: block;
 }
 
-/* Ruqaa across the whole sketch theme, not only the headings. A calligraphic face
-   sets much taller than a text face, so the line boxes get room: a short line-height
-   here is what made the letters collide in the preview. */
-.theme-sketch,
-.theme-sketch body,
-.theme-sketch button,
-.theme-sketch input,
-.theme-sketch textarea,
-.theme-sketch select {
-  --font-sans: "Ruqaa Sketch", "IBM Plex Sans Arabic", serif;
-  font-family: "Ruqaa Sketch", "IBM Plex Sans Arabic", serif;
-  line-height: 1.75;
-}
-
+/* Ruqaa where it is a display face, and only there. Aref Ruqaa is calligraphic:
+   its joins close up below roughly 20px, so body text and the small labels keep the
+   readable Arabic face and only the headings, the app name and the big amounts set
+   in ruqaa. Everything else stays at the sizes the theme already used. */
 .theme-sketch h1,
 .theme-sketch h2,
-.theme-sketch h3 {
+.theme-sketch h3,
+.theme-sketch .num,
+.theme-sketch .app-header .text-lg {
   font-family: "Ruqaa Sketch", "IBM Plex Sans Arabic", serif;
   letter-spacing: 0;
   line-height: 1.55;
-  font-weight: 700;
 }
 
-/* The faces that carry a fixed height of their own need a little more room so the
-   descenders of ruqaa do not touch the line under them. */
-.theme-sketch .hero-stat > span:first-child {
-  font-size: 9.5px;
-  line-height: 1.6;
-}
-
-/* Lemonada is wider than the default face: the small stat labels step down a
-   notch in the sketch theme so «إجمالي المصروف» keeps its one line. */
-.theme-sketch .hero-stat > span:first-child {
-  font-size: 9.5px;
-  letter-spacing: -0.1px;
-}
-
-/* Ruqaa sets far taller than a text face: at the sizes this app uses, the default
-   tight leading let the descenders of one line sit on the next. Every text line in
-   the sketch theme gets real room, and the smallest labels get a notch bigger so the
-   calligraphy stays readable. */
-.theme-sketch :where(p, span, li, label, a, button) {
-  line-height: 1.7;
-}
-
-.theme-sketch .hero-panel p,
-.theme-sketch .hero-panel > div > p {
-  line-height: 1.8;
-}
-
-/* Ruqaa needs a little more size than a text face before its letterforms resolve:
-   the two smallest steps in the app go up one notch inside the sketch theme. */
-.theme-sketch .text-xs {
-  font-size: 0.82rem;
-  line-height: 1.7;
-}
-
-.theme-sketch .text-sm {
-  font-size: 0.95rem;
-  line-height: 1.7;
-}
-
-.theme-sketch .text-\[11px\] {
-  font-size: 12.5px;
-  line-height: 1.65;
-}
-
-.theme-sketch .text-\[10px\],
-.theme-sketch .text-\[9px\] {
-  font-size: 11.5px;
-  line-height: 1.6;
+.theme-sketch .num {
+  line-height: 1.35;
 }
