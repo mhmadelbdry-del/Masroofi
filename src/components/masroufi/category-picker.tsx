@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useTheme } from "./theme";
 import { Check, ChevronDown, LayoutGrid } from "lucide-react";
 import type { Category } from "@/lib/masroufi/types";
 import { orderCategoriesByUsage } from "@/lib/masroufi/category-order";
@@ -14,6 +15,7 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
   allowAll?: boolean;
   allLabel?: string;
 }) {
+  const { theme } = useTheme();
   const id = useId();
   const [open, setOpen] = useState(false);
   const ordered = useMemo(() => orderCategoriesByUsage(categories), [categories]);
@@ -55,7 +57,10 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
             // One line per name and one height for every cell, so the icons line up in
             // both directions. A name that is longer than its cell gets a smaller face
             // instead of a second line or a row that is taller than its neighbours.
-            const nameSize = category.name.length > 13 ? 8 : category.name.length > 10 ? 9 : 10;
+            const baseSize = category.name.length > 13 ? 8 : category.name.length > 10 ? 9 : 10;
+            // Lemonada is wider than the default face at the same size, so the sketch
+            // theme steps the name down instead of letting it run past its cell.
+            const nameSize = theme === "sketch" ? Math.max(7, baseSize - 2) : baseSize;
             const usage = Math.max(0, Number(category.usageCount ?? 0) || 0);
             return <button key={category.id} type="button" aria-pressed={category.id === value} onClick={() => onChange(category.id)}
               className={cn("flex h-[90px] min-w-0 flex-col items-center justify-start gap-1 rounded-lg px-0.5 py-1.5 transition-colors", category.id === value ? "text-primary" : "text-muted")}>
