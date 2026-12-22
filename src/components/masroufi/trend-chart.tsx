@@ -46,7 +46,6 @@ export function TrendChart({
   return (
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          dir="ltr"
           style={{ direction: "ltr" }}
           className="block w-full touch-pan-y select-none"
           role="img"

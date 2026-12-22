@@ -111,10 +111,6 @@ export function AnalyticsView() {
     );
   }
 
-  // A round ceiling keeps the gridlines readable.
-  const step = max <= 500 ? 100 : max <= 2000 ? 500 : max <= 5000 ? 1000 : 5000;
-  const top = Math.ceil(max / step) * step;
-
   const point = selected === null ? null : months[selected];
 
   return (

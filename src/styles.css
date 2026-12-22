@@ -585,13 +585,6 @@
    hand-lettered headings. Scoped to .theme-sketch, so every other
    theme keeps its own look, and no layout is changed: this is a skin.
    ============================================================ */
-@font-face {
-  font-family: "Marhey Sketch";
-  src: url("/fonts/marhey-sketch-arabic.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
-
 .theme-sketch {
   --color-bg: #fbf6e9;
   --color-bg-warm: #f5eddb;
@@ -712,7 +705,6 @@
 /* Hand-lettered headings, with an ink stroke under the month title. */
 .theme-sketch h1,
 .theme-sketch h2 {
-  font-family: "Marhey Sketch", "IBM Plex Sans Arabic", sans-serif;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -782,7 +774,6 @@
 }
 
 .theme-sketch .app-header .text-lg {
-  font-family: "Marhey Sketch", "IBM Plex Sans Arabic", sans-serif;
   color: #22345c;
 }
 
@@ -871,4 +862,32 @@
 /* Dark sketch: the word in the header is ink too, so it has to light up with it. */
 .theme-dark.theme-sketch .app-header .text-lg {
   color: #dbe3f2;
+}
+
+/* Lemonada, the face he picked for the sketch theme: one variable Arabic file, so
+   every weight the theme uses (300 to 700) comes from the same download. */
+@font-face {
+  font-family: "Lemonada Sketch";
+  src: url("/fonts/lemonada-arabic.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: block;
+}
+
+/* All of the text in the sketch theme, not only the headings: the face is the theme. */
+.theme-sketch,
+.theme-sketch body,
+.theme-sketch button,
+.theme-sketch input,
+.theme-sketch textarea,
+.theme-sketch select {
+  --font-sans: "Lemonada Sketch", "IBM Plex Sans Arabic", sans-serif;
+  font-family: "Lemonada Sketch", "IBM Plex Sans Arabic", sans-serif;
+}
+
+.theme-sketch h1,
+.theme-sketch h2,
+.theme-sketch h3 {
+  font-family: "Lemonada Sketch", "IBM Plex Sans Arabic", sans-serif;
+  letter-spacing: 0;
 }
