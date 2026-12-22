@@ -885,9 +885,9 @@
    its joins close up below roughly 20px, so body text and the small labels keep the
    readable Arabic face and only the headings, the app name and the big amounts set
    in ruqaa. Everything else stays at the sizes the theme already used. */
-.theme-sketch h1,
-.theme-sketch h2,
-.theme-sketch h3,
+.theme-sketch .text-xl,
+.theme-sketch .text-2xl,
+.theme-sketch .text-3xl,
 .theme-sketch .num,
 .theme-sketch .app-header .text-lg {
   font-family: "Ruqaa Sketch", "IBM Plex Sans Arabic", serif;
