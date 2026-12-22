@@ -212,6 +212,10 @@ export function useMasroufiMutations() {
     // The undo list is its own query. Without this it only refreshed on window
     // focus, which a phone app never fires, so a fresh deletion looked missing.
     void qc.invalidateQueries({ queryKey: ["deletions"] });
+    // The analytics chart keeps its own answer for a minute. Without this, an
+    // expense added now left the chart and the ring reading zero until that
+    // minute ran out, which reads as a broken page.
+    void qc.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("group-trend") });
   };
 
   /**
