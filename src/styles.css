@@ -755,11 +755,7 @@
    on the bar's own paper 10.1:1. The dark counterpart keeps the same hue (228) and
    is lifted to #7d97ff, 6.0:1 on the near-black surface. */
 .theme-sketch .nav-item [data-label] {
-  color: #193183;
-}
-
-.theme-dark.theme-sketch .nav-item [data-label] {
-  color: #7d97ff;
+  color: var(--ink-blue);
 }
 
 .theme-sketch .nav-item[data-active="true"] {
@@ -793,7 +789,7 @@
 }
 
 .theme-sketch .app-header .text-lg {
-  color: #22345c;
+  color: var(--ink-blue);
 }
 
 .theme-sketch .app-header button,
@@ -884,7 +880,7 @@
 
 /* Dark sketch: the word in the header is ink too, so it has to light up with it. */
 .theme-dark.theme-sketch .app-header .text-lg {
-  color: #dbe3f2;
+  color: var(--ink-blue);
 }
 
 /* Lemonada, the face he picked for the sketch theme: one variable Arabic file, so
@@ -987,7 +983,25 @@
 /* The sketch theme's ink system. Headings take the black ink, every other
    element keeps the blue, and red is spent only on a limit that has been passed. */
 .theme-sketch {
+  /* Every piece of text in the theme is the royal blue he picked; the headings stay
+     black on top of it, and a limit that has been passed stays red. */
+  --ink-blue: #193183;
   --color-fg: var(--ink-blue);
+  --color-muted: var(--ink-blue);
+  --color-subtle: var(--ink-blue);
+  --color-hero-fg: var(--ink-blue);
+  --color-hero-muted: var(--ink-blue);
+}
+
+/* The dark block above sets these tokens itself and outranks the plain
+   .theme-sketch block, so they are set again here at the same weight. */
+.theme-dark.theme-sketch {
+  --ink-blue: #7d97ff;
+  --color-fg: var(--ink-blue);
+  --color-muted: var(--ink-blue);
+  --color-subtle: var(--ink-blue);
+  --color-hero-fg: var(--ink-blue);
+  --color-hero-muted: var(--ink-blue);
 }
 
 .theme-sketch :is(h1, h2, h3),
@@ -999,6 +1013,28 @@
 
 /* The card's own ink travels down as a variable, so a card that has passed its
    limit is red while a card nested inside it keeps the tone it earned itself. */
+/* The drawn line of every icon is the red ink. Icons that sit on a filled accent
+   button keep the button's own foreground, and a box drawn around an icon takes the
+   same red edge. */
+.theme-sketch svg.lucide {
+  color: var(--ink-red);
+  stroke: var(--ink-red);
+}
+
+.theme-sketch .bg-primary svg.lucide,
+.theme-sketch .text-primary-fg svg.lucide {
+  color: var(--color-primary-fg);
+  stroke: currentColor;
+}
+
+.theme-sketch .nav-item svg {
+  stroke: var(--ink-red);
+}
+
+.theme-sketch :is(button, span, div, a):has(> svg.lucide) {
+  border-color: var(--ink-red);
+}
+
 .theme-sketch [data-tone] {
   --card-ink: var(--ink-blue);
 }
