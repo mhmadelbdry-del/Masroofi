@@ -1013,12 +1013,13 @@
 
 /* The card's own ink travels down as a variable, so a card that has passed its
    limit is red while a card nested inside it keeps the tone it earned itself. */
-/* The drawn line of every icon is the red ink. Icons that sit on a filled accent
-   button keep the button's own foreground, and a box drawn around an icon takes the
-   same red edge. */
+/* The red is the frame, not the drawing: the circle or box an icon sits in takes the
+   red ink, and the glyph inside stays the heading black. An icon on a filled accent
+   button keeps the button's own foreground, and a filled button never takes the red
+   frame. */
 .theme-sketch svg.lucide {
-  color: var(--ink-red);
-  stroke: var(--ink-red);
+  color: var(--ink-black);
+  stroke: var(--ink-black);
 }
 
 .theme-sketch .bg-primary svg.lucide,
@@ -1028,10 +1029,10 @@
 }
 
 .theme-sketch .nav-item svg {
-  stroke: var(--ink-red);
+  stroke: var(--ink-black);
 }
 
-.theme-sketch :is(button, span, div, a):has(> svg.lucide) {
+.theme-sketch :is(button, span, div, a):has(> svg.lucide):not(.bg-primary):not([class*="bg-primary"]) {
   border-color: var(--ink-red);
 }
 
