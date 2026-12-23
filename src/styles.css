@@ -586,6 +586,11 @@
    theme keeps its own look, and no layout is changed: this is a skin.
    ============================================================ */
 .theme-sketch {
+  /* The three inks of the sketch theme: black for headings, blue for everything
+     else, red only for what has gone past its limit. Icons may mix all three. */
+  --ink-black: #14181f;
+  --ink-blue: #26365c;
+  --ink-red: #b02a1e;
   --color-bg: #fbf6e9;
   --color-bg-warm: #f5eddb;
   --color-surface: #fdf8ec;
@@ -797,6 +802,10 @@
    stays the cool panel, the savings goal stays the warm rose, mustard stays the
    accent. */
 .theme-dark.theme-sketch {
+  /* On the dark paper the three inks invert so each keeps its job. */
+  --ink-black: #f2f5fa;
+  --ink-blue: #c2d0e8;
+  --ink-red: #f2918a;
   --color-bg: #161a20;
   --color-bg-warm: #1e242d;
   --color-surface: #1b2029;
@@ -960,6 +969,38 @@
 .theme-sketch .text-\[11px\] { font-size: 12.5px; line-height: 1.55; }
 .theme-sketch .text-\[10px\],
 .theme-sketch .text-\[9px\] { font-size: 11.5px; line-height: 1.5; }
+
+/* The sketch theme's ink system. Headings take the black ink, every other
+   element keeps the blue, and red is spent only on a limit that has been passed. */
+.theme-sketch {
+  --color-fg: var(--ink-blue);
+}
+
+.theme-sketch :is(h1, h2, h3),
+.theme-sketch .text-xl,
+.theme-sketch .text-2xl,
+.theme-sketch .text-3xl {
+  color: var(--ink-black);
+}
+
+/* The card's own ink travels down as a variable, so a card that has passed its
+   limit is red while a card nested inside it keeps the tone it earned itself. */
+.theme-sketch [data-tone] {
+  --card-ink: var(--ink-blue);
+}
+
+.theme-sketch [data-tone="over"] {
+  --card-ink: var(--ink-red);
+}
+
+.theme-sketch [data-tone] :is(.text-fg, .text-muted, .text-subtle, .num, p, span) {
+  color: var(--card-ink);
+}
+
+.theme-sketch [data-over="true"],
+.theme-sketch [data-over="true"] :is(.num, span, p, .text-fg, .text-muted, .text-subtle) {
+  color: var(--ink-red);
+}
 
 /* Ruqaa where it is a display face, and only there. Aref Ruqaa is calligraphic:
    its joins close up below roughly 20px, so body text and the small labels keep the

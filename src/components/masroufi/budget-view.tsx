@@ -157,7 +157,7 @@ export function BudgetView() {
         ) : (
           <div className="space-y-3">
             {visibleGroups.map((group) => (
-              <article key={group.id} className="paper-card rounded-lg p-4">
+              <article key={group.id} data-tone={group.tone} className="paper-card rounded-lg p-4">
                 <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"

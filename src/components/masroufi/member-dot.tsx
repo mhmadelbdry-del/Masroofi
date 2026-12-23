@@ -1,24 +1,29 @@
 import { cn } from "@/lib/utils";
 import { genderOf } from "@/lib/masroufi/gender";
 
-/** ♂ — a circle with the arrow leaving it at the top right. */
-function MaleMark({ className }: { className?: string }) {
+/**
+ * Head and shoulders, drawn in the same ink line as the rest of the sketch
+ * theme. Two shapes only, because the chip draws this at 16px: a head and the
+ * shoulders under it, and for a woman a hair shape that falls past the jaw.
+ */
+function ManAvatar({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-      <circle cx="9.5" cy="14.5" r="5" />
-      <path d="M13.2 10.8 19.5 4.5" />
-      <path d="M15.4 4.5h4.1v4.1" />
+    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="currentColor">
+      <circle cx="12" cy="8.3" r="3.9" />
+      <path d="M12 13.4c-3.9 0-7 2.7-7 6.5 0 .3.2.5.5.5h13c.3 0 .5-.2.5-.5 0-3.8-3.1-6.5-7-6.5Z" />
     </svg>
   );
 }
 
-/** ♀ — a circle with the stem and crossbar under it. */
-function FemaleMark({ className }: { className?: string }) {
+function WomanAvatar({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
-      <circle cx="12" cy="9" r="5" />
-      <path d="M12 14v6" />
-      <path d="M9.2 17.4h5.6" />
+    <svg viewBox="0 0 24 24" aria-hidden className={className} fill="currentColor">
+      {/* Solid shapes, not lines: at the chip's 16px the outline version closed up
+          into a smudge. The hair sits behind the head in a lighter ink so the two
+          shapes stay apart. */}
+      <rect opacity={0.5} x={7.3} y={3.5} width={9.4} height={13} rx={4.7} />
+      <circle cx="12" cy="9" r="3.4" />
+      <path d="M12 13.9c-3.6 0-6.5 2.5-6.5 6 0 .3.2.5.5.5h12c.3 0 .5-.2.5-.5 0-3.5-2.9-6-6.5-6Z" />
     </svg>
   );
 }
@@ -43,7 +48,7 @@ export function MemberDot({
   const gender = answered ?? genderOf(name);
   const initial = name.trim().charAt(0) || "؟";
   const dim = size === "sm" ? "size-7" : "size-9";
-  const mark = size === "sm" ? "size-[15px]" : "size-[18px]";
+  const mark = size === "sm" ? "size-[18px]" : "size-[22px]";
   return (
     <span
       className={cn(
@@ -59,9 +64,9 @@ export function MemberDot({
       data-gender={gender}
     >
       {gender === "female" ? (
-        <FemaleMark className={mark} />
+        <WomanAvatar className={mark} />
       ) : gender === "male" ? (
-        <MaleMark className={mark} />
+        <ManAvatar className={mark} />
       ) : (
         initial
       )}

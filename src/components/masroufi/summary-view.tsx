@@ -111,7 +111,10 @@ export function SummaryView() {
           <div className="flex min-w-0 flex-col justify-center py-0.5">
             <p className="text-sm leading-snug text-hero-muted">المتبقي للإنفاق لتحقيق هدف الادخار</p>
             {/* A long or negative amount steps down instead of running into the ring. */}
-            <p className={`num mt-3 whitespace-nowrap font-semibold tracking-tight ${remainingSize}`}>
+            <p
+              data-over={remaining < 0 ? "true" : undefined}
+              className={`num mt-3 whitespace-nowrap font-semibold tracking-tight ${remainingSize}`}
+            >
               {remainingText}
             </p>
             <div className="mt-3 space-y-2">

@@ -28,6 +28,7 @@ export function CategoryBar({
   const Icon = resolveCategoryIcon(category);
   return (
     <article
+      data-tone={tone}
       className={cn(
         "relative",
         nested ? "rounded-lg border border-border p-3" : "paper-card rounded-lg p-4",
