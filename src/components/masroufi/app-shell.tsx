@@ -223,8 +223,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       nav.querySelectorAll<HTMLElement>("[data-tab]").forEach((item) => {
         const label = item.querySelector<HTMLElement>("[data-label]");
         if (!label) return;
-        const available = item.clientWidth - 14;
-        let size = 10;
+        const available = item.clientWidth - 6;
+        let size = 11;
         label.style.fontSize = `${size}px`;
         // The span is inline-block, so its width is the words themselves and not the
         // button: that is what makes this a measurement of the text.
@@ -483,7 +483,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </defs>
       </svg>
 
-      <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
+      <nav className="app-nav pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-2">
         <div
           ref={navRef}
           className="nav-float pointer-events-auto flex w-full max-w-md items-stretch justify-between gap-1 rounded-xl px-1.5 py-2"
@@ -503,7 +503,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }}
                 preload="viewport"
                 data-active={active ? "true" : "false"}
-                className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0.5 py-1 text-center text-[10px] font-medium leading-tight transition-[color,box-shadow,transform] duration-150"
+                className="nav-item flex h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-[10px] px-0 py-1 text-center text-[11px] font-medium leading-tight transition-[color,box-shadow,transform] duration-150"
               >
                 <span className="nav-icon grid shrink-0 place-items-center">
                   <Icon className="size-5 shrink-0" strokeWidth={active ? 2.2 : 1.8} />

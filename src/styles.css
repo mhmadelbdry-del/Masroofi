@@ -748,6 +748,12 @@
   box-shadow: none;
 }
 
+/* The blue ink shows up where it is always on screen: the tab names. The active tab
+   is still told apart by its mint pill and its ink border, not by the colour. */
+.theme-sketch .nav-item [data-label] {
+  color: var(--ink-blue);
+}
+
 .theme-sketch .nav-item[data-active="true"] {
   color: var(--color-fg);
   background: var(--sketch-mint);
