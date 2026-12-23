@@ -180,12 +180,61 @@ final class AppUpdater {
         return data;
     }
 
-    static void acceptOffer(Activity activity) {
+    /**
+     * The page's own «تحقق من التحديث» asks through the bridge, so the shell never saw
+     * the answer itself. Recording it here is what makes the window's «تحديث» work:
+     * without it the offer lived only in the page and the button had nothing to start.
+     */
+    static void remember(UpdateCheck.Info info, String current) {
+        offered = info;
+        offeredCurrent = current;
+        offeredToPage = true;
+    }
+
+    static void acceptOffer(final Activity activity) {
+        if (activity == null) {
+            return;
+        }
         UpdateCheck.Info info = offered;
         offered = null;
-        if (info != null && activity != null) {
+        if (info != null) {
             download(activity, info);
+            return;
         }
+        // Nothing recorded (an older page, or a window left over from a check that has
+        // since been cleared): ask the feed again rather than doing nothing at all.
+        if (busy) {
+            Toast.makeText(activity, "في شغل شغال على التحديث، استنى ثانية", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
+        final String current = versionName(activity);
+        new Thread(() -> {
+            UpdateCheck.Info found = null;
+            Exception failure = null;
+            try {
+                found = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+            } catch (Exception e) {
+                failure = e;
+            }
+            final UpdateCheck.Info result = found;
+            final Exception error = failure;
+            MAIN.post(() -> {
+                busy = false;
+                if (activity.isFinishing()) {
+                    return;
+                }
+                if (error != null) {
+                    Toast.makeText(activity, "مفيش اتصال بالإنترنت دلوقتي، جرّب تاني بعدين", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (result == null) {
+                    Toast.makeText(activity, "عندك آخر نسخة (" + current + ")", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                download(activity, result);
+            });
+        }, "masroufi-update-accept").start();
     }
 
     static void declineOffer(Activity activity) {
@@ -218,10 +267,22 @@ final class AppUpdater {
         if (activity.isFinishing()) {
             return;
         }
-        // A download is already running, or an APK is already with the installer: a
-        // second one would fail and put a failure message over the install sheet.
-        if (busy || prefs(activity).getString(KEY_PENDING, null) != null) {
+        // A download is already running: say so instead of doing nothing.
+        if (busy) {
+            Toast.makeText(activity, "التحميل شغال، استنى لما يخلص", Toast.LENGTH_SHORT).show();
             return;
+        }
+        // An APK already handed to the installer is reused, but only while it is still
+        // on disk. A path left behind by a cancelled or failed install used to block
+        // every later update silently, which is exactly how the button looked dead.
+        String pending = prefs(activity).getString(KEY_PENDING, null);
+        if (pending != null) {
+            File ready = new File(pending);
+            if (ready.exists() && ready.length() > 0) {
+                install(activity, ready);
+                return;
+            }
+            prefs(activity).edit().remove(KEY_PENDING).apply();
         }
         busy = true;
         final ProgressDialog progress = new ProgressDialog(activity);

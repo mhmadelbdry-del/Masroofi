@@ -83,6 +83,11 @@ public class AppUpdaterPlugin extends Plugin {
         new Thread(() -> {
             try {
                 UpdateCheck.Info info = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+                // The answer is handed to the page, which draws the window. Recording it
+                // in the shell too is what lets that window's «تحديث» start the download.
+                if (info != null) {
+                    AppUpdater.remember(info, current);
+                }
                 JSObject result = new JSObject();
                 result.put("currentVersionName", current);
                 result.put("available", info != null);
