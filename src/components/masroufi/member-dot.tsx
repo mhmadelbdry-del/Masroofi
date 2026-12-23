@@ -50,9 +50,9 @@ export function MemberDot({
         "grid place-items-center rounded-full font-semibold",
         dim,
         gender === "unknown" && (size === "sm" ? "text-xs" : "text-sm"),
-        // Solid, always: the soft fill left the mark nearly invisible against the
-        // header's paper in the sketch theme.
-        "bg-primary text-primary-fg",
+        // Ink on paper, not the accent: in the sketch theme the accent fill is pale
+        // and a white mark on it disappears. This reads in both modes.
+        "bg-fg/10 text-fg ring-1 ring-fg/20",
       )}
       title={name}
       aria-label={gender === "female" ? `${name} — أنثى` : gender === "male" ? `${name} — ذكر` : name}
