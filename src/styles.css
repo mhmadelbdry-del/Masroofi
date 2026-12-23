@@ -750,10 +750,16 @@
 
 /* The blue ink shows up where it is always on screen: the tab names. The active tab
    is still told apart by its mint pill and its ink border, not by the colour.
-   The colour is the ink token itself — the same blue the card outlines and the chip
-   ring are drawn with (#2b3f6b on paper, #8598bd in dark), not a new blue. */
+   The tab names take the royal blue from his own sample (#193183, hue 226): the ink
+   token is darker and read as black at 11px. Contrast on the cream paper 10.9:1 and
+   on the bar's own paper 10.1:1. The dark counterpart keeps the same hue (228) and
+   is lifted to #7d97ff, 6.0:1 on the near-black surface. */
 .theme-sketch .nav-item [data-label] {
-  color: var(--sketch-ink);
+  color: #193183;
+}
+
+.theme-dark.theme-sketch .nav-item [data-label] {
+  color: #7d97ff;
 }
 
 .theme-sketch .nav-item[data-active="true"] {
