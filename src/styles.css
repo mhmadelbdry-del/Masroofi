@@ -697,6 +697,10 @@
 
 /* The three blocks under the ring: paper, paper, and the goal in rose. */
 .theme-sketch .hero-stat {
+  /* The three blocks are paper, paper and rose: the rose one used to keep a white
+     text colour from the danger variant and its number vanished on the pink. In this
+     theme the text is the ink, so every one of the three reads. */
+  color: var(--ink-black);
   background-color: var(--sketch-paper);
   border: 1.5px solid var(--sketch-ink);
   border-radius: 16px 12px 15px 13px / 13px 15px 12px 16px;
@@ -755,7 +759,7 @@
    on the bar's own paper 10.1:1. The dark counterpart keeps the same hue (228) and
    is lifted to #7d97ff, 6.0:1 on the near-black surface. */
 .theme-sketch .nav-item [data-label] {
-  color: var(--ink-blue);
+  color: var(--ink-black);
 }
 
 .theme-sketch .nav-item[data-active="true"] {
@@ -789,7 +793,7 @@
 }
 
 .theme-sketch .app-header .text-lg {
-  color: var(--ink-blue);
+  color: var(--ink-black);
 }
 
 .theme-sketch .app-header button,
@@ -880,7 +884,7 @@
 
 /* Dark sketch: the word in the header is ink too, so it has to light up with it. */
 .theme-dark.theme-sketch .app-header .text-lg {
-  color: var(--ink-blue);
+  color: var(--ink-black);
 }
 
 /* Lemonada, the face he picked for the sketch theme: one variable Arabic file, so
@@ -986,29 +990,29 @@
   /* Every piece of text in the theme is the royal blue he picked; the headings stay
      black on top of it, and a limit that has been passed stays red. */
   --ink-blue: #193183;
-  --color-fg: var(--ink-blue);
-  --color-muted: var(--ink-blue);
-  --color-subtle: var(--ink-blue);
-  --color-hero-fg: var(--ink-blue);
-  --color-hero-muted: var(--ink-blue);
+  --color-fg: var(--ink-black);
+  --color-muted: var(--ink-black);
+  --color-subtle: var(--ink-black);
+  --color-hero-fg: var(--ink-black);
+  --color-hero-muted: var(--ink-black);
 }
 
 /* The dark block above sets these tokens itself and outranks the plain
    .theme-sketch block, so they are set again here at the same weight. */
 .theme-dark.theme-sketch {
   --ink-blue: #7d97ff;
-  --color-fg: var(--ink-blue);
-  --color-muted: var(--ink-blue);
-  --color-subtle: var(--ink-blue);
-  --color-hero-fg: var(--ink-blue);
-  --color-hero-muted: var(--ink-blue);
+  --color-fg: var(--ink-black);
+  --color-muted: var(--ink-black);
+  --color-subtle: var(--ink-black);
+  --color-hero-fg: var(--ink-black);
+  --color-hero-muted: var(--ink-black);
 }
 
-.theme-sketch :is(h1, h2, h3),
-.theme-sketch .text-xl,
-.theme-sketch .text-2xl,
-.theme-sketch .text-3xl {
-  color: var(--ink-black);
+/* The blue belongs to the card headings themselves, not to a font size: the same
+   .text-2xl is a heading in one place and a big amount in another, and the amounts
+   are body text (black) with the rest. */
+.theme-sketch :is(h1, h2, h3) {
+  color: var(--ink-blue);
 }
 
 /* The card's own ink travels down as a variable, so a card that has passed its
@@ -1037,7 +1041,7 @@
 }
 
 .theme-sketch [data-tone] {
-  --card-ink: var(--ink-blue);
+  --card-ink: var(--ink-black);
 }
 
 .theme-sketch [data-tone="over"] {
