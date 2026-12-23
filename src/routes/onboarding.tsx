@@ -25,6 +25,9 @@ function OnboardingForm() {
   const [partnerName, setPartnerName] = useState("");
   const [income, setIncome] = useState("");
   const [goal, setGoal] = useState("");
+  // Asked here rather than guessed: the avatar beside each name shows it.
+  const [selfGender, setSelfGender] = useState<"male" | "female">("male");
+  const [partnerGender, setPartnerGender] = useState<"male" | "female">("female");
 
   if (isPending) return <Splash />;
   if (data?.household) return <Navigate to="/" />;
@@ -52,6 +55,8 @@ function OnboardingForm() {
             await mut.create.mutateAsync({
               selfName: selfName.trim(),
               partnerName: partnerName.trim(),
+              selfGender,
+              partnerGender,
               monthlyIncome: Number(income) || 0,
               savingsGoal: Number(goal) || 0,
             });
@@ -68,6 +73,14 @@ function OnboardingForm() {
         <div className="space-y-1.5">
           <Label htmlFor="partner">اسم زوجتك / زوجك</Label>
           <Input id="partner" value={partnerName} onChange={(e) => setPartnerName(e.target.value)} required />
+        </div>
+        <div className="space-y-1.5">
+          <Label>أنت</Label>
+          <GenderPick value={selfGender} onChange={setSelfGender} name="self-gender" />
+        </div>
+        <div className="space-y-1.5">
+          <Label>شريكك</Label>
+          <GenderPick value={partnerGender} onChange={setPartnerGender} name="partner-gender" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="income">الراتب الشهري الحالي</Label>
@@ -88,5 +101,43 @@ function OnboardingForm() {
         </Link>
       </p>
     </main>
+  );
+}
+
+/** ذكر / أنثى — two buttons, one answer, used for the avatar. */
+function GenderPick({
+  value,
+  onChange,
+  name,
+}: {
+  value: "male" | "female";
+  onChange: (value: "male" | "female") => void;
+  name: string;
+}) {
+  const options: { key: "male" | "female"; label: string }[] = [
+    { key: "male", label: "ذكر" },
+    { key: "female", label: "أنثى" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={name}>
+      {options.map((option) => (
+        <button
+          key={option.key}
+          type="button"
+          role="radio"
+          aria-checked={value === option.key}
+          data-gender-option={option.key}
+          onClick={() => onChange(option.key)}
+          className={
+            "rounded-md border px-3 py-2 text-sm font-medium transition-colors " +
+            (value === option.key
+              ? "border-primary bg-primary text-primary-fg"
+              : "border-border bg-surface text-fg")
+          }
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
   );
 }

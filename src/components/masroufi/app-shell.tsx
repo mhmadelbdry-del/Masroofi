@@ -390,7 +390,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {me ? (
             <span className="flex items-center gap-2 rounded-full bg-surface py-1 pr-1 pl-3 shadow-card">
               <span className="text-xs font-medium text-muted">{me.name}</span>
-              <MemberDot name={me.name} size="sm" active />
+              <MemberDot name={me.name} gender={me.gender} size="sm" active />
             </span>
           ) : null}
           <button

@@ -19,7 +19,7 @@ export function ExpenseForm({
   submitLabel = "حفظ المصروف",
 }: {
   categories: Category[];
-  me: Member | { name: string };
+  me: Member | { name: string; gender?: "male" | "female" | null };
   pending?: boolean;
   submitLabel?: string;
   initial?: { description: string; amount?: number; categoryId?: string; occurredAt?: string };
@@ -149,7 +149,7 @@ export function ExpenseForm({
         <span className="text-xs text-muted">يُسجَّل تلقائياً باسم المستخدم الحالي</span>
         <span className="flex items-center gap-2 text-sm font-medium text-primary">
           {me.name}
-          <MemberDot name={me.name} size="sm" active />
+          <MemberDot name={me.name} gender={me.gender} size="sm" active />
         </span>
       </div>
       {error ? (

@@ -550,6 +550,8 @@ export function useMasroufiMutations() {
       partnerName: string;
       monthlyIncome: number;
       savingsGoal: number;
+      selfGender?: "male" | "female" | null;
+      partnerGender?: "male" | "female" | null;
     }) => createHousehold({ data }),
     onSuccess: () => {
       void invalidate();

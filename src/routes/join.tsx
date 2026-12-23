@@ -106,7 +106,7 @@ function JoinForm() {
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <MemberDot name={m.name} size="sm" active={memberId === m.id} />
+                  <MemberDot name={m.name} gender={m.gender} size="sm" active={memberId === m.id} />
                   {m.name}
                 </span>
                 {m.claimed ? <span className="text-xs">مرتبط بحساب</span> : null}

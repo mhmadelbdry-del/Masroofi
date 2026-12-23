@@ -39,6 +39,7 @@ type MembershipRow = {
   household_id: string;
   member_id: string;
   member_name: string;
+  member_gender: string | null;
   monthly_income: string | number;
   savings_goal: string | number;
   join_code: string;
@@ -59,6 +60,7 @@ async function membership(
       hu.household_id,
       hu.member_id,
       m.name as member_name,
+      m.gender as member_gender,
       coalesce(bh.monthly_income, h.monthly_income) as monthly_income,
       coalesce(bh.savings_goal, h.savings_goal) as savings_goal,
       h.join_code,
@@ -153,16 +155,22 @@ async function recordCategoryLimit(
   `;
 }
 
+function asGender(value: string | null | undefined): "male" | "female" | null {
+  return value === "male" || value === "female" ? value : null;
+}
+
 async function loadMembers(sql: Sql, householdId: string): Promise<Member[]> {
   const rows = await sql<{
     id: string;
     name: string;
+    gender: string | null;
     sort_order: number;
     claimed: boolean | string | number;
   }>`
     select
       m.id,
       m.name,
+      m.gender,
       m.sort_order,
       exists(select 1 from household_users u where u.member_id = m.id) as claimed
     from household_members m
@@ -172,6 +180,7 @@ async function loadMembers(sql: Sql, householdId: string): Promise<Member[]> {
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    gender: asGender(r.gender),
     sortOrder: num(r.sort_order),
     claimed: r.claimed === true || r.claimed === "t" || r.claimed === "true",
   }));
@@ -454,7 +463,7 @@ async function loadSnapshot(
       joinCode: mine.join_code,
     },
     members,
-    me: { memberId: mine.member_id, name: mine.member_name },
+    me: { memberId: mine.member_id, name: mine.member_name, gender: asGender(mine.member_gender) },
     isOwner: mine.owner_user_id === userId,
   joinRequests,
   pendingJoinRequest,
@@ -484,6 +493,9 @@ export const getMonthSnapshot = createServerFn({ method: "GET" })
 const createHouseholdInput = z.object({
   selfName: z.string().trim().min(1).max(40),
   partnerName: z.string().trim().min(1).max(40),
+  /** Asked in the form, because the avatar beside each name shows it. */
+  selfGender: z.enum(["male", "female"]).nullish(),
+  partnerGender: z.enum(["male", "female"]).nullish(),
   monthlyIncome: z.number().min(0).max(10_000_000),
   savingsGoal: z.number().min(0).max(10_000_000),
 });
@@ -588,10 +600,10 @@ export const createHousehold = createServerFn({ method: "POST" })
       values (${householdId}, ${data.monthlyIncome}, ${data.savingsGoal}, ${code}, ${context.userId})
     `;
     await sql`
-      insert into household_members (id, household_id, name, sort_order)
+      insert into household_members (id, household_id, name, gender, sort_order)
       values
-        (${selfId}, ${householdId}, ${data.selfName}, 0),
-        (${partnerId}, ${householdId}, ${data.partnerName}, 1)
+        (${selfId}, ${householdId}, ${data.selfName}, ${data.selfGender ?? null}, 0),
+        (${partnerId}, ${householdId}, ${data.partnerName}, ${data.partnerGender ?? null}, 1)
     `;
     await sql`
       insert into household_users (user_id, household_id, member_id)

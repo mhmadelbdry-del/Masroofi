@@ -11,6 +11,8 @@ export type CategoryGroup = {
 export type Member = {
   id: string;
   name: string;
+  /** Answered when the household was set up; null on an account from before that. */
+  gender: "male" | "female" | null;
   sortOrder: number;
   claimed: boolean;
 };
@@ -117,7 +119,7 @@ export type RecurringExpense = {
 export type MonthSnapshot = {
   household: Household | null;
   members: Member[];
-  me: { memberId: string; name: string } | null;
+  me: { memberId: string; name: string; gender: "male" | "female" | null } | null;
   isOwner: boolean;
   joinRequests: JoinRequest[];
   pendingJoinRequest: JoinRequest | null;
