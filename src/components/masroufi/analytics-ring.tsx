@@ -27,6 +27,8 @@ const BADGE = 26;
 const LABEL_W = 58;
 const LABEL_H = 46;
 const LABEL_GAP = 5;
+/** Extra room between a left-hand label block and its slice. */
+const LEFT_CLEARANCE = 9;
 /** The whole thing, badges and names included. */
 const EXTENT = RADIUS + BADGE / 2 + 2;
 
@@ -146,7 +148,10 @@ export function AnalyticsRing() {
         lx = bx + BADGE / 2 + LABEL_GAP;
         maxX = Math.max(maxX, lx + LABEL_W);
       } else {
-        lx = bx - BADGE / 2 - LABEL_GAP - LABEL_W;
+        // The name, the amount and the percentage are one right-aligned block, so the
+        // percentage is the line nearest the ring. The left-hand block is pushed out by
+        // a little more so that number clears its own slice instead of touching it.
+        lx = bx - BADGE / 2 - LABEL_GAP - LABEL_W - LEFT_CLEARANCE;
         minX = Math.min(minX, lx);
       }
     } else {

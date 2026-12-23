@@ -49,7 +49,7 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
                 {value === "" ? <Check aria-hidden="true" className="absolute -end-1 -top-1 size-3.5 rounded-full bg-surface p-0.5" /> : null}
               </span>
               <span className="w-full whitespace-nowrap text-center leading-4"
-                style={{ fontSize: `${allLabel.length > 13 ? 8 : allLabel.length > 10 ? 9 : 10}px` }}>{allLabel}</span>
+                style={{ fontSize: `${allLabel.length > 13 ? 10 : allLabel.length > 10 ? 11 : 12}px` }}>{allLabel}</span>
             </button>
           ) : null}
           {visible.map((category) => {
@@ -57,10 +57,12 @@ export function CategoryPicker({ categories, value, onChange, label = "الفئ�
             // One line per name and one height for every cell, so the icons line up in
             // both directions. A name that is longer than its cell gets a smaller face
             // instead of a second line or a row that is taller than its neighbours.
-            const baseSize = category.name.length > 13 ? 8 : category.name.length > 10 ? 9 : 10;
+            // Two steps larger than before: the names under the circles were the
+            // smallest text on the screen and hard to read at arm's length.
+            const baseSize = category.name.length > 13 ? 10 : category.name.length > 10 ? 11 : 12;
             // Lemonada is wider than the default face at the same size, so the sketch
-            // theme steps the name down instead of letting it run past its cell.
-            const nameSize = theme === "sketch" ? Math.max(7, baseSize - 2) : baseSize;
+            // theme steps the name down one instead of letting it run past its cell.
+            const nameSize = theme === "sketch" ? Math.max(9, baseSize - 1) : baseSize;
             const usage = Math.max(0, Number(category.usageCount ?? 0) || 0);
             return <button key={category.id} type="button" aria-pressed={category.id === value} onClick={() => onChange(category.id)}
               className={cn("flex h-[90px] min-w-0 flex-col items-center justify-start gap-1 rounded-lg px-0.5 py-1.5 transition-colors", category.id === value ? "text-primary" : "text-muted")}>

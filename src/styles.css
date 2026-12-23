@@ -588,7 +588,7 @@
 .theme-sketch {
   /* The three inks of the sketch theme: black for headings, blue for everything
      else, red only for what has gone past its limit. Icons may mix all three. */
-  --ink-black: #14181f;
+  --ink-black: #0a0a0a;
   --ink-blue: #26365c;
   --ink-red: #b02a1e;
   --color-bg: #fbf6e9;
