@@ -36,9 +36,18 @@ public class AppUpdaterPlugin extends Plugin {
         }
     }
 
-    /** The offer the page should draw. It carries words and numbers only. */
+    /**
+     * The offer the page should draw. It carries words and numbers only.
+     *
+     * Retained until consumed on purpose. The launch check runs while the shell is
+     * still starting, long before the page has registered its listener, and an event
+     * sent then with the plain notify is dropped on the floor — which is why the
+     * dialog never appeared on an open and he only found a new version by pressing
+     * «تحقق من التحديث» himself. With retainUntilConsumed the bridge holds the offer
+     * and hands it over the moment the page adds its listener.
+     */
     void notifyUpdate(JSObject data) {
-        notifyListeners("update-available", data);
+        notifyListeners("update-available", data, true);
     }
 
     /**

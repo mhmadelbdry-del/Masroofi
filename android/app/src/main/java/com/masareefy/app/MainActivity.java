@@ -171,6 +171,7 @@ public class MainActivity extends BridgeActivity {
         showLaunchCover();
         acceptFromNotification(getIntent());
         AppUpdater.scheduleBackgroundCheck(this);
+        askForNotificationPermissionOnce();
         watchForFirstPaint();
         main.postDelayed(this::reloadIfStillBlank, STALL_RELOAD_MS);
         main.postDelayed(this::showOfflineIfStillBlank, OFFLINE_CARD_MS);
@@ -179,6 +180,33 @@ public class MainActivity extends BridgeActivity {
         // The update offer is the shell's own: it must not wait for the page, and it
         // must keep working when the deployed page is old or the site is unreachable.
         AppUpdater.checkOnLaunch(this);
+    }
+
+    /**
+     * Android 13 and later drop every notification until the app is allowed to post
+     * them. The daily "there is a new version" notice is the only one the updater has,
+     * so the permission is asked for once, on the first open, and never again: a «no»
+     * leaves the in-app dialog as the way a version is announced.
+     */
+    private void askForNotificationPermissionOnce() {
+        try {
+            if (Build.VERSION.SDK_INT < 33) {
+                return;
+            }
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+            android.content.SharedPreferences prefs =
+                    getSharedPreferences("masroufi_updater", MODE_PRIVATE);
+            if (prefs.getBoolean("asked_notification_permission", false)) {
+                return;
+            }
+            prefs.edit().putBoolean("asked_notification_permission", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 4711);
+        } catch (Throwable ignored) {
+            // A device that refuses the prompt keeps the in-app dialog.
+        }
     }
 
     /** Back from the «allow this app to install» screen: finish the install already downloaded. */
