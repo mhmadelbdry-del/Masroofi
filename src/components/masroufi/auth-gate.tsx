@@ -6,7 +6,9 @@ import { isUnauthorized } from "@/lib/utils";
 import { useSnapshot } from "@/lib/masroufi/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useStartupAnimation } from "./startup-loading";
 import { AnimatedSplashIcon } from "./animated-splash-icon";
 
@@ -43,6 +45,61 @@ export function Splash({ label = "جاري التحميل…" }: { label?: strin
   );
 }
 
+
+/**
+ * A weak connection does not fail, it just never answers: the auth request and the
+ * snapshot stay pending, and the launch screen would sit there for as long as he is
+ * willing to look at it. After this long without an answer the app says so instead,
+ * and offers one button that tries again. Coming back online does the same thing on
+ * its own, so a phone that reconnects never needs the tap.
+ */
+const STUCK_AFTER_MS = 8000;
+
+function useStuck(waiting: boolean): boolean {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!waiting) {
+      setStuck(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setStuck(true), STUCK_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  return waiting && stuck;
+}
+
+/** One honest screen for "the book could not be reached", with a way out of it. */
+function NoConnection({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => {
+    const recover = () => onRetry();
+    window.addEventListener("online", recover);
+    return () => window.removeEventListener("online", recover);
+  }, [onRetry]);
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-6 text-center">
+      <WifiOff aria-hidden className="size-10 text-danger" />
+      <p className="text-lg font-semibold text-fg">مفيش اتصال بالإنترنت</p>
+      <p className="text-sm leading-6 text-muted">
+        التطبيق مش قادر يوصل للنت. اتأكد من الشبكة وجرّب تاني.
+      </p>
+      <Button className="mt-1 min-w-40" onClick={onRetry}>
+        إعادة المحاولة
+      </Button>
+    </div>
+  );
+}
+
+/** Reloading is the retry: it re-asks for the user, the book and the page in one go. */
+function useRetry(): () => void {
+  return useCallback(() => {
+    try {
+      window.location.reload();
+    } catch {
+      // A WebView that refuses the reload still recovers on the next open.
+    }
+  }, []);
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
   const { user, isPending } = useCurrentUserState();
   const startup = useStartupAnimation();
@@ -62,14 +119,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (adoptOfflineOwner(userId)) queryClient.clear();
     rememberUser({ id: userId, displayName: userName, primaryEmail: userEmail, profileImageUrl: userImage });
   }, [userId, userName, userEmail, userImage, queryClient]);
-  if (isPending || !startup.complete || (!!user && snapshot.isPending))
-    return <Splash label={isPending ? "جاري التحميل…" : "نجهّز دفتر البيت…"} />;
+  const waiting = isPending || !startup.complete || (!!user && snapshot.isPending);
+  const stuck = useStuck(waiting);
+  const retry = useRetry();
+  // Only after the splash has had its chance: a fast load never shows this.
+  if (stuck && isPending) return <NoConnection onRetry={retry} />;
+  if (waiting) return <Splash label={isPending ? "جاري التحميل…" : "نجهّز دفتر البيت…"} />;
   if (!user) return <RedirectToSignIn />;
   return <>{children}</>;
 }
 
 export function HouseholdGate({ children }: { children: ReactNode }) {
   const { data, isPending, error } = useSnapshot();
+  const stuck = useStuck(isPending);
+  const retry = useRetry();
+  // A first load that never answers is the same dead end as a login that never does.
+  if (stuck) return <NoConnection onRetry={retry} />;
   if (isPending) return <Splash label="نجهّز دفتر البيت…" />;
   if (error && isUnauthorized(error)) return <RedirectToSignIn />;
   // A failed refresh is not a reason to hide the book we already have on the
