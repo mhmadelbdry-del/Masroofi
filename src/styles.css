@@ -631,11 +631,15 @@
   --sketch-mint-soft: #d9ecea;
 }
 
-/* Cream paper, ruled edge to edge behind everything. One rhythm for the whole
-   theme: the text lines and the ruling are the same height, so a paragraph sits on
-   the paper the way handwriting does instead of drifting across it. */
-.theme-sketch body {
+/* Cream paper, ruled edge to edge behind everything, on one rhythm: the text line
+   box and the rule are the same height. */
+.theme-sketch {
+  /* The line box of every ruled line, and the paper's own rhythm. Declared on the
+     theme root so the baseline below can read it. */
   --sketch-line: 26px;
+}
+
+.theme-sketch body {
   background-color: var(--color-bg);
   background-image: repeating-linear-gradient(
     180deg,
@@ -646,26 +650,38 @@
   background-position: 0 0;
 }
 
-/* Reading text takes that same line box. Numbers and labels keep their tighter
+/* Where the rule goes inside a line box: Arabic letters rest on the baseline
+   (خط الارتكاز) and their descenders (ج ح خ ر ز س ش ص ض ط ظ ع غ ف ق ل م ن و ى)
+   hang below it, so the rule has to be the baseline, not the bottom of the box.
+   Amiri reports 1.11em above the baseline and 0.65em below it, so in a line box of
+   --sketch-line the baseline sits at (line - 1.76em) / 2 + 1.11em, which is
+   half the line plus 0.23em, and it follows whatever font size the text has. */
+.theme-sketch {
+  --sketch-baseline: calc(var(--sketch-line) / 2 + 0.23em);
+}
+
+/* Reading text takes the ruled line box. Numbers and labels keep their tighter
    leading, so rows and cards keep the height they have now. The :not(.num) is what
    lifts this over the theme's own .text-xs/.text-sm leading. */
 .theme-sketch :is(p, li):not(.num) {
   line-height: var(--sketch-line);
 }
 
-/* The ruling inside a card starts where its text starts, and repeats on the same
-   rhythm, so every line of a paragraph has a line under it. */
+/* The paper inside a card: the same rhythm, edge to edge, with the rule on the
+   baseline. The baseline is taken at the reading size (15.5px Amiri in a 26px line
+   box), and useRuledPaper() nudges every text block onto this grid, so a heading or
+   a box above a paragraph cannot drag the rule off its letters. */
 .theme-sketch .paper-card,
-.theme-sketch .hero-panel,
-.theme-sketch .hero-stat {
+.theme-sketch .hero-panel {
   background-image: repeating-linear-gradient(
     180deg,
-    transparent 0 calc(var(--sketch-line) - 1px),
-    var(--sketch-rule) calc(var(--sketch-line) - 1px) var(--sketch-line)
+    transparent 0 16px,
+    var(--sketch-rule) 16px 17px,
+    transparent 17px var(--sketch-line)
   );
   background-size: 100% var(--sketch-line);
+  background-repeat: repeat-y;
   background-origin: content-box;
-  background-clip: border-box;
   background-position: 0 0;
 }
 
