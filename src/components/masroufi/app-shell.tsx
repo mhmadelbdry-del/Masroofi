@@ -23,7 +23,6 @@ import { PendingBankSms } from "./pending-bank-sms";
 import { takeLaunchTarget } from "@/lib/masroufi/bank-sms";
 import { MemberDot } from "./member-dot";
 import { useTheme } from "./theme";
-import { useRuledPaper } from "@/lib/masroufi/ruled-paper";
 
 const TABS = [
   { to: "/", label: "ملخص الشهر", icon: LayoutGrid },
@@ -58,9 +57,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data } = useSnapshot();
   // Anything saved while the network was gone goes out the moment it is back.
   useOfflineSync();
-  // The sketch theme's ruling sits on the text's baseline, so the text has to be on
-  // the paper's grid. Nothing else is moved.
-  useRuledPaper();
   const me = data?.me;
   const backRouter = useRouter();
   useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
