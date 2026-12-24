@@ -48,6 +48,8 @@ const LABEL_H = 30;
 const LABEL_GAP = 24;
 /** How far the leader line runs straight out of the ring before it elbows. */
 const LEAD_OUT = 13;
+/** Distance between two neighbouring leader lines' vertical corridors. */
+const LANE_STEP = 9;
 const PAD = 5;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
@@ -343,8 +345,10 @@ function DrillRing({
       // Out of the slice, then up or down a lane of its own beside the ring, then
       // across into the label. Each callout keeps a separate lane, and every lane
       // sits outside the ring, so no line ever crosses another one or the ring.
+      // Every line gets its own corridor, stepped well apart, so two lines never
+      // run glued together on one vertical path.
       const sign = side === "right" ? 1 : -1;
-      const laneX = centerX + sign * Math.min(ringOuter + LEAD_OUT + index * 3, Math.abs(edgeX - centerX) - 3);
+      const laneX = centerX + sign * Math.min(ringOuter + 6 + index * LANE_STEP, Math.abs(edgeX - centerX) - 3);
       const labelMid = labelY + LABEL_H / 2;
       const points = `${stubX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${labelMid.toFixed(1)} ${edgeX.toFixed(1)},${labelMid.toFixed(1)}`;
       placed.set(seed.arc.id, { x: labelX, y: labelY, points });
@@ -475,8 +479,10 @@ function DrillRing({
             <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: callout.color }} />
             <span className="truncate">{callout.name}</span>
           </span>
-          <span className="num mt-0.5 block text-[11px] font-semibold leading-[12px]">{formatMoney(callout.amount)}</span>
-          <span className="num block text-[9px] leading-[11px] text-subtle">{Math.round(callout.fraction * 100)}%</span>
+          {/* The amount and the percentage wear the slice's own ink, so the
+              whole callout reads as one block of that category. */}
+          <span className="num mt-0.5 block text-[11px] font-semibold leading-[12px]" style={{ color: callout.color }}>{formatMoney(callout.amount)}</span>
+          <span className="num block text-[9px] leading-[11px]" style={{ color: callout.color }}>{Math.round(callout.fraction * 100)}%</span>
         </div>
       ))}
 
