@@ -35,6 +35,40 @@ const PAD = 5;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
 
+
+type Point = { x: number; y: number };
+type Box = { id: string; x: number; y: number; w: number; h: number };
+
+/** Does the line cross the ring itself? Sampled: the ring is a circle, not a box. */
+function crossesRing(a: Point, b: Point, center: Point) {
+  const steps = 24;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    const distance = Math.hypot(x - center.x, y - center.y);
+    if (distance < RING_R + STROKE / 2 - 1) return true;
+  }
+  return false;
+}
+
+/** Does the line pass through a label block (a hair inside it)? */
+function hitsBox(a: Point, b: Point, box: Box) {
+  const pad = 3;
+  const left = box.x - pad;
+  const right = box.x + box.w + pad;
+  const top = box.y - pad;
+  const bottom = box.y + box.h + pad;
+  const steps = 40;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    if (x >= left && x <= right && y >= top && y <= bottom) return true;
+  }
+  return false;
+}
+
 type Slice = { id: string; name: string; amount: number; color: string; Icon: LucideIcon };
 
 type Callout = {
@@ -157,7 +191,9 @@ export function AnalyticsRing() {
   // Push the callouts apart until none of them touch: sort by where the slice
   // points, then walk down the column keeping the minimum gap, and finally pull
   // the stack back inside the card if it ran past the bottom.
-  const placed = new Map<string, { x: number; y: number; points: string }>();
+  // Where each label sits: its own column, sorted by the angle it belongs to and
+  // pushed apart until no two of them touch.
+  const spots = new Map<string, { side: "left" | "right"; x: number; y: number; edgeX: number }>();
   for (const side of ["left", "right"] as const) {
     const column = seeds
       .filter((seed) => seed.side === side)
@@ -181,24 +217,50 @@ export function AnalyticsRing() {
         if (i > 0) tops[i] = Math.max(tops[i], tops[i - 1] + LABEL_H + LABEL_GAP);
       }
     }
-
     column.forEach((seed, index) => {
-      const labelY = tops[index];
       const labelX = side === "right" ? W - PAD - LABEL_W : PAD;
-      const edgeX = side === "right" ? labelX : labelX + LABEL_W;
-      // A short stub straight out of the ring, then the elbow across to the label,
-      // so the line still leaves the slice it belongs to.
-      const stubX = centerX + seed.dx * (ringOuter + 2);
-      const stubY = centerY + seed.dy * (ringOuter + 2);
-      // Out of the slice, then up or down a lane of its own beside the ring, then
-      // across into the label. Each callout keeps a separate lane, and every lane
-      // sits outside the ring, so no line ever crosses another one or the ring.
-      const sign = side === "right" ? 1 : -1;
-      const laneX = centerX + sign * Math.min(ringOuter + LEAD_OUT + index * 3, Math.abs(edgeX - centerX) - 3);
-      const labelMid = labelY + LABEL_H / 2;
-      const points = `${stubX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${labelMid.toFixed(1)} ${edgeX.toFixed(1)},${labelMid.toFixed(1)}`;
-      placed.set(seed.arc.id, { x: labelX, y: labelY, points });
+      spots.set(seed.arc.id, {
+        side,
+        x: labelX,
+        y: tops[index],
+        edgeX: side === "right" ? labelX : labelX + LABEL_W,
+      });
     });
+  }
+
+  const boxes = [...spots.entries()].map(([id, spot]) => ({
+    id,
+    x: spot.x,
+    y: spot.y,
+    w: LABEL_W,
+    h: LABEL_H,
+  }));
+
+  // A straight line from the slice to its label wherever that line is clear: it is
+  // the shortest, calmest connection. Only a line that would run through another
+  // label or across the ring gets one bend, out of the slice and then across.
+  const segments = (id: string, from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const clear = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+      if (crossesRing(a, b, { x: centerX, y: centerY })) return false;
+      return !boxes.some((box) => box.id !== id && hitsBox(a, b, box));
+    };
+    if (clear(from, to)) return `${from.x.toFixed(1)},${from.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+    // One bend, just outside the ring, on the label's own side.
+    const side = to.x > centerX ? 1 : -1;
+    const bend = { x: from.x + side * LEAD_OUT, y: from.y };
+    if (clear(from, bend) && clear(bend, to)) {
+      return `${from.x.toFixed(1)},${from.y.toFixed(1)} ${bend.x.toFixed(1)},${bend.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+    }
+    const bend2 = { x: from.x, y: to.y };
+    return `${from.x.toFixed(1)},${from.y.toFixed(1)} ${bend2.x.toFixed(1)},${bend2.y.toFixed(1)} ${to.x.toFixed(1)},${to.y.toFixed(1)}`;
+  };
+
+  const placed = new Map<string, { x: number; y: number; points: string }>();
+  for (const seed of seeds) {
+    const spot = spots.get(seed.arc.id)!;
+    const from = { x: centerX + seed.dx * (ringOuter + 2), y: centerY + seed.dy * (ringOuter + 2) };
+    const to = { x: spot.edgeX, y: spot.y + LABEL_H / 2 };
+    placed.set(seed.arc.id, { x: spot.x, y: spot.y, points: segments(seed.arc.id, from, to) });
   }
 
   const callouts: Callout[] = seeds.map((seed) => {
