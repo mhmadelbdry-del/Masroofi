@@ -415,12 +415,6 @@ export function BankSmsSettings({
             <summary className="cursor-pointer px-3 py-2 text-sm text-muted">تفاصيل</summary>
             <div className="space-y-2 px-3 pb-3 text-xs leading-5">
               <p>
-                النسخة {appLabel} · آخر حدث: {status.lastEvent?.source === "manual" ? "قراءة يدوية" : status.lastEvent?.outcome ? "إشعار محلي" : "—"}
-              </p>
-              <p>
-                آخر قراءة: {scannedOnce ? `${clock(newestSms?.at ?? status.lastEvent?.at ?? Date.now())} · ${scanned.toLocaleString("ar-EG")} رسالة` : "لسه ما اقرأتش"}
-              </p>
-              <p>
                 عمليات تنتظر: {(status.pending ?? 0).toLocaleString("ar-EG")} · الاستقبال: {status.granted ? "ممنوح" : "غير ممنوح"} · القراءة: {status.readGranted ? "ممنوح" : "غير ممنوح"}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">

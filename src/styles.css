@@ -631,26 +631,42 @@
   --sketch-mint-soft: #d9ecea;
 }
 
-/* Cream paper, ruled edge to edge behind everything. */
+/* Cream paper, ruled edge to edge behind everything. One rhythm for the whole
+   theme: the text lines and the ruling are the same height, so a paragraph sits on
+   the paper the way handwriting does instead of drifting across it. */
 .theme-sketch body {
+  --sketch-line: 26px;
   background-color: var(--color-bg);
   background-image: repeating-linear-gradient(
     180deg,
-    transparent 0 25px,
-    var(--sketch-rule) 25px 26px
+    transparent 0 calc(var(--sketch-line) - 1px),
+    var(--sketch-rule) calc(var(--sketch-line) - 1px) var(--sketch-line)
   );
+  background-size: 100% var(--sketch-line);
   background-position: 0 0;
 }
 
-/* The same ruling inside the cards, so the lines run across the whole page. */
+/* Reading text takes that same line box. Numbers and labels keep their tighter
+   leading, so rows and cards keep the height they have now. The :not(.num) is what
+   lifts this over the theme's own .text-xs/.text-sm leading. */
+.theme-sketch :is(p, li):not(.num) {
+  line-height: var(--sketch-line);
+}
+
+/* The ruling inside a card starts where its text starts, and repeats on the same
+   rhythm, so every line of a paragraph has a line under it. */
 .theme-sketch .paper-card,
 .theme-sketch .hero-panel,
 .theme-sketch .hero-stat {
   background-image: repeating-linear-gradient(
     180deg,
-    transparent 0 25px,
-    var(--sketch-rule) 25px 26px
+    transparent 0 calc(var(--sketch-line) - 1px),
+    var(--sketch-rule) calc(var(--sketch-line) - 1px) var(--sketch-line)
   );
+  background-size: 100% var(--sketch-line);
+  background-origin: content-box;
+  background-clip: border-box;
+  background-position: 0 0;
 }
 
 /* A thin drawn outline with irregular corners, and a soft offset shadow. */
