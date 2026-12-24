@@ -312,6 +312,8 @@ export function useMasroufiMutations() {
     onSuccess: () => {
       toast.success("تم نقل المصروف مع الاحتفاظ بتاريخ تسجيله");
       void invalidate();
+      // The date decides which month a row belongs to, so every range list is stale.
+      void qc.invalidateQueries({ queryKey: ["expense-range"] });
     },
     onError: (e) => fail(e, "تعذر نقل المصروف"),
   });
@@ -323,13 +325,87 @@ export function useMasroufiMutations() {
       amount: number;
       categoryId: string;
     }) => updateExpense({ data }),
+    /**
+     * The edited row is written into every list that is on screen right now, on the
+     * same frame as the tap, before the server answers. Waiting for the refetch left
+     * the row reading its old amount until the screen was opened again.
+     */
+    onMutate: async (data) => {
+      await qc.cancelQueries({ queryKey: ["snapshot"] });
+      await qc.cancelQueries({ queryKey: ["expense-range"] });
+      const snapshotKey = ["snapshot", year, month];
+      const snapshot = qc.getQueryData<MonthSnapshot>(snapshotKey);
+      const ranges = qc.getQueryCache().findAll({ queryKey: ["expense-range"] }).map((query) => ({
+        key: query.queryKey,
+        data: query.state.data as Expense[] | undefined,
+      }));
+      const previous = snapshot?.expenses.find((expense) => expense.id === data.id);
+      const target = snapshot?.categories.find((category) => category.id === data.categoryId);
+      if (snapshot) {
+        const oldAmount = previous?.amount ?? data.amount;
+        const sameCategory = previous?.categoryId === data.categoryId;
+        qc.setQueryData<MonthSnapshot>(snapshotKey, {
+          ...snapshot,
+          expenses: snapshot.expenses.map((expense) =>
+            expense.id === data.id
+              ? {
+                  ...expense,
+                  description: data.description,
+                  amount: data.amount,
+                  categoryId: data.categoryId,
+                  categoryName: target?.name ?? expense.categoryName,
+                  categoryGroupName: target?.groupName ?? expense.categoryGroupName,
+                }
+              : expense,
+          ),
+          categories: snapshot.categories.map((category) => {
+            if (sameCategory) {
+              return category.id === data.categoryId
+                ? { ...category, spent: Math.max(0, category.spent - oldAmount + data.amount) }
+                : category;
+            }
+            if (category.id === data.categoryId) return { ...category, spent: category.spent + data.amount };
+            if (previous && category.id === previous.categoryId)
+              return { ...category, spent: Math.max(0, category.spent - oldAmount) };
+            return category;
+          }),
+        });
+      }
+      for (const range of ranges) {
+        if (!range.data) continue;
+        qc.setQueryData<Expense[]>(
+          range.key,
+          range.data.map((expense) =>
+            expense.id === data.id
+              ? {
+                  ...expense,
+                  description: data.description,
+                  amount: data.amount,
+                  categoryId: data.categoryId,
+                  categoryName: target?.name ?? expense.categoryName,
+                  categoryGroupName: target?.groupName ?? expense.categoryGroupName,
+                }
+              : expense,
+          ),
+        );
+      }
+      return { snapshot, snapshotKey, ranges };
+    },
     onSuccess: () => {
       toast.success("تم تعديل المصروف");
       void invalidate();
-      // The category page keeps its own list, so an edit made there has to refresh it too.
+      // Every list that shows an expense keeps its own answer; an edit has to reach
+      // all of them, not just the month snapshot.
       void qc.invalidateQueries({ queryKey: ["category-detail"] });
+      void qc.invalidateQueries({ queryKey: ["expense-range"] });
     },
-    onError: (e) => fail(e, "تعذر التعديل"),
+    onError: (e, _data, context) => {
+      if (context?.snapshot) qc.setQueryData(context.snapshotKey, context.snapshot);
+      for (const range of context?.ranges ?? []) {
+        if (range.data) qc.setQueryData(range.key, range.data);
+      }
+      fail(e, "تعذر التعديل");
+    },
   });
 
   /**
