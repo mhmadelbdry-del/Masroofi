@@ -48,8 +48,6 @@ const LABEL_H = 30;
 const LABEL_GAP = 24;
 /** How far the leader line runs straight out of the ring before it elbows. */
 const LEAD_OUT = 13;
-/** Distance between two neighbouring leader lines' vertical corridors. */
-const LANE_STEP = 9;
 const PAD = 5;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
@@ -134,6 +132,31 @@ function BaseRing({
     }
     return { ...arc, bx, by, lx, ly, side };
   });
+
+  // A name, its amount and its percentage are one block, and the block has to stay
+  // off the ring: push it straight away from the centre until its nearest corner
+  // clears the ring's outer edge by CLEAR.
+  const RING_OUT = BASE_R + BASE_STROKE / 2;
+  const CLEAR = 4;
+  for (const mark of marks) {
+    for (let guard = 0; guard < 6; guard++) {
+      const nx = Math.max(mark.lx, Math.min(0, mark.lx + BASE_LABEL_W));
+      const ny = Math.max(mark.ly, Math.min(0, mark.ly + BASE_LABEL_H));
+      const distance = Math.hypot(nx, ny);
+      if (distance >= RING_OUT + CLEAR) break;
+      const need = RING_OUT + CLEAR - distance;
+      const ux = distance > 0 ? nx / distance : mark.bx >= 0 ? 1 : -1;
+      const uy = distance > 0 ? ny / distance : 0;
+      mark.lx += ux * (need + 0.5);
+      mark.ly += uy * (need + 0.5);
+    }
+  }
+  for (const mark of marks) {
+    minX = Math.min(minX, mark.lx);
+    maxX = Math.max(maxX, mark.lx + BASE_LABEL_W);
+    minY = Math.min(minY, mark.ly);
+    maxY = Math.max(maxY, mark.ly + BASE_LABEL_H);
+  }
 
   const W = Math.ceil(maxX - minX);
   const H = Math.ceil(maxY - minY);
@@ -334,21 +357,27 @@ function DrillRing({
       }
     }
 
+    // One lane per name, stepping inward as the names go down the column: the top
+    // name turns nearest the names, the bottom name nearest the ring. A line only
+    // ever crosses lanes that lie between it and its own row, and every lane is on
+    // the far side of it, so no two lines can meet.
+    const labelX = side === "right" ? W - PAD - LABEL_W : PAD;
+    const edgeX = side === "right" ? labelX : labelX + LABEL_W;
+    const laneNear = Math.abs(edgeX - centerX) - 6;
+    const laneFar = ringOuter + 6;
+    const lanes = column.map((_, index) =>
+      column.length > 1 ? laneNear - ((laneNear - laneFar) * index) / (column.length - 1) : laneNear,
+    );
+
     column.forEach((seed, index) => {
       const labelY = tops[index];
-      const labelX = side === "right" ? W - PAD - LABEL_W : PAD;
-      const edgeX = side === "right" ? labelX : labelX + LABEL_W;
-      // A short stub straight out of the ring, then the elbow across to the label,
-      // so the line still leaves the slice it belongs to.
-      const stubX = centerX + seed.dx * (ringOuter + 2);
-      const stubY = centerY + seed.dy * (ringOuter + 2);
-      // Out of the slice, then up or down a lane of its own beside the ring, then
-      // across into the label. Each callout keeps a separate lane, and every lane
-      // sits outside the ring, so no line ever crosses another one or the ring.
-      // Every line gets its own corridor, stepped well apart, so two lines never
-      // run glued together on one vertical path.
       const sign = side === "right" ? 1 : -1;
-      const laneX = centerX + sign * Math.min(ringOuter + 6 + index * LANE_STEP, Math.abs(edgeX - centerX) - 3);
+      // Out of the slice, out to this name's own lane, down that lane, then out into
+      // the name. Every run travels away from the ring, so no run doubles back over
+      // another line's lane.
+      const stubX = centerX + sign * (Math.abs(seed.dx) * (ringOuter + 2));
+      const stubY = centerY + seed.dy * (ringOuter + 2);
+      const laneX = centerX + sign * lanes[index];
       const labelMid = labelY + LABEL_H / 2;
       const points = `${stubX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${labelMid.toFixed(1)} ${edgeX.toFixed(1)},${labelMid.toFixed(1)}`;
       placed.set(seed.arc.id, { x: labelX, y: labelY, points });
