@@ -44,6 +44,8 @@ import {
   cacheSnapshot,
   dequeueExpense,
   enqueueExpense,
+  enqueueUpdate,
+  enqueueDelete,
   isNetworkError,
   queuedAsExpense,
   pendingExpenses,
@@ -136,16 +138,29 @@ export function useOfflineSync() {
       let refused = 0;
       for (const item of items) {
         try {
-          await addExpense({
-            data: {
-              description: item.description,
-              amount: item.amount,
-              categoryId: item.categoryId,
-              occurredAt: item.occurredAt,
-              accountingYear: item.accountingYear,
-              accountingMonth: item.accountingMonth,
-            },
-          });
+          if (item.kind === "update" && item.targetId) {
+            await updateExpense({
+              data: {
+                id: item.targetId,
+                description: item.description,
+                amount: item.amount,
+                categoryId: item.categoryId,
+              },
+            });
+          } else if (item.kind === "delete" && item.targetId) {
+            await deleteExpense({ data: { id: item.targetId } });
+          } else {
+            await addExpense({
+              data: {
+                description: item.description,
+                amount: item.amount,
+                categoryId: item.categoryId,
+                occurredAt: item.occurredAt,
+                accountingYear: item.accountingYear,
+                accountingMonth: item.accountingMonth,
+              },
+            });
+          }
           dequeueExpense(item.id);
           synced += 1;
         } catch (error) {
@@ -198,6 +213,17 @@ export function useRecurring(year: number, month: number, enabled = true) {
     retry: (count, error) =>
       typeof navigator === "undefined" || navigator.onLine !== false ? !isUnauthorized(error) && count < 2 : false,
   });
+}
+
+/**
+ * A phone with the radio off never gets a quick failure: the request simply hangs, so
+ * a mutation that waits for an error before it queues would sit there forever. Asking
+ * the browser first makes the offline path immediate and predictable.
+ */
+function refuseWhenOffline(): void {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new TypeError("Failed to fetch");
+  }
 }
 
 export function useMasroufiMutations() {
@@ -260,13 +286,17 @@ export function useMasroufiMutations() {
   };
 
   const add = useMutation({
+    networkMode: "always",
     mutationFn: (data: {
       description: string;
       amount: number;
       categoryId: string;
       accountingYear: number;
       accountingMonth: number;
-    }) => addExpense({ data }),
+    }) => {
+      refuseWhenOffline();
+      return addExpense({ data });
+    },
     onSuccess: () => {
       toast.success("تم حفظ المصروف");
       void invalidate();
@@ -319,12 +349,16 @@ export function useMasroufiMutations() {
   });
 
   const update = useMutation({
+    networkMode: "always",
     mutationFn: (data: {
       id: string;
       description: string;
       amount: number;
       categoryId: string;
-    }) => updateExpense({ data }),
+    }) => {
+      refuseWhenOffline();
+      return updateExpense({ data });
+    },
     /**
      * The edited row is written into every list that is on screen right now, on the
      * same frame as the tap, before the server answers. Waiting for the refetch left
@@ -399,7 +433,29 @@ export function useMasroufiMutations() {
       void qc.invalidateQueries({ queryKey: ["category-detail"] });
       void qc.invalidateQueries({ queryKey: ["expense-range"] });
     },
-    onError: (e, _data, context) => {
+    onError: (e, data, context) => {
+      if (isNetworkError(e)) {
+        // No network: the edit stays on the phone, keeps the values already on screen,
+        // and goes out with the rest of the queue when the connection returns.
+        const snapshot = context?.snapshot;
+        const category = snapshot?.categories.find((item) => item.id === data.categoryId);
+        const previous = snapshot?.expenses.find((expense) => expense.id === data.id);
+        const queued = enqueueUpdate({
+          targetId: data.id,
+          description: data.description,
+          amount: data.amount,
+          categoryId: data.categoryId,
+          categoryName: category?.name ?? previous?.categoryName ?? "",
+          categoryGroupName: category?.groupName ?? previous?.categoryGroupName ?? "",
+          occurredAt: previous?.occurredAt ?? new Date().toISOString(),
+          accountingYear: year,
+          accountingMonth: month,
+        });
+        if (queued) {
+          toast.success("مفيش نت — التعديل مستني يتزامن أول ما النت يرجع");
+          return;
+        }
+      }
       if (context?.snapshot) qc.setQueryData(context.snapshotKey, context.snapshot);
       for (const range of context?.ranges ?? []) {
         if (range.data) qc.setQueryData(range.key, range.data);
@@ -495,7 +551,11 @@ export function useMasroufiMutations() {
   });
 
   const remove = useMutation({
-    mutationFn: (id: string) => deleteExpense({ data: { id } }),
+    networkMode: "always",
+    mutationFn: (id: string) => {
+      refuseWhenOffline();
+      return deleteExpense({ data: { id } });
+    },
     onMutate: (id) => dropFromCaches(id),
     onSuccess: (_result, id) => {
       // Deleting an expense is ordinary work, so it goes straight through and the
@@ -506,7 +566,27 @@ export function useMasroufiMutations() {
       });
       void invalidate();
     },
-    onError: (e, _id, context) => {
+    onError: (e, id, context) => {
+      if (isNetworkError(e)) {
+        // The row is already off the screen; it goes off the server with the queue.
+        const snapshot = context?.snapshot;
+        const row = snapshot?.expenses.find((expense) => expense.id === id);
+        const queued = enqueueDelete({
+          id,
+          description: row?.description ?? "",
+          amount: row?.amount ?? 0,
+          categoryId: row?.categoryId ?? "",
+          categoryName: row?.categoryName ?? "",
+          categoryGroupName: row?.categoryGroupName ?? "",
+          occurredAt: row?.occurredAt ?? new Date().toISOString(),
+          accountingYear: year,
+          accountingMonth: month,
+        });
+        if (queued) {
+          toast.success("مفيش نت — الحذف مستني يتزامن أول ما النت يرجع");
+          return;
+        }
+      }
       if (context?.snapshot) qc.setQueryData(context.snapshotKey, context.snapshot);
       for (const detail of context?.details ?? []) qc.setQueryData(detail.key, detail.data);
       fail(e, "تعذر الحذف");

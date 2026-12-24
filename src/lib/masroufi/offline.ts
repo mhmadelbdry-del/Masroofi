@@ -147,6 +147,13 @@ export function readCachedResult<T>(key: string): { at: number; data: T } | null
 }
 
 export type QueuedExpense = {
+  /**
+   * What this waiting item does to the book. An add carries its own row; an edit or a
+   * delete points at the row the server already has, through `targetId`.
+   */
+  kind?: "add" | "update" | "delete";
+  /** The server's row this item changes (edits and deletes only). */
+  targetId?: string;
   /** Local id; the server's row gets its own when the queue drains. */
   id: string;
   /** Set when the server refused it: it stays on the phone and on screen until he deals with it. */
@@ -200,7 +207,61 @@ export function enqueueExpense(item: Omit<QueuedExpense, "id" | "queuedAt" | "ow
   // No owner means we cannot say whose expense this is: better to fail the save than
   // to send it under whoever signs in next.
   if (!owner) return null;
-  const queued: QueuedExpense = { ...item, owner, id: `pending-${crypto.randomUUID()}`, queuedAt: Date.now() };
+  const queued: QueuedExpense = { ...item, kind: "add", owner, id: `pending-${crypto.randomUUID()}`, queuedAt: Date.now() };
+  writeQueue([...readQueue(), queued]);
+  return queued;
+}
+
+/**
+ * An edit made with no network. The row it changes already exists on the server, so
+ * the item points at that row and carries the new values.
+ */
+export function enqueueUpdate(item: {
+  targetId: string;
+  description: string;
+  amount: number;
+  categoryId: string;
+  categoryName: string;
+  categoryGroupName: string;
+  occurredAt: string;
+  accountingYear: number;
+  accountingMonth: number;
+}): QueuedExpense | null {
+  const owner = offlineOwner();
+  if (!owner) return null;
+  const queued: QueuedExpense = {
+    ...item,
+    kind: "update",
+    owner,
+    id: `pending-${crypto.randomUUID()}`,
+    queuedAt: Date.now(),
+  };
+  writeQueue([...readQueue(), queued]);
+  return queued;
+}
+
+/** A delete made with no network: the row goes off the phone now and off the server later. */
+export function enqueueDelete(target: {
+  id: string;
+  description: string;
+  amount: number;
+  categoryId: string;
+  categoryName: string;
+  categoryGroupName: string;
+  occurredAt: string;
+  accountingYear: number;
+  accountingMonth: number;
+}): QueuedExpense | null {
+  const owner = offlineOwner();
+  if (!owner) return null;
+  const queued: QueuedExpense = {
+    ...target,
+    targetId: target.id,
+    kind: "delete",
+    owner,
+    id: `pending-${crypto.randomUUID()}`,
+    queuedAt: Date.now(),
+  };
   writeQueue([...readQueue(), queued]);
   return queued;
 }
@@ -254,7 +315,7 @@ export function isNetworkError(error: unknown): boolean {
 
 /** A cached month plus whatever is still waiting in the queue for it. */
 export function withQueued(year: number, month: number, data: MonthSnapshot): MonthSnapshot {
-  // A refused expense is not money in the book: it is not in this month's rows or
+  // A refused item is not money in the book: it is not in this month's rows or
   // totals. It is shown, with a way to try again, by the strip above the tabs.
   const waiting = readQueue().filter(
     (item) => item.accountingYear === year && item.accountingMonth === month && !item.failedAt,
@@ -262,17 +323,51 @@ export function withQueued(year: number, month: number, data: MonthSnapshot): Mo
   if (!waiting.length) return data;
   const memberId = data.me?.memberId ?? "";
   const memberName = data.me?.name ?? "";
-  const rows = waiting.map((item) => queuedAsExpense(item, memberId, memberName));
-  return {
-    ...data,
-    expenses: [...rows, ...data.expenses.filter((expense) => !expense.id.startsWith("pending-"))],
-    categories: data.categories.map((category) => {
-      const extra = waiting
-        .filter((item) => item.categoryId === category.id)
-        .reduce((sum, item) => sum + item.amount, 0);
-      return extra ? { ...category, spent: category.spent + extra } : category;
-    }),
-  };
+  let expenses = [...data.expenses];
+  let categories = data.categories.map((category) => ({ ...category }));
+  for (const item of waiting) {
+    if (item.kind === "update" && item.targetId) {
+      const row = expenses.find((expense) => expense.id === item.targetId);
+      if (!row) continue;
+      const before = row;
+      categories = categories.map((category) => {
+        if (category.id === item.categoryId && category.id === before.categoryId) {
+          return { ...category, spent: Math.max(0, category.spent - before.amount + item.amount) };
+        }
+        if (category.id === item.categoryId) return { ...category, spent: category.spent + item.amount };
+        if (category.id === before.categoryId) return { ...category, spent: Math.max(0, category.spent - before.amount) };
+        return category;
+      });
+      expenses = expenses.map((expense) =>
+        expense.id === item.targetId
+          ? {
+              ...expense,
+              description: item.description,
+              amount: item.amount,
+              categoryId: item.categoryId,
+              categoryName: item.categoryName,
+              categoryGroupName: item.categoryGroupName,
+              pendingSync: true,
+              queuedFailure: null,
+            }
+          : expense,
+      );
+    } else if (item.kind === "delete" && item.targetId) {
+      const row = expenses.find((expense) => expense.id === item.targetId);
+      if (row) {
+        categories = categories.map((category) =>
+          category.id === row.categoryId ? { ...category, spent: Math.max(0, category.spent - row.amount) } : category,
+        );
+      }
+      expenses = expenses.filter((expense) => expense.id !== item.targetId);
+    } else {
+      expenses = [queuedAsExpense(item, memberId, memberName), ...expenses];
+      categories = categories.map((category) =>
+        category.id === item.categoryId ? { ...category, spent: category.spent + item.amount } : category,
+      );
+    }
+  }
+  return { ...data, expenses, categories };
 }
 
 /** A queued expense as the row the screens render, marked so it reads as waiting. */
