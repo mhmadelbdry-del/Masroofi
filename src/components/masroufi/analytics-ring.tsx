@@ -20,24 +20,42 @@ const BASE_ICONS: LucideIcon[] = [ShoppingBasket, Sparkles, AlertTriangle];
 /** A sub-category's own colour, by position in the drilled ring. */
 const SUB_COLORS = ["#4FD1BE", "#F2B34B", "#F078A8", "#7B9CF5", "#8E7BE0", "#5FBF6A", "#E2874B", "#4FA8D1"];
 
-const RADIUS = 84;
-const STROKE = 22;
+const RING_R = 56;
+const STROKE = 16;
 const GAP = 3;
-const BADGE = 26;
-const LABEL_W = 58;
-const LABEL_H = 46;
-const LABEL_GAP = 5;
-/** Extra room between a left-hand label block and its slice. */
-const LEFT_CLEARANCE = 9;
-/** The whole thing, badges and names included. */
-const EXTENT = RADIUS + BADGE / 2 + 2;
+const BADGE = 24;
+/** The name, the amount and the percentage, one under the other. */
+const LABEL_W = 80;
+const LABEL_H = 30;
+/** Two callouts never sit closer than this, so their lines stay readable. */
+const LABEL_GAP = 24;
+/** How far the leader line runs straight out of the ring before it elbows. */
+const LEAD_OUT = 13;
+const PAD = 5;
+/** Below this share a slice is too thin to carry its own callout. */
+const TINY = 0.02;
 
 type Slice = { id: string; name: string; amount: number; color: string; Icon: LucideIcon };
 
+type Callout = {
+  id: string;
+  name: string;
+  amount: number;
+  color: string;
+  fraction: number;
+  side: "left" | "right";
+  /** Angle of the slice's middle, measured the same way as the arcs. */
+  angle: number;
+  /** Straight out of the ring, then the elbow into the label. */
+  points: string;
+  labelX: number;
+  labelY: number;
+};
+
 /**
  * The month as a ring, big enough to read and to touch: the three base groups,
- * each slice with its icon and its amount, and the month's total in the middle.
- * Tapping a slice opens that group's own categories in the same ring.
+ * each slice with its own callout outside the ring, and the month's total in the
+ * middle. Tapping a slice opens that group's own categories in the same ring.
  */
 export function AnalyticsRing() {
   const { theme, resolvedMode } = useTheme();
@@ -100,7 +118,7 @@ export function AnalyticsRing() {
   const total = slices.reduce((sum, slice) => sum + slice.amount, 0);
   // Nothing spent yet: one quiet ring rather than a pile of faded badges.
   const empty = total <= 0;
-  const gapAngle = GAP / RADIUS;
+  const gapAngle = GAP / RING_R;
 
   let from = 0;
   const arcs = slices.map((slice) => {
@@ -111,64 +129,96 @@ export function AnalyticsRing() {
     return arc;
   });
 
-  // A slice with nothing in it has no width, so its badge would land on a
-  // neighbour's: push it clear along the ring.
-  const MIN_SEPARATION = 0.5;
-  const badgeAngles = arcs.map((arc) => (arc.from + arc.to) / 2);
-  for (let i = 0; i < arcs.length; i++) {
-    if (arcs[i].fraction > 0) continue;
-    for (const other of arcs) {
-      if (other.fraction === 0) continue;
-      const otherAngle = (other.from + other.to) / 2;
-      if (Math.abs(badgeAngles[i] - otherAngle) < MIN_SEPARATION) {
-        badgeAngles[i] = otherAngle + MIN_SEPARATION;
-      }
-    }
-  }
+  const ringOuter = RING_R + STROKE / 2;
+  const tiny = arcs.filter((arc) => arc.fraction > 0 && arc.fraction < TINY);
+  const loud = arcs.filter((arc) => arc.fraction >= TINY);
 
-  let minX = -EXTENT;
-  let maxX = EXTENT;
-  let minY = -EXTENT;
-  let maxY = EXTENT;
-
-  const marks = arcs.map((arc, index) => {
-    const angle = badgeAngles[index];
+  // One callout per slice worth naming, on whichever side of the ring its middle
+  // points at, in the order it appears around the ring.
+  const seeds = loud.map((arc) => {
+    const angle = (arc.from + arc.to) / 2;
     const dx = Math.sin(angle);
     const dy = -Math.cos(angle);
-    const bx = dx * RADIUS;
-    const by = dy * RADIUS;
-    const side = dx > 0.35 ? "right" : dx < -0.35 ? "left" : dy > 0 ? "bottom" : "top";
-    let lx: number;
-    let ly: number;
-    if (side === "right" || side === "left") {
-      ly = by + dy * (BADGE / 2 + LABEL_GAP) - LABEL_H / 2;
-      minY = Math.min(minY, ly);
-      maxY = Math.max(maxY, ly + LABEL_H);
-      if (side === "right") {
-        lx = bx + BADGE / 2 + LABEL_GAP;
-        maxX = Math.max(maxX, lx + LABEL_W);
-      } else {
-        // The name, the amount and the percentage are one right-aligned block, so the
-        // percentage is the line nearest the ring. The left-hand block is pushed out by
-        // a little more so that number clears its own slice instead of touching it.
-        lx = bx - BADGE / 2 - LABEL_GAP - LABEL_W - LEFT_CLEARANCE;
-        minX = Math.min(minX, lx);
-      }
-    } else {
-      lx = bx - LABEL_W / 2;
-      ly = by + (side === "bottom" ? BADGE / 2 + LABEL_GAP : -BADGE / 2 - LABEL_GAP - LABEL_H);
-      minX = Math.min(minX, lx);
-      maxX = Math.max(maxX, lx + LABEL_W);
-      minY = Math.min(minY, ly);
-      maxY = Math.max(maxY, ly + LABEL_H);
-    }
-    return { ...arc, bx, by, lx, ly, side };
+    return { arc, angle, dx, dy, side: (dx >= 0 ? "right" : "left") as "left" | "right", idealY: dy * ringOuter };
   });
 
-  const W = Math.ceil(maxX - minX);
-  const H = Math.ceil(maxY - minY);
-  const centerX = -minX;
-  const centerY = -minY;
+  const perSide = {
+    left: seeds.filter((seed) => seed.side === "left").length,
+    right: seeds.filter((seed) => seed.side === "right").length,
+  };
+  const stack = Math.max(perSide.left, perSide.right);
+  const ringHeight = ringOuter * 2 + 12;
+  const stackHeight = stack > 0 ? stack * LABEL_H + (stack - 1) * LABEL_GAP : 0;
+  const H = Math.ceil(Math.max(ringHeight, stackHeight) + PAD * 2);
+  const W = Math.ceil(2 * (LABEL_W + LEAD_OUT + 10 + ringOuter) + PAD * 2);
+  const centerX = W / 2;
+  const centerY = H / 2;
+
+  // Push the callouts apart until none of them touch: sort by where the slice
+  // points, then walk down the column keeping the minimum gap, and finally pull
+  // the stack back inside the card if it ran past the bottom.
+  const placed = new Map<string, { x: number; y: number; points: string }>();
+  for (const side of ["left", "right"] as const) {
+    const column = seeds
+      .filter((seed) => seed.side === side)
+      .sort((a, b) => a.idealY - b.idealY);
+    const tops = column.map((seed) => centerY + seed.idealY - LABEL_H / 2);
+    const minTop = PAD;
+    const maxTop = H - PAD - LABEL_H;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 1; i < tops.length; i++) {
+        tops[i] = Math.max(tops[i], tops[i - 1] + LABEL_H + LABEL_GAP);
+      }
+      const overflow = tops.length ? tops[tops.length - 1] - maxTop : 0;
+      if (overflow > 0) {
+        tops[tops.length - 1] = maxTop;
+        for (let i = tops.length - 2; i >= 0; i--) {
+          tops[i] = Math.min(tops[i], tops[i + 1] - LABEL_H - LABEL_GAP);
+        }
+      }
+      for (let i = 0; i < tops.length; i++) {
+        tops[i] = Math.max(tops[i], minTop);
+        if (i > 0) tops[i] = Math.max(tops[i], tops[i - 1] + LABEL_H + LABEL_GAP);
+      }
+    }
+
+    column.forEach((seed, index) => {
+      const labelY = tops[index];
+      const labelX = side === "right" ? W - PAD - LABEL_W : PAD;
+      const edgeX = side === "right" ? labelX : labelX + LABEL_W;
+      // A short stub straight out of the ring, then the elbow across to the label,
+      // so the line still leaves the slice it belongs to.
+      const stubX = centerX + seed.dx * (ringOuter + 2);
+      const stubY = centerY + seed.dy * (ringOuter + 2);
+      // Out of the slice, then up or down a lane of its own beside the ring, then
+      // across into the label. Each callout keeps a separate lane, and every lane
+      // sits outside the ring, so no line ever crosses another one or the ring.
+      const sign = side === "right" ? 1 : -1;
+      const laneX = centerX + sign * Math.min(ringOuter + LEAD_OUT + index * 3, Math.abs(edgeX - centerX) - 3);
+      const labelMid = labelY + LABEL_H / 2;
+      const points = `${stubX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${stubY.toFixed(1)} ${laneX.toFixed(1)},${labelMid.toFixed(1)} ${edgeX.toFixed(1)},${labelMid.toFixed(1)}`;
+      placed.set(seed.arc.id, { x: labelX, y: labelY, points });
+    });
+  }
+
+  const callouts: Callout[] = seeds.map((seed) => {
+    const spot = placed.get(seed.arc.id)!;
+    return {
+      id: seed.arc.id,
+      name: seed.arc.name,
+      amount: seed.arc.amount,
+      color: seed.arc.color,
+      fraction: seed.arc.fraction,
+      side: seed.side,
+      angle: seed.angle,
+      points: spot.points,
+      labelX: spot.x,
+      labelY: spot.y,
+    };
+  });
+
+  const tinyTotal = tiny.reduce((sum, arc) => sum + arc.amount, 0);
+  const tinyFraction = total > 0 ? tinyTotal / total : 0;
 
   const point = (angle: number, radius: number) => ({
     x: Math.cos(angle - Math.PI / 2) * radius,
@@ -179,15 +229,19 @@ export function AnalyticsRing() {
     if (arc.fraction <= 0) return null;
     const start = arc.from + gapAngle / 2;
     const end = arc.to - gapAngle / 2;
-    const a = point(start, RADIUS);
-    const b = point(end, RADIUS);
+    const a = point(start, RING_R);
+    const b = point(end, RING_R);
     const largeArc = end - start > Math.PI ? 1 : 0;
     return {
       id: arc.id,
       color: arc.color,
-      d: `M ${a.x} ${a.y} A ${RADIUS} ${RADIUS} 0 ${largeArc} 1 ${b.x} ${b.y}`,
+      d: `M ${centerX + a.x} ${centerY + a.y} A ${RING_R} ${RING_R} 0 ${largeArc} 1 ${centerX + b.x} ${centerY + b.y}`,
     };
   });
+
+  // A badge only sits on a slice wide enough to hold it; the rest are named by
+  // their callout alone.
+  const badges = seeds.filter((seed) => seed.arc.fraction >= 0.06);
 
   if (isLoading) {
     return <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">جارٍ التحميل…</p>;
@@ -218,45 +272,72 @@ export function AnalyticsRing() {
       </div>
 
       <div className={cn("mt-2 flex justify-center", zooming && "ring-zoom")}>
-        <div key={openGroup?.id ?? "base"} className="ring-pop" style={{ width: W, height: H }}>
+        <div key={openGroup?.id ?? "base"} className="ring-pop">
           <div className="relative" style={{ width: W, height: H }}>
             <svg
               width={W}
               height={H}
-              viewBox={`${minX} ${minY} ${W} ${H}`}
+              viewBox={`0 0 ${W} ${H}`}
               className="select-none"
               role="img"
               aria-label={openGroup ? `فئات ${openGroup.name}` : "توزيع مصروف الشهر على الأقسام التلاتة"}
             >
               {empty ? (
-                <circle cx={0} cy={0} r={RADIUS} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-muted" opacity={0.4} />
-              ) : paths.map((path) =>
-                path ? (
-                  <g key={path.id}>
-                    <path d={path.d} fill="none" stroke={path.color} strokeWidth={STROKE} strokeLinecap="butt" />
-                    {/* The arc itself is thin under a finger: this one answers the tap. */}
-                    <path
-                      d={path.d}
-                      fill="none"
-                      stroke="transparent"
-                      strokeWidth={STROKE + 22}
-                      className="cursor-pointer"
-                      onPointerDown={() => {
-                        if (!openGroup) setOpenGroupId(path.id);
-                      }}
-                      onClick={() => {
-                        if (!openGroup) setOpenGroupId(path.id);
-                      }}
-                    />
-                  </g>
-                ) : null,
+                <circle
+                  cx={centerX}
+                  cy={centerY}
+                  r={RING_R}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={STROKE}
+                  className="text-muted"
+                  opacity={0.4}
+                />
+              ) : (
+                paths.map((path) =>
+                  path ? (
+                    <g key={path.id}>
+                      <path d={path.d} fill="none" stroke={path.color} strokeWidth={STROKE} strokeLinecap="butt" />
+                      {/* The arc itself is thin under a finger: this one answers the tap. */}
+                      <path
+                        d={path.d}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth={STROKE + 22}
+                        className="cursor-pointer"
+                        onPointerDown={() => {
+                          if (!openGroup) setOpenGroupId(path.id);
+                        }}
+                        onClick={() => {
+                          if (!openGroup) setOpenGroupId(path.id);
+                        }}
+                      />
+                    </g>
+                  ) : null,
+                )
               )}
+
+              {/* The leader lines sit under the labels: out of the slice, then a
+                  bend into the callout it belongs to. */}
+              {empty
+                ? null
+                : callouts.map((callout) => (
+                    <polyline
+                      key={`${callout.id}-lead`}
+                      points={callout.points}
+                      fill="none"
+                      stroke={callout.color}
+                      strokeWidth={1.4}
+                      strokeLinejoin="round"
+                      opacity={0.85}
+                    />
+                  ))}
             </svg>
 
-            {empty ? null : marks.map((arc) => {
-              // The badge and the name are part of the slice they sit on: tapping
-              // either opens the group, exactly as tapping the arc does.
+            {empty ? null : badges.map(({ arc, angle }) => {
               const canDrill = !openGroup && arc.amount > 0;
+              const dx = Math.sin(angle);
+              const dy = -Math.cos(angle);
               return (
                 <button
                   type="button"
@@ -267,62 +348,58 @@ export function AnalyticsRing() {
                   onClick={canDrill ? () => setOpenGroupId(arc.id) : undefined}
                   className={cn(
                     "absolute grid place-items-center rounded-full",
-                    // A finger needs more than a 26px dot: this widens the touch
-                    // area without moving the badge itself.
                     canDrill && "cursor-pointer before:absolute before:-inset-2 before:content-['']",
-                    arc.amount > 0 ? "" : "opacity-40",
                   )}
                   style={{
                     width: BADGE,
                     height: BADGE,
-                    left: centerX + arc.bx - BADGE / 2,
-                    top: centerY + arc.by - BADGE / 2,
+                    left: centerX + dx * RING_R - BADGE / 2,
+                    top: centerY + dy * RING_R - BADGE / 2,
                     backgroundColor: arc.color,
                     color: "#0f2f2b",
-                    // A hairline of card colour so the badge reads as a button on the
-                    // arc, not as a bump in it.
                     boxShadow: "0 0 0 2px var(--surface, #fff)",
                   }}
                 >
-                  <arc.Icon className="size-3.5" />
+                  <arc.Icon className="size-3" />
                 </button>
               );
             })}
 
-            {empty ? null : marks.map((arc) => {
-              const canDrill = !openGroup && arc.amount > 0;
+            {empty ? null : callouts.map((callout) => {
+              const canDrill = !openGroup && callout.amount > 0;
               return (
                 <button
                   type="button"
-                  key={`${arc.id}-label`}
+                  key={`${callout.id}-label`}
                   disabled={!canDrill}
                   aria-hidden={canDrill ? undefined : true}
-                  aria-label={canDrill ? `افتح فئات ${arc.name}` : undefined}
-                  onClick={canDrill ? () => setOpenGroupId(arc.id) : undefined}
-                  className={cn("absolute", canDrill && "cursor-pointer", arc.amount > 0 ? "" : "opacity-50")}
+                  aria-label={canDrill ? `افتح فئات ${callout.name}` : undefined}
+                  onClick={canDrill ? () => setOpenGroupId(callout.id) : undefined}
+                  className={cn("absolute", canDrill && "cursor-pointer")}
                   style={{
-                    left: centerX + arc.lx,
-                    top: centerY + arc.ly,
+                    left: callout.labelX,
+                    top: callout.labelY,
                     width: LABEL_W,
                     height: LABEL_H,
-                    textAlign: arc.side === "right" ? "left" : arc.side === "left" ? "right" : "center",
+                    textAlign: callout.side === "right" ? "right" : "left",
                   }}
                 >
-                  <span className="block text-[10px] leading-[11px] text-muted">{arc.name}</span>
-                  <span className="num mt-0.5 block text-[11px] font-semibold leading-[13px]">{formatMoney(arc.amount)}</span>
-                  <span className="num mt-0.5 block text-[10px] leading-[11px] text-subtle">
-                    {Math.round(arc.fraction * 100)}%
+                  <span className="flex items-center gap-1 text-[10px] leading-[11px]" style={{ color: callout.color, justifyContent: callout.side === "right" ? "flex-end" : "flex-start" }}>
+                    <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: callout.color }} />
+                    <span className="truncate">{callout.name}</span>
                   </span>
+                  <span className="num mt-0.5 block text-[11px] font-semibold leading-[12px]">{formatMoney(callout.amount)}</span>
+                  <span className="num block text-[9px] leading-[11px] text-subtle">{Math.round(callout.fraction * 100)}%</span>
                 </button>
               );
             })}
 
             <div
               className="pointer-events-none absolute flex flex-col items-center justify-center text-center"
-              style={{ left: centerX - RADIUS, top: centerY - RADIUS, width: RADIUS * 2, height: RADIUS * 2 }}
+              style={{ left: centerX - RING_R, top: centerY - RING_R, width: RING_R * 2, height: RING_R * 2 }}
             >
               <span className="text-[10px] leading-none text-muted">{openGroup ? openGroup.name : "المصروف"}</span>
-              <span className="num mt-1.5 text-xl font-semibold leading-none">{formatMoney(total)}</span>
+              <span className="num mt-1.5 text-lg font-semibold leading-none">{formatMoney(total)}</span>
               <span className="mt-1.5 text-[9px] leading-none text-muted">
                 {openGroup ? `من ${formatMoney(spent)}` : `من ${formatMoney(income)}`}
               </span>
@@ -330,6 +407,19 @@ export function AnalyticsRing() {
           </div>
         </div>
       </div>
+
+      {empty ? null : tiny.length ? (
+        <div className="mt-1 flex items-center justify-center gap-1.5 text-[10px] text-muted">
+          <span className="flex items-center gap-0.5">
+            {tiny.slice(0, 4).map((arc) => (
+              <span key={arc.id} className="inline-block size-1.5 rounded-full" style={{ backgroundColor: arc.color }} />
+            ))}
+          </span>
+          <span>شرائح صغيرة ({tiny.length})</span>
+          <span className="num font-semibold text-fg">{formatMoney(tinyTotal)}</span>
+          <span className="num">{Math.round(tinyFraction * 100)}%</span>
+        </div>
+      ) : null}
 
       {empty ? null : (
         <p className="mt-1 text-center text-[11px] text-muted">
