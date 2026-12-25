@@ -128,18 +128,18 @@ export function TrendChart({
             const points = months
               .map((month, index) => `${x(index)},${y(trendAmount(month, line.key))}`)
               .join(" ");
-            // The month total is a halftone line: a run of round dots instead of a
-            // solid stroke, so it reads as a different kind of line from the groups.
+            // The month total is the same weight as the group lines but dashed, so it
+            // reads as a different kind of line without disappearing.
             if (line.style === "halftone") {
               return (
                 <g key={line.key}>
                   <polyline
                     fill="none"
                     stroke={line.color}
-                    strokeWidth={3}
+                    strokeWidth={2.4}
                     strokeLinejoin="round"
-                    strokeLinecap="round"
-                    strokeDasharray="0.1 5.5"
+                    strokeLinecap="butt"
+                    strokeDasharray="7 5"
                     points={points}
                   />
                   {months.map((month, index) => (
@@ -147,8 +147,10 @@ export function TrendChart({
                       key={`${line.key}-${index}`}
                       cx={x(index)}
                       cy={y(trendAmount(month, line.key))}
-                      r={selected === index ? 2.8 : 1.6}
+                      r={selected === index ? 3.4 : 2.4}
                       fill={line.color}
+                      stroke="var(--surface, #fff)"
+                      strokeWidth={selected === index ? 1.4 : 0.8}
                     />
                   ))}
                 </g>
