@@ -38,9 +38,9 @@ const BASE_EXTENT = BASE_R + BASE_BADGE / 2 + 2;
 
 /* A drilled group's categories: a smaller ring, and every category named in a
    column outside it, joined to its slice by a leader line. */
-const RING_R = 56;
-const STROKE = 16;
-const BADGE = 24;
+const RING_R = 66;
+const STROKE = 18;
+const BADGE = 26;
 /** The name, the amount and the percentage, one under the other. */
 const LABEL_W = 80;
 const LABEL_H = 30;
@@ -48,7 +48,9 @@ const LABEL_H = 30;
 const LABEL_GAP = 24;
 /** How far the leader line runs straight out of the ring before it elbows. */
 const LEAD_OUT = 13;
-const PAD = 5;
+const PAD = 3;
+/** The whole callout drawing: names at both edges and the ring between them. */
+const W = 364;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
 
@@ -325,8 +327,11 @@ function DrillRing({
   const ringHeight = ringOuter * 2 + 12;
   const stackHeight = stack > 0 ? stack * LABEL_H + (stack - 1) * LABEL_GAP : 0;
   const H = Math.ceil(Math.max(ringHeight, stackHeight) + PAD * 2);
-  const W = Math.ceil(2 * (LABEL_W + LEAD_OUT + 10 + ringOuter) + PAD * 2);
-  const centerX = W / 2;
+  // The ring leans towards the side with fewer names: that side will never carry many
+  // leader lines, so the space it does not need goes to the crowded side's lanes.
+  const band = Math.max(0, W - 2 * (PAD + LABEL_W + ringOuter));
+  const leftShare = perSide.left > perSide.right ? 0.7 : perSide.left < perSide.right ? 0.3 : 0.5;
+  const centerX = PAD + LABEL_W + ringOuter + band * leftShare;
   const centerY = H / 2;
 
   // Push the callouts apart until none of them touch: sort by where the slice
@@ -520,7 +525,7 @@ function DrillRing({
         style={{ left: centerX - RING_R, top: centerY - RING_R, width: RING_R * 2, height: RING_R * 2 }}
       >
         <span className="text-[10px] leading-none text-muted">{name}</span>
-        <span className="num mt-1.5 text-lg font-semibold leading-none">{formatMoney(total)}</span>
+        <span className="num mt-1.5 text-xl font-semibold leading-none">{formatMoney(total)}</span>
         <span className="mt-1.5 text-[9px] leading-none text-muted">من {formatMoney(spent)}</span>
       </div>
     </div>
