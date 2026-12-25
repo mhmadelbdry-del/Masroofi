@@ -4,7 +4,7 @@ import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
 import { AnalyticsRing } from "./analytics-ring";
-import { TOTAL_KEY, TrendChart } from "./trend-chart";
+import { TOTAL_KEY, TrendChart, trendAmount } from "./trend-chart";
 
 /** One colour per line, in legend order. */
 const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A"];
@@ -15,10 +15,12 @@ const OTHERS_KEY = "__others";
 /** How far back the trend line looks. The ring is the current month only. */
 const SPANS = [
   // Two months is the floor: one point cannot draw a line.
-  { value: "2", label: "آخر شهرين", menuLabel: "آخر شهرين" },
-  { value: "3", label: "آخر 3 أشهر", menuLabel: "آخر 3 أشهر" },
-  { value: "6", label: "آخر 6 أشهر", menuLabel: "آخر 6 أشهر" },
-  { value: "12", label: "آخر 12 شهر", menuLabel: "آخر 12 شهر" },
+  // The phrase is the whole label: the row and the closed box read the same, and
+  // nothing is written twice.
+  { value: "2", label: "آخر شهرين" },
+  { value: "3", label: "آخر 3 أشهر" },
+  { value: "6", label: "آخر 6 أشهر" },
+  { value: "12", label: "آخر 12 شهر" },
 ];
 const MONTHS = 6;
 
@@ -41,7 +43,7 @@ export function AnalyticsView() {
   }, [trend.data]);
   const data = trend.data ?? lastGood;
   const rangeFailed = !trend.data && Boolean(lastGood);
-  const spanLabel = SPANS.find((option) => option.value === String(span))?.menuLabel ?? `آخر ${span} شهور`;
+  const spanLabel = SPANS.find((option) => option.value === String(span))?.label ?? `آخر ${span} أشهر`;
   const [selected, setSelected] = useState<number | null>(null);
   const months = data?.months ?? [];
   const allGroups = data?.groups ?? [];
@@ -59,14 +61,16 @@ export function AnalyticsView() {
   ];
   const namedIds = new Set(named.map((group) => group.id));
   const amountOf = (
-    month: { totals: { groupId: string; amount: number }[] },
+    month: { totals: { groupId: string; name?: string; amount: number }[] },
     key: string,
   ) =>
-    key === OTHERS_KEY
-      ? month.totals
-          .filter((total) => !namedIds.has(total.groupId))
-          .reduce((sum, total) => sum + total.amount, 0)
-      : (month.totals.find((total) => total.groupId === key)?.amount ?? 0);
+    key === TOTAL_KEY
+      ? trendAmount(month as never, TOTAL_KEY)
+      : key === OTHERS_KEY
+        ? month.totals
+            .filter((total) => !namedIds.has(total.groupId))
+            .reduce((sum, total) => sum + total.amount, 0)
+        : (month.totals.find((total) => total.groupId === key)?.amount ?? 0);
 
   if (isLoading) {
     return <p className="paper-card rounded-lg p-6 text-center text-sm text-muted">جارٍ التحميل…</p>;
