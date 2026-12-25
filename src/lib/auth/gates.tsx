@@ -41,7 +41,9 @@ export function SignedOut({ children }: { children: ReactNode }) {
  * render this.
  */
 export function RedirectToSignIn({ to = SIGN_IN_PATH }: { to?: string }) {
-  return <Navigate to={to} />;
+  // Replace, never push: a signed-out visitor who presses back must not land on the
+  // protected page and be thrown here again, which read as a loop.
+  return <Navigate to={to} replace />;
 }
 
 /**

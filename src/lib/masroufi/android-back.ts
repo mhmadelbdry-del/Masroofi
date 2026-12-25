@@ -9,7 +9,14 @@ const escape = () => {
 
 type BackHost = Window & { __masroofiHandleBack?: () => boolean };
 
-export function installAndroidBackHandler(goHome?: () => void) {
+type BackOptions = {
+  /** Show the month summary without taking a history entry of its own. */
+  goHome?: () => void;
+  /** The paths the bottom bar shows; a tab root is a level of its own. */
+  tabPaths?: string[];
+};
+
+export function installAndroidBackHandler({ goHome, tabPaths = [] }: BackOptions = {}) {
   const host = window as BackHost;
   host.__masroofiHandleBack = () => {
     const openSelect = document.querySelector<HTMLElement>('[data-inline-select-open="true"]');
@@ -36,10 +43,13 @@ export function installAndroidBackHandler(goHome?: () => void) {
       openGroup.click();
       return true;
     }
-    // Nothing left to close: one press takes him to the month summary rather than
-    // walking back through every screen he happened to visit.
+    // Nothing left to close. On a tab root other than the summary, one press takes him
+    // to the month summary, replacing the entry he is on so back never stacks tabs. On
+    // the summary itself, or on a screen the router pushed, the shell takes over: it
+    // pops that screen, and at the root it arms the double press that exits.
     const path = window.location.pathname;
-    if (goHome && path !== "/" && !path.startsWith("/login") && !path.startsWith("/onboarding")) {
+    const onTabRoot = path === "/" || tabPaths.includes(path);
+    if (goHome && onTabRoot && path !== "/" && !path.startsWith("/login") && !path.startsWith("/onboarding")) {
       goHome();
       return true;
     }

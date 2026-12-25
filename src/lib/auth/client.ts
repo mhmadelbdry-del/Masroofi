@@ -219,7 +219,10 @@ function waitForPopupToken(popup: Window): Promise<string | null> {
  * a hand-rolled control must catch it and let the visitor retry. In the live
  * preview the local clear is sufficient, so it always resolves.
  */
-export async function signOut(redirectTo = "/"): Promise<void> {
+export async function signOut(redirectTo?: string): Promise<void> {
+  // Land on the sign-in screen itself: sending him to "/" first leaves a protected
+  // entry in history that the guard bounces him back from, which is the logout loop.
+  const target = redirectTo ?? (authEnabled ? "/login" : "/");
   await runSignOut({
     livePreview: inLivePreview(),
     hasBearer: Boolean(getBearerToken()),
@@ -233,7 +236,8 @@ export async function signOut(redirectTo = "/"): Promise<void> {
     redirect: () => {
       // The session is gone: the phone keeps nothing of the account that left.
       forgetSignedInUser();
-      window.location.href = redirectTo;
+      // Replace the page he signed out of, so back can never re-enter it.
+      window.location.replace(target);
     },
   });
 }

@@ -59,7 +59,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useOfflineSync();
   const me = data?.me;
   const backRouter = useRouter();
-  useEffect(() => installAndroidBackHandler(() => void backRouter.navigate({ to: "/" })), [backRouter]);
+  useEffect(
+    () =>
+      installAndroidBackHandler({
+        goHome: () => void backRouter.navigate({ to: "/", replace: true }),
+        tabPaths: TABS.map((tab) => tab.to),
+      }),
+    [backRouter],
+  );
 
   // The month was read once when the app loaded. A phone left open across a month
   // boundary kept showing the old month, and new expenses were filed into it.
@@ -107,7 +114,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setTabIndex(next);
       try {
         // The address stays honest, without asking the router to render the page again.
-        window.history.pushState(window.history.state, "", TABS[next].to);
+        // A tab is a place, not a step: replacing the entry keeps back for leaving the
+        // app instead of walking it through every tab he happened to visit.
+        window.history.replaceState(window.history.state, "", TABS[next].to);
       } catch {
         /* the address is cosmetic; the tab has already changed */
       }
