@@ -4,7 +4,7 @@ import { useGroupTrend } from "@/lib/masroufi/hooks";
 import { formatMoney } from "@/lib/masroufi/format";
 import { cn } from "@/lib/utils";
 import { AnalyticsRing } from "./analytics-ring";
-import { TrendChart } from "./trend-chart";
+import { TOTAL_KEY, TrendChart } from "./trend-chart";
 
 /** One colour per line, in legend order. */
 const PALETTE = ["#0E8F7E", "#D28A1A", "#D24C7F", "#6B7FD7", "#7A5CC4", "#4C9A2A"];
@@ -15,10 +15,10 @@ const OTHERS_KEY = "__others";
 /** How far back the trend line looks. The ring is the current month only. */
 const SPANS = [
   // Two months is the floor: one point cannot draw a line.
-  { value: "2", label: "2", menuLabel: "آخر شهرين" },
-  { value: "3", label: "3", menuLabel: "آخر 3 شهور" },
-  { value: "6", label: "6", menuLabel: "آخر 6 شهور" },
-  { value: "12", label: "12", menuLabel: "آخر 12 شهر" },
+  { value: "2", label: "آخر شهرين", menuLabel: "آخر شهرين" },
+  { value: "3", label: "آخر 3 أشهر", menuLabel: "آخر 3 أشهر" },
+  { value: "6", label: "آخر 6 أشهر", menuLabel: "آخر 6 أشهر" },
+  { value: "12", label: "آخر 12 شهر", menuLabel: "آخر 12 شهر" },
 ];
 const MONTHS = 6;
 
@@ -54,6 +54,8 @@ export function AnalyticsView() {
       color: PALETTE[index % PALETTE.length],
     })),
     ...(hasOthers ? [{ key: OTHERS_KEY, label: "فئات أخرى", color: "#8A8F98" }] : []),
+    // The month's total rides above the groups as a halftone line.
+    { key: TOTAL_KEY, label: "الإجمالي", color: "var(--color-fg)", style: "halftone" as const },
   ];
   const namedIds = new Set(named.map((group) => group.id));
   const amountOf = (
