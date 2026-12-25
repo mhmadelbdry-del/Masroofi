@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { AlertTriangle, ShoppingBasket, Sparkles, Undo2, type LucideIcon } from "lucide-react";
 import { resolveCategoryIcon } from "@/lib/masroufi/category-icons";
@@ -38,19 +38,22 @@ const BASE_EXTENT = BASE_R + BASE_BADGE / 2 + 2;
 
 /* A drilled group's categories: a smaller ring, and every category named in a
    column outside it, joined to its slice by a leader line. */
-const RING_R = 66;
+const RING_R = 61;
 const STROKE = 18;
 const BADGE = 26;
-/** The name, the amount and the percentage, one under the other. */
-const LABEL_W = 80;
+/** The name, the amount and the percentage, one under the other. The crowded
+    column gets more room than the sparse one: the sparse side holds the few big
+    slices, whose names are short, so its spare width goes to the lanes. */
+const LABEL_L = 68;
+const LABEL_R = 58;
 const LABEL_H = 30;
 /** Two callouts never sit closer than this, so their lines stay readable. */
 const LABEL_GAP = 24;
 /** How far the leader line runs straight out of the ring before it elbows. */
 const LEAD_OUT = 13;
-const PAD = 3;
-/** The whole callout drawing: names at both edges and the ring between them. */
-const W = 364;
+const PAD = 4;
+/** Fallback width of the callout drawing, replaced by the card's real width. */
+const DRILL_W = 328;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
 
@@ -307,6 +310,23 @@ function DrillRing({
 }) {
   const gapAngle = GAP / RING_R;
   const ringOuter = RING_R + STROKE / 2;
+  // The drawing is measured against the card it sits in, so no amount can ever
+  // hang over the card's edge on a narrower phone.
+  const [W, setW] = useState(DRILL_W);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const apply = () => {
+      const next = Math.floor(el.clientWidth);
+      if (next > 200) setW(next);
+    };
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const tiny = arcs.filter((arc) => arc.fraction > 0 && arc.fraction < TINY);
   const loud = arcs.filter((arc) => arc.fraction >= TINY);
 
@@ -329,9 +349,9 @@ function DrillRing({
   const H = Math.ceil(Math.max(ringHeight, stackHeight) + PAD * 2);
   // The ring leans towards the side with fewer names: that side will never carry many
   // leader lines, so the space it does not need goes to the crowded side's lanes.
-  const band = Math.max(0, W - 2 * (PAD + LABEL_W + ringOuter));
+  const band = Math.max(0, W - 2 * PAD - LABEL_L - LABEL_R - 2 * ringOuter);
   const leftShare = perSide.left > perSide.right ? 0.7 : perSide.left < perSide.right ? 0.3 : 0.5;
-  const centerX = PAD + LABEL_W + ringOuter + band * leftShare;
+  const centerX = PAD + LABEL_L + ringOuter + band * leftShare;
   const centerY = H / 2;
 
   // Push the callouts apart until none of them touch: sort by where the slice
@@ -366,8 +386,9 @@ function DrillRing({
     // name turns nearest the names, the bottom name nearest the ring. A line only
     // ever crosses lanes that lie between it and its own row, and every lane is on
     // the far side of it, so no two lines can meet.
-    const labelX = side === "right" ? W - PAD - LABEL_W : PAD;
-    const edgeX = side === "right" ? labelX : labelX + LABEL_W;
+    const labelW = side === "right" ? LABEL_R : LABEL_L;
+    const labelX = side === "right" ? W - PAD - labelW : PAD;
+    const edgeX = side === "right" ? labelX : labelX + labelW;
     const laneNear = Math.abs(edgeX - centerX) - 6;
     const laneFar = ringOuter + 6;
     const lanes = column.map((_, index) =>
@@ -424,7 +445,8 @@ function DrillRing({
   const badges = seeds.filter((seed) => seed.arc.fraction >= 0.06);
 
   return (
-    <div className="relative" style={{ width: W, height: H }}>
+    <div ref={boxRef} className="w-full">
+    <div className="relative mx-auto" style={{ width: W, height: H }}>
       <svg
         width={W}
         height={H}
@@ -501,13 +523,13 @@ function DrillRing({
           style={{
             left: callout.labelX,
             top: callout.labelY,
-            width: LABEL_W,
+            width: callout.side === "right" ? LABEL_R : LABEL_L,
             height: LABEL_H,
             textAlign: callout.side === "right" ? "right" : "left",
           }}
         >
           <span
-            className="flex items-center gap-1 text-[10px] leading-[11px]"
+            className="flex items-center gap-1 text-[9.5px] leading-[11px]"
             style={{ color: callout.color, justifyContent: callout.side === "right" ? "flex-end" : "flex-start" }}
           >
             <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: callout.color }} />
@@ -528,6 +550,7 @@ function DrillRing({
         <span className="num mt-1.5 text-xl font-semibold leading-none">{formatMoney(total)}</span>
         <span className="mt-1.5 text-[9px] leading-none text-muted">من {formatMoney(spent)}</span>
       </div>
+    </div>
     </div>
   );
 }
