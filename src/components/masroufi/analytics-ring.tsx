@@ -38,14 +38,16 @@ const BASE_EXTENT = BASE_R + BASE_BADGE / 2 + 2;
 
 /* A drilled group's categories: a smaller ring, and every category named in a
    column outside it, joined to its slice by a leader line. */
-const RING_R = 61;
 const STROKE = 18;
+/** The ring takes every pixel the label columns leave, between these bounds. */
+const RING_OUTER_MIN = 46;
+const RING_OUTER_MAX = 96;
+/** Air between a label box, its lanes and the ring itself. */
+const LANE_CLEAR = 4;
+/** The closest two lanes ever sit, so each line keeps its own corridor. */
+const LANE_STEP = 3.4;
 const BADGE = 26;
-/** The name, the amount and the percentage, one under the other. The crowded
-    column gets more room than the sparse one: the sparse side holds the few big
-    slices, whose names are short, so its spare width goes to the lanes. */
-const LABEL_L = 68;
-const LABEL_R = 58;
+/** A label column is only as wide as the names it holds, measured below. */
 const LABEL_H = 30;
 /** Two callouts never sit closer than this, so their lines stay readable. */
 const LABEL_GAP = 24;
@@ -56,6 +58,26 @@ const PAD = 4;
 const DRILL_W = 328;
 /** Below this share a slice is too thin to carry its own callout. */
 const TINY = 0.02;
+
+/** How wide a label column has to be for these names, measured in the app's own
+    font so a long name is never cut short, plus the dot that colours it. */
+function columnWidth(names: string[], tick = 0): number {
+  void tick;
+  if (!names.length) return 0;
+  let widest = 0;
+  if (typeof document !== "undefined") {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;left:-9999px;top:0;white-space:nowrap;font-size:9px;line-height:11px;";
+    document.body.appendChild(probe);
+    for (const name of names) {
+      probe.textContent = name;
+      widest = Math.max(widest, probe.getBoundingClientRect().width);
+    }
+    probe.remove();
+  }
+  if (!widest) widest = Math.max(...names.map((name) => name.length * 4.6));
+  return Math.min(88, Math.max(40, Math.ceil(widest) + 14));
+}
 
 type Slice = { id: string; name: string; amount: number; color: string; Icon: LucideIcon };
 type Arc = Slice & { fraction: number; from: number; to: number };
@@ -308,11 +330,19 @@ function DrillRing({
   spent: number;
   empty: boolean;
 }) {
-  const gapAngle = GAP / RING_R;
-  const ringOuter = RING_R + STROKE / 2;
   // The drawing is measured against the card it sits in, so no amount can ever
   // hang over the card's edge on a narrower phone.
   const [W, setW] = useState(DRILL_W);
+  // The label columns are measured in the app's own font, so measure again once
+  // that font has actually loaded; before that the probe reads a narrower fallback.
+  const [fontTick, setFontTick] = useState(0);
+  // The columns are finally sized from the names as they really render: a hidden
+  // probe can read a fallback font, but the drawn span always knows its own width.
+  const [nameW, setNameW] = useState({ left: 0, right: 0 });
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    document.fonts.ready.then(() => setFontTick((tick) => tick + 1)).catch(() => {});
+  }, []);
   const boxRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = boxRef.current;
@@ -327,6 +357,16 @@ function DrillRing({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const widths = { left: 0, right: 0 };
+    el.querySelectorAll<HTMLElement>("[data-callout-name]").forEach((span) => {
+      const side = span.dataset.side === "right" ? "right" : "left";
+      widths[side] = Math.max(widths[side], span.scrollWidth);
+    });
+    if (widths.left && (widths.left !== nameW.left || widths.right !== nameW.right)) setNameW(widths);
+  });
   const tiny = arcs.filter((arc) => arc.fraction > 0 && arc.fraction < TINY);
   const loud = arcs.filter((arc) => arc.fraction >= TINY);
 
@@ -336,7 +376,7 @@ function DrillRing({
     const angle = (arc.from + arc.to) / 2;
     const dx = Math.sin(angle);
     const dy = -Math.cos(angle);
-    return { arc, angle, dx, dy, side: (dx >= 0 ? "right" : "left") as "left" | "right", idealY: dy * ringOuter };
+    return { arc, angle, dx, dy, side: (dx >= 0 ? "right" : "left") as "left" | "right" };
   });
 
   const perSide = {
@@ -344,22 +384,34 @@ function DrillRing({
     right: seeds.filter((seed) => seed.side === "right").length,
   };
   const stack = Math.max(perSide.left, perSide.right);
+  // Each column is only as wide as its own names, the lanes keep their spacing, and
+  // the ring takes every pixel that is left over: as big as the drawing asks for,
+  // sitting as far right as the right-hand column allows.
+  const labelL = nameW.left
+    ? Math.min(88, Math.max(40, nameW.left + 14))
+    : columnWidth(seeds.filter((seed) => seed.side === "left").map((seed) => seed.arc.name), fontTick);
+  const labelR = nameW.right
+    ? Math.min(88, Math.max(40, nameW.right + 14))
+    : columnWidth(seeds.filter((seed) => seed.side === "right").map((seed) => seed.arc.name), fontTick);
+  const corridorL = Math.max(12, perSide.left * LANE_STEP);
+  const corridorR = Math.max(8, perSide.right * LANE_STEP);
+  const fit = (W - 2 * PAD - labelL - labelR - 4 * LANE_CLEAR - corridorL - corridorR) / 2;
+  const ringOuter = Math.max(RING_OUTER_MIN, Math.min(RING_OUTER_MAX, fit));
+  const ringR = ringOuter - STROKE / 2;
+  const gapAngle = GAP / ringR;
+  const centerX = PAD + labelL + LANE_CLEAR + corridorL + LANE_CLEAR + ringOuter + Math.max(0, fit - ringOuter);
   const ringHeight = ringOuter * 2 + 12;
   const stackHeight = stack > 0 ? stack * LABEL_H + (stack - 1) * LABEL_GAP : 0;
   const H = Math.ceil(Math.max(ringHeight, stackHeight) + PAD * 2);
-  // The ring leans towards the side with fewer names: that side will never carry many
-  // leader lines, so the space it does not need goes to the crowded side's lanes.
-  const band = Math.max(0, W - 2 * PAD - LABEL_L - LABEL_R - 2 * ringOuter);
-  const leftShare = perSide.left > perSide.right ? 0.7 : perSide.left < perSide.right ? 0.3 : 0.5;
-  const centerX = PAD + LABEL_L + ringOuter + band * leftShare;
   const centerY = H / 2;
+  const sized = seeds.map((seed) => ({ ...seed, idealY: seed.dy * ringOuter }));
 
   // Push the callouts apart until none of them touch: sort by where the slice
   // points, then walk down the column keeping the minimum gap, and finally pull
   // the stack back inside the card if it ran past the bottom.
   const placed = new Map<string, { x: number; y: number; points: string }>();
   for (const side of ["left", "right"] as const) {
-    const column = seeds
+    const column = sized
       .filter((seed) => seed.side === side)
       .sort((a, b) => a.idealY - b.idealY);
     const tops = column.map((seed) => centerY + seed.idealY - LABEL_H / 2);
@@ -386,11 +438,11 @@ function DrillRing({
     // name turns nearest the names, the bottom name nearest the ring. A line only
     // ever crosses lanes that lie between it and its own row, and every lane is on
     // the far side of it, so no two lines can meet.
-    const labelW = side === "right" ? LABEL_R : LABEL_L;
+    const labelW = side === "right" ? labelR : labelL;
     const labelX = side === "right" ? W - PAD - labelW : PAD;
     const edgeX = side === "right" ? labelX : labelX + labelW;
-    const laneNear = Math.abs(edgeX - centerX) - 6;
-    const laneFar = ringOuter + 6;
+    const laneFar = ringOuter + LANE_CLEAR;
+    const laneNear = laneFar + (side === "right" ? corridorR : corridorL);
     const lanes = column.map((_, index) =>
       column.length > 1 ? laneNear - ((laneNear - laneFar) * index) / (column.length - 1) : laneNear,
     );
@@ -430,13 +482,13 @@ function DrillRing({
     if (arc.fraction <= 0) return null;
     const start = arc.from + gapAngle / 2;
     const end = arc.to - gapAngle / 2;
-    const a = point(start, RING_R);
-    const b = point(end, RING_R);
+    const a = point(start, ringR);
+    const b = point(end, ringR);
     const largeArc = end - start > Math.PI ? 1 : 0;
     return {
       id: arc.id,
       color: arc.color,
-      d: `M ${centerX + a.x} ${centerY + a.y} A ${RING_R} ${RING_R} 0 ${largeArc} 1 ${centerX + b.x} ${centerY + b.y}`,
+      d: `M ${centerX + a.x} ${centerY + a.y} A ${ringR} ${ringR} 0 ${largeArc} 1 ${centerX + b.x} ${centerY + b.y}`,
     };
   });
 
@@ -459,7 +511,7 @@ function DrillRing({
           <circle
             cx={centerX}
             cy={centerY}
-            r={RING_R}
+            r={ringR}
             fill="none"
             stroke="currentColor"
             strokeWidth={STROKE}
@@ -504,8 +556,8 @@ function DrillRing({
             style={{
               width: BADGE,
               height: BADGE,
-              left: centerX + dx * RING_R - BADGE / 2,
-              top: centerY + dy * RING_R - BADGE / 2,
+              left: centerX + dx * ringR - BADGE / 2,
+              top: centerY + dy * ringR - BADGE / 2,
               backgroundColor: arc.color,
               color: "#0f2f2b",
               boxShadow: "0 0 0 2px var(--surface, #fff)",
@@ -523,17 +575,17 @@ function DrillRing({
           style={{
             left: callout.labelX,
             top: callout.labelY,
-            width: callout.side === "right" ? LABEL_R : LABEL_L,
+            width: callout.side === "right" ? labelR : labelL,
             height: LABEL_H,
             textAlign: callout.side === "right" ? "right" : "left",
           }}
         >
           <span
-            className="flex items-center gap-1 text-[9.5px] leading-[11px]"
+            className="flex items-center gap-1 text-[9px] leading-[11px]"
             style={{ color: callout.color, justifyContent: callout.side === "right" ? "flex-end" : "flex-start" }}
           >
             <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: callout.color }} />
-            <span className="truncate">{callout.name}</span>
+            <span className="truncate" data-callout-name data-side={callout.side}>{callout.name}</span>
           </span>
           {/* The amount and the percentage wear the slice's own ink, so the
               whole callout reads as one block of that category. */}
@@ -544,7 +596,7 @@ function DrillRing({
 
       <div
         className="pointer-events-none absolute flex flex-col items-center justify-center text-center"
-        style={{ left: centerX - RING_R, top: centerY - RING_R, width: RING_R * 2, height: RING_R * 2 }}
+        style={{ left: centerX - ringR, top: centerY - ringR, width: ringR * 2, height: ringR * 2 }}
       >
         <span className="text-[10px] leading-none text-muted">{name}</span>
         <span className="num mt-1.5 text-xl font-semibold leading-none">{formatMoney(total)}</span>
