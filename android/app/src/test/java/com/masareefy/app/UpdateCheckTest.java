@@ -163,4 +163,24 @@ public class UpdateCheckTest {
         assertTrue(info.apkSize > 3_000_000L);
         assertNull("the same payload must not offer anything to the version it published", UpdateCheck.parse(live, "4.19"));
     }
+
+    /** Our own feed: newer only, and only a link to one of our own release APKs. */
+    @Test
+    public void readsOurOwnFeed() {
+        String feed = "{\"versionName\":\"4.116\",\"apkUrl\":\"https://github.com/mhmadelbdry-del/Masroofi/releases/download/v4.116/masareefy-4.116.apk\",\"apkSize\":5597462,\"notes\":\"\"}";
+        UpdateCheck.Info info = UpdateCheck.parseOwn(feed, "4.112");
+        assertNotNull(info);
+        assertEquals("4.116", info.versionName);
+        assertTrue(info.apkUrl.endsWith("masareefy-4.116.apk"));
+        // nothing newer
+        assertNull(UpdateCheck.parseOwn(feed, "4.116"));
+        assertNull(UpdateCheck.parseOwn(feed, "4.120"));
+        // a link that is not one of our releases is not an update
+        String foreign = "{\"versionName\":\"9.9\",\"apkUrl\":\"https://example.com/masareefy-9.9.apk\"}";
+        assertNull(UpdateCheck.parseOwn(foreign, "4.112"));
+        // a link for another tag is not this release either
+        String wrongTag = "{\"versionName\":\"4.116\",\"apkUrl\":\"https://github.com/mhmadelbdry-del/Masroofi/releases/download/v4.100/masareefy-4.100.apk\"}";
+        assertNull(UpdateCheck.parseOwn(wrongTag, "4.112"));
+        assertNull(UpdateCheck.parseOwn("not json", "4.112"));
+    }
 }

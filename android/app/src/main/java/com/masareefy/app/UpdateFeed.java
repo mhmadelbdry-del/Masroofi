@@ -15,14 +15,25 @@ public final class UpdateFeed {
 
     public static final String RELEASES_URL =
             "https://api.github.com/repos/mhmadelbdry-del/Masroofi/releases/latest";
+    /** Our own feed, on the domain the app is served from: written at build time. */
+    public static final String OWN_URL = "https://masroofi-lac.vercel.app/version.json";
     private static final int TIMEOUT_MS = 15000;
     private static final int MAX_BYTES = 512 * 1024;
 
     private UpdateFeed() {
     }
 
+    /** Our own version.json. Null when there is nothing newer, throws when unreadable. */
+    public static UpdateCheck.Info own(String url, String currentVersionName) throws IOException {
+        return read(url, currentVersionName, true);
+    }
+
     /** Null when there is nothing newer; throws only when the feed could not be read. */
     public static UpdateCheck.Info latest(String url, String currentVersionName) throws IOException {
+        return read(url, currentVersionName, false);
+    }
+
+    private static UpdateCheck.Info read(String url, String currentVersionName, boolean ownFeed) throws IOException {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -34,8 +45,10 @@ public final class UpdateFeed {
             if (code != 200) {
                 throw new IOException("release feed answered " + code);
             }
-            String body = read(connection.getInputStream());
-            return UpdateCheck.parse(body, currentVersionName);
+            String body = text(connection.getInputStream());
+            return ownFeed
+                    ? UpdateCheck.parseOwn(body, currentVersionName)
+                    : UpdateCheck.parse(body, currentVersionName);
         } finally {
             if (connection != null) {
                 connection.disconnect();
@@ -43,7 +56,7 @@ public final class UpdateFeed {
         }
     }
 
-    static String read(InputStream stream) throws IOException {
+    static String text(InputStream stream) throws IOException {
         if (stream == null) {
             throw new IOException("empty release feed");
         }

@@ -91,7 +91,7 @@ public class AppUpdaterPlugin extends Plugin {
         final String current = AppUpdater.versionName(activity);
         new Thread(() -> {
             try {
-                UpdateCheck.Info info = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+                UpdateCheck.Info info = AppUpdater.fetchLatest(current);
                 // The answer is handed to the page, which draws the window. Recording it
                 // in the shell too is what lets that window's «تحديث» start the download.
                 if (info != null) {

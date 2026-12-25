@@ -23,7 +23,7 @@ public class UpdateWorker extends Worker {
         try {
             Context context = getApplicationContext();
             String current = AppUpdater.versionName(context);
-            UpdateCheck.Info info = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+            UpdateCheck.Info info = AppUpdater.fetchLatest(current);
             if (info == null) {
                 return Result.success();
             }

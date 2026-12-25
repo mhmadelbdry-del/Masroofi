@@ -127,6 +127,39 @@ public final class UpdateCheck {
     }
 
     /**
+     * Our own feed: a tiny file on the app's own domain, written at build time.
+     * Same rules as the GitHub answer — newer than what is installed, and the APK link
+     * has to be one of ours in this repository's release downloads — but it costs one
+     * cached request to a CDN we control instead of an unauthenticated API call that a
+     * shared carrier address can have rate limited.
+     */
+    public static Info parseOwn(String json, String currentVersionName) {
+        try {
+            JSONObject feed = new JSONObject(json);
+            String versionName = feed.optString("versionName", "").trim();
+            if (versionName.isEmpty() || compare(versionName, currentVersionName) <= 0) {
+                return null;
+            }
+            String apkUrl = feed.optString("apkUrl", "").trim();
+            if (!isOurAsset(fileName(apkUrl), apkUrl, "v" + versionName)) {
+                return null;
+            }
+            return new Info(versionName, apkUrl, feed.optLong("apkSize", 0L), feed.optString("notes", ""));
+        } catch (Throwable unreadable) {
+            return null;
+        }
+    }
+
+    /** The last path segment of a URL, so an own-feed link is checked like an asset name. */
+    static String fileName(String url) {
+        if (url == null) {
+            return null;
+        }
+        int cut = url.lastIndexOf('/');
+        return cut < 0 ? url : url.substring(cut + 1);
+    }
+
+    /**
      * The newest release when it is newer than the installed one, otherwise null.
      * A feed that cannot be read, has no APK attached, or is a draft answers null:
      * a broken answer must never turn into an update prompt.

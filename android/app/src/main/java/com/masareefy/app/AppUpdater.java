@@ -87,6 +87,34 @@ final class AppUpdater {
         }
     }
 
+    /**
+     * The newest version we can find: our own feed first, the GitHub API second.
+     *
+     * Our feed is a small file on the domain the app is served from, so it is a cached
+     * CDN request that no shared carrier address can have rate limited. The API stays
+     * as the fallback, because a stale deploy or a missing file must never hide an
+     * update — the same rule as before, just with a source that cannot answer 403.
+     */
+    static UpdateCheck.Info fetchLatest(String current) throws java.io.IOException {
+        java.io.IOException ownError = null;
+        try {
+            UpdateCheck.Info own = UpdateFeed.own(UpdateFeed.OWN_URL, current);
+            if (own != null) {
+                return own;
+            }
+        } catch (java.io.IOException e) {
+            ownError = e;
+        }
+        try {
+            return UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+        } catch (java.io.IOException apiError) {
+            if (ownError != null) {
+                throw apiError;
+            }
+            return null;
+        }
+    }
+
     /** His «تحقق من التحديث»: always talks, even when there is nothing new. */
     static void checkNow(Activity activity) {
         check(activity, true);
@@ -113,7 +141,7 @@ final class AppUpdater {
             UpdateCheck.Info info = null;
             Exception failure = null;
             try {
-                info = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+                info = fetchLatest(current);
             } catch (Exception e) {
                 failure = e;
             }
@@ -213,7 +241,7 @@ final class AppUpdater {
             UpdateCheck.Info found = null;
             Exception failure = null;
             try {
-                found = UpdateFeed.latest(UpdateFeed.RELEASES_URL, current);
+                found = fetchLatest(current);
             } catch (Exception e) {
                 failure = e;
             }
