@@ -42,6 +42,9 @@ const STROKE = 18;
 /** The ring takes every pixel the label columns leave, between these bounds. */
 const RING_OUTER_MIN = 46;
 const RING_OUTER_MAX = 96;
+/** The drawing reaches into the card's own padding, so the ring gets the room the
+    card already has instead of sitting inside a second margin. */
+const BLEED = 8;
 /** Air between a label box, its lanes and the ring itself. */
 const LANE_CLEAR = 4;
 /** The closest two lanes ever sit, so each line keeps its own corridor. */
@@ -76,7 +79,7 @@ function columnWidth(names: string[], tick = 0): number {
     probe.remove();
   }
   if (!widest) widest = Math.max(...names.map((name) => name.length * 4.6));
-  return Math.min(88, Math.max(40, Math.ceil(widest) + 14));
+  return Math.min(88, Math.max(40, Math.ceil(widest) + 12));
 }
 
 type Slice = { id: string; name: string; amount: number; color: string; Icon: LucideIcon };
@@ -387,15 +390,16 @@ function DrillRing({
   // Each column is only as wide as its own names, the lanes keep their spacing, and
   // the ring takes every pixel that is left over: as big as the drawing asks for,
   // sitting as far right as the right-hand column allows.
+  const drawW = W + BLEED * 2;
   const labelL = nameW.left
-    ? Math.min(88, Math.max(40, nameW.left + 14))
+    ? Math.min(88, Math.max(40, nameW.left + 12))
     : columnWidth(seeds.filter((seed) => seed.side === "left").map((seed) => seed.arc.name), fontTick);
   const labelR = nameW.right
-    ? Math.min(88, Math.max(40, nameW.right + 14))
+    ? Math.min(88, Math.max(40, nameW.right + 12))
     : columnWidth(seeds.filter((seed) => seed.side === "right").map((seed) => seed.arc.name), fontTick);
   const corridorL = Math.max(12, perSide.left * LANE_STEP);
   const corridorR = Math.max(8, perSide.right * LANE_STEP);
-  const fit = (W - 2 * PAD - labelL - labelR - 4 * LANE_CLEAR - corridorL - corridorR) / 2;
+  const fit = (drawW - 2 * PAD - labelL - labelR - 4 * LANE_CLEAR - corridorL - corridorR) / 2;
   const ringOuter = Math.max(RING_OUTER_MIN, Math.min(RING_OUTER_MAX, fit));
   const ringR = ringOuter - STROKE / 2;
   const gapAngle = GAP / ringR;
@@ -439,7 +443,7 @@ function DrillRing({
     // ever crosses lanes that lie between it and its own row, and every lane is on
     // the far side of it, so no two lines can meet.
     const labelW = side === "right" ? labelR : labelL;
-    const labelX = side === "right" ? W - PAD - labelW : PAD;
+    const labelX = side === "right" ? drawW - PAD - labelW : PAD;
     const edgeX = side === "right" ? labelX : labelX + labelW;
     const laneFar = ringOuter + LANE_CLEAR;
     const laneNear = laneFar + (side === "right" ? corridorR : corridorL);
@@ -498,11 +502,11 @@ function DrillRing({
 
   return (
     <div ref={boxRef} className="w-full">
-    <div className="relative mx-auto" style={{ width: W, height: H }}>
+    <div className="relative mx-auto" style={{ width: drawW, height: H, marginLeft: -BLEED, marginRight: -BLEED }}>
       <svg
-        width={W}
+        width={drawW}
         height={H}
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${drawW} ${H}`}
         className="select-none"
         role="img"
         aria-label="فئات المجموعة"
@@ -581,7 +585,7 @@ function DrillRing({
           }}
         >
           <span
-            className="flex items-center gap-1 text-[9px] leading-[11px]"
+            className="flex items-center gap-0.5 text-[9px] leading-[11px]"
             style={{ color: callout.color, justifyContent: callout.side === "right" ? "flex-end" : "flex-start" }}
           >
             <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ backgroundColor: callout.color }} />
